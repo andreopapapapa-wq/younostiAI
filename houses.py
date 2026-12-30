@@ -3,6 +3,9 @@ import bpy,json,struct,math
 from pathlib import Path
 from mathutils import Vector
 root=Path(__file__).resolve().parent
+import sys
+sys.path.insert(0,str(root))
+from fit import fit
 doors=json.loads((root/'index.html').read_text().split('const doors=')[1].splitlines()[0])
 # roof type, eave, peak, cladding, roof, street openings from left to right, upper row, extension
 # Observed elevations from the user panoramas. Occluded details and all depths are estimates.
@@ -862,6 +865,9 @@ for n,X,Z,poly in doors+[('Каркас у Янгеля',17.6,299.5,[(12.4,294.3
  s=1 if X>0 else -1
  offset=min(abs(a) for a,b in poly);depth=max(abs(a) for a,b in poly)-offset
  width=max(b for a,b in poly)-min(b for a,b in poly)
+ transform=None
+ if n in models and len(poly)==5 and n not in ("17","18"):
+  width,depth,transform=fit(poly,s,Z,offset)
  if n=="34":offset+=1.46
  verts=[];faces=[];parts=[];openings=[];sideOpenings=[];ext=""
  if n.startswith('Раздел '):
@@ -1017,8 +1023,10 @@ for n,X,Z,poly in doors+[('Каркас у Янгеля',17.6,299.5,[(12.4,294.3
   reveal(-15.3,.75,2.57,1.11,1.75,'t','white')
   glazing(-13.15,3.21,2.6,1.85,1.56,'fixed','trim',1)
   gutter(-15.3,.75,4.3,5.6,4.99,'gable','green')
- for spec in garages.get(n,[]):garage(*spec)
  cut_openings()
+ if transform:verts[:]=[transform(*p) for p in verts]
+ openings.clear();sideOpenings.clear()
+ for spec in garages.get(n,[]):garage(*spec)
  mesh=bpy.data.meshes.new(n);mesh.from_pydata(verts,[],faces);mesh.update()
  ob=bpy.data.objects.new('Юности '+n,mesh);bpy.context.collection.objects.link(ob)
  ob.location=(s*offset,Z,0);ob.rotation_euler.z=s*math.pi/2
@@ -1047,4 +1055,4 @@ for screen in bpy.data.screens:
    view.shading.color_type='MATERIAL';view.shading.show_cavity=True
    view.region_3d.view_location=(0,-110,2)
    view.region_3d.view_distance=55
-bpy.ops.wm.save_as_mainfile(filepath=str(Path('Yunosti-v8.blend').resolve()),compress=True)
+bpy.ops.wm.save_as_mainfile(filepath=str(Path('Yunosti-IX.blend').resolve()),compress=True)

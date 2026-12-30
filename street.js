@@ -60,7 +60,8 @@ void main(){
   if(c.r<1.5 && (leaf.g<leaf.r*.96 || leaf.b>leaf.g*.96))discard;
   rgb=mix(leaf,vec3(.20,.324,.069),.41)*(.41+t*.45+st.y*.54)*c.g;
   if(c.r>1.5){if(leaf.b>leaf.g*.99||leaf.r>leaf.g*1.03)discard;rgb=mix(leaf,rgb,.26);}
-  rgb*=.86+.25*st.y+.065*grain(p.xz*4.);
+  rgb*=.59+.24*st.y+.065*grain(p.xz*4.);
+  rgb=mix(vec3(dot(rgb,vec3(.299,.587,.114))),rgb,.81);
   color=vec4(mix(rgb,haze,smoothstep(30.,180.,distanceEye)),1);return;
  }
  if(k>4.5 && k<5.5){
@@ -1216,10 +1217,11 @@ function streetFree(A,B){
  })
 }
 function toggleMode(){
+ if(offline&&!yard)switchView()
  if(yard){
-  raised=!raised;overhead.hidden=raised;$('source').hidden=raised
-  $('mode').textContent=raised?'Спутник':'Дворы 3D'
-  $('label').textContent=raised?'БРАТСК / ДВОРЫ 3D':'БРАТСК / СПУТНИК'
+  raised=!raised;overhead.hidden=raised;$('source').hidden=offline||raised
+  $('mode').textContent=raised?(offline?'План':'Спутник'):'Дворы 3D'
+  $('label').textContent=raised?'БРАТСК / ДВОРЫ 3D':offline?'БРАТСК / ПЛАН':'БРАТСК / СПУТНИК'
   dirty=true;return
  }
  solid=!solid

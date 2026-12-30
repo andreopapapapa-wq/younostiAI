@@ -47,6 +47,8 @@ p{line-height:1.47;margin:10px 0 19px;text-shadow:0 1px 4px #000}
 <script>
 'use strict'
 const compact=false
+const offline=false
+const assets={}
 const $=id=>document.getElementById(id),canvas=$('view'),G=canvas.getContext('webgl2',{alpha:false,antialias:!compact,preserveDrawingBuffer:false,powerPreference:'high-performance'})
 const data=[{"z":-325,"x":0,"name":"Мичурина","jpg":"0.jpeg","depth":"0.png"},{"z":-325,"x":28,"name":"Мичурина · 28 м","jpg":"1.jpeg","depth":"1.png"},{"z":-325,"x":42,"name":"Мичурина · 42 м","jpg":"2.jpeg","depth":"2.png"},{"z":-297,"x":0,"name":"Юности · около № 34","jpg":"3.jpeg","depth":"3.png"},{"z":-269,"x":0,"name":"Юности · около № 32","jpg":"4.jpeg","depth":"4.png"},{"z":-227,"x":0,"name":"Юности · около № 28","jpg":"5.jpeg","depth":"5.png"},{"z":-199,"x":0,"name":"Юности · около № 21","jpg":"6.jpeg","depth":"6.png"},{"z":-171,"x":0,"name":"Юности · около № 24","jpg":"7.jpeg","depth":"7.png"},{"z":-143,"x":0,"name":"Юности · около № 22","jpg":"8.jpeg","depth":"8.png"},{"z":-110,"x":0,"name":"Юности, 18","jpg":"9.jpeg","depth":"9.png"},{"z":-74,"x":0,"name":"Возле дома № 16","jpg":"10.jpeg","depth":"10.png"},{"z":-46,"x":0,"name":"Юности · около № 16Е","jpg":"11.jpeg","depth":"11.png"},{"z":-18,"x":0,"name":"Юности · около № 15Г","jpg":"12.jpeg","depth":"12.png"},{"z":10,"x":0,"name":"Юности · около № 16В","jpg":"13.jpeg","depth":"13.png"},{"z":46,"x":0,"name":"Участок у № 16А","jpg":"14.jpeg","depth":"14.png"},{"z":74,"x":0,"name":"Юности · около № 15А","jpg":"15.jpeg","depth":"15.png"},{"z":116,"x":0,"name":"Юности · около № 13А","jpg":"16.jpeg","depth":"16.png"},{"z":144,"x":0,"name":"Юности · около № 11","jpg":"17.jpeg","depth":"17.png"},{"z":172,"x":0,"name":"Юности · около № 9","jpg":"18.jpeg","depth":"18.png"},{"z":200,"x":0,"name":"Юности · около № 7","jpg":"19.jpeg","depth":"19.png"},{"z":228,"x":0,"name":"Юности · около № 4","jpg":"20.jpeg","depth":"20.png"},{"z":270,"x":0,"name":"Юности · около № 2Б","jpg":"21.jpeg","depth":"21.png"},{"z":298,"x":0,"name":"Юности · около № 1Б","jpg":"22.jpeg","depth":"22.png"},{"z":312,"x":0,"name":"Юности · около № 1Б","jpg":"23.jpeg","depth":"23.png"},{"z":326,"x":-42,"name":"Янгеля · юг 42 м","jpg":"24.jpeg","depth":"24.png"},{"z":326,"x":-14,"name":"Янгеля · юг 14 м","jpg":"25.jpeg","depth":"25.png"},{"z":326,"x":0,"name":"Янгеля","jpg":"26.jpeg","depth":"26.png"},{"z":326,"x":28,"name":"Янгеля · север 28 м","jpg":"27.jpeg","depth":"27.png"}]
 const touch=matchMedia('(pointer:coarse)').matches
@@ -72,7 +74,7 @@ all.forEach((v,i)=>{
   section.label=i===0?'Быстрый переход':i===5?'Точки съёмки':'Дома на Юности'
   $('where').append(section)
  }
- section.append(new Option(v[2]+(i===data.length+33?' · магазин':''),String(i)))
+ section.append(new Option(v[2]+(doors[i-data.length]?.[0]==='17'?' · магазин':''),String(i)))
 })
 function shader(t,src){let h=G.createShader(t);G.shaderSource(h,'#version 300 es\nprecision highp float;\n'+src);G.compileShader(h);if(!G.getShaderParameter(h,G.COMPILE_STATUS))throw Error(G.getShaderInfoLog(h));return h}
 function program(v,f){let p=G.createProgram();G.attachShader(p,shader(G.VERTEX_SHADER,v));G.attachShader(p,shader(G.FRAGMENT_SHADER,f));G.linkProgram(p);if(!G.getProgramParameter(p,G.LINK_STATUS))throw Error(G.getProgramInfoLog(p));return p}
@@ -113,19 +115,25 @@ function resize(){
  dirty=true
 }
 resize();onresize=resize
-function fetchImage(url){return new Promise((ok,no)=>{const a=new Image;a.onload=()=>ok(a);a.onerror=no;a.src=url})}
+function fetchImage(url){return new Promise((ok,no)=>{const a=new Image;a.onload=()=>ok(a);a.onerror=no;a.src=assets[url]||url})}
 let currentPhoto=null,photoTex=null
 function bind(unit,t){G.activeTexture(G.TEXTURE0+unit);G.bindTexture(G.TEXTURE_2D,t)}
 // Orthophoto strips are aligned with the street, six pixels per metre.
-const layers=[["Google", "90.jpeg"], ["Esri", "91.jpeg"], ["Яндекс", "92.jpeg"]], overhead=$('overhead'), ctx=overhead.getContext('2d')
-let yard=false,raised=false,elevation=-.788, layer=2, streetZoom=1, mapZoom=1
+const layers=offline?[["План",assets["plan.jpeg"]]]:[["Google", "90.jpeg"], ["Esri", "91.jpeg"], ["Яндекс", "92.jpeg"]], overhead=$('overhead'), ctx=overhead.getContext('2d')
+let yard=false,raised=false,elevation=-.788, layer=offline?0:2, streetZoom=1, mapZoom=1
 const aerial=layers.map(([label,src])=>{
  const photo=new Image()
  photo.onload=()=>dirty=true
  photo.onerror=()=>fail('Не загрузился снимок '+label)
- if(!compact||src===layers[2][1])photo.src=src
+ if(!compact||src===layers[layer][1])photo.src=src
  return photo
 })
+if(offline){
+ $('mode').textContent='Сверху'
+ $('credits').textContent='3D-реконструкция · Юности IX'
+ $('desktop').innerHTML='WASD — шаг, мышь или стрелки — обзор, Shift — бег.<br>V — обзор дворов в 3D, E — план с номерами домов.<br>1 — дом № 18, 2 — перекрёстки, 3 — вдоль улицы, Esc — пауза.'
+ $('mobile').textContent='Левый джойстик — шаг. Проведи пальцем справа, чтобы осмотреться. «Сверху» открывает объёмный вид дворов, «Дворы» — план улицы.'
+}
 function footprint(X,Z){
  return doors.some(([,cx,cz,p])=>{
   let inside=false
@@ -147,11 +155,11 @@ function switchView(){
  }
  velX=velZ=0
  raised=false;overhead.hidden=!yard
- $('mode').textContent=yard?'Дворы 3D':solid?'Фото':'3D'
+ $('mode').textContent=yard?'Дворы 3D':offline?'Сверху':solid?'Фото':'3D'
  $('yard').textContent=yard?'На улицу':'Дворы'
- $('source').hidden=!yard
- $('label').textContent=yard?'БРАТСК　 /　 СПУТНИК':solid?'БРАТСК / 3D':'БРАТСК　 /　 360°'
- $('credits').textContent='Панорамы © Яндекс'
+ $('source').hidden=offline||!yard
+ $('label').textContent=yard?(offline?'БРАТСК / ПЛАН':'БРАТСК　 /　 СПУТНИК'):solid?'БРАТСК / 3D':'БРАТСК　 /　 360°'
+ $('credits').textContent=offline?'3D-реконструкция · Юности IX':'Панорамы © Яндекс'
  dirty=true
 }
 function changeLayer(){
@@ -174,6 +182,16 @@ function drawYard(){
  const dx=im.naturalWidth/720,dy=im.naturalHeight/128
  ctx.drawImage(im,(360+left)*dx,(64-top)*dy,w*dx/ppm,h*dy/ppm,0,0,w,h)
  ctx.save()
+ ctx.font='bold '+clamp(ppm*1.6,12,22)+'px system-ui'
+ ctx.textAlign='center';ctx.textBaseline='middle'
+ ctx.lineWidth=4;ctx.strokeStyle='#253b3e';ctx.fillStyle='#fffae9'
+ for(const [number,a,b] of doors){
+  const u=(b-left)*ppm,v=(top-a)*ppm
+  if(u<0||v<0||u>w||v>h)continue
+  ctx.strokeText(number,u,v);ctx.fillText(number,u,v)
+ }
+ ctx.restore()
+ ctx.save()
  ctx.translate((z-left)*ppm,(top-x)*ppm)
  ctx.rotate(yaw)
  const unit=clamp(h/540,.82,2)
@@ -187,7 +205,7 @@ function drawYard(){
  $('title').textContent='Рядом с № '+nearest[0]
  $('pin').textContent=name+'　·　'+Math.round(Math.abs(x))+' м от оси улицы'
  $('source').textContent=name+' ⇄'
- $('credits').textContent='Снимок © '+name+'　·　Север на 4° левее вертикали'
+ $('credits').textContent=offline?'План по модели · Юности IX':'Снимок © '+name+'　·　Север на 4° левее вертикали'
  $('point').style.left=((z+325)/651*100)+'%'
  dirty=false
 }
@@ -237,7 +255,7 @@ function jump(i){
  if(solid&&!yard&&(i===0||doors[i-data.length]?.[0]==="18")){x=-3.3;z=-110;yaw=0;pitch=.135;zoom=1;velX=velZ=0;dirty=true;return}
  if(i>=data.length && !solid && !yard)toggleMode()
  if((solid||yard)&&i>=data.length){
-  if(doors[i-data.length][0]==='17'){x=0;z=-110;yaw=PI;pitch=.045;zoom=1;velX=velZ=0;dirty=true;return}
+  if(!yard&&doors[i-data.length][0]==='17'){x=0;z=-110;yaw=PI;pitch=.045;zoom=1;velX=velZ=0;dirty=true;return}
   const [,X,Z]=doors[i-data.length]
   x=-Math.sign(X)*2.5;z=Z;pitch=.116;zoom=1;yaw=X>0?0:PI;velX=velZ=0;dirty=true;return
  }
