@@ -9,6 +9,18 @@ if(used||cursor!==geom.length||chunks.size)throw Error("vertex upload")
 if(!geom.every(Number.isFinite))throw Error('NaN')
 for(let i=-325;i<=326;i++)if(!streetFree(0,i))throw Error('road')
 for(let o of gates){if(streetFree(o.a,o.g)||!streetFree(o.a-Math.sign(o.a)*.36,o.g))throw Error('gate '+o.g)}
+const spansBySide=[...garageList,...gates.map(({k,g,w})=>[k,g,w]),...portals.map(([k,z,w])=>[k,z,w])]
+for(let k of [0,1]){
+ const ordered=spansBySide.filter(r=>r[0]===k).sort((a,b)=>a[1]-b[1])
+ for(let i=1;i<ordered.length;i++){
+  const [,q,w]=ordered[i], [,p,d]=ordered[i-1]
+  if(q-p<(d+w)/2-.001)throw Error('overlap '+k+' '+q+' '+p)
+ }
+}
+for(const [k,q] of [...portals,...garageList,[0,-109.44]]){
+ const a=k?-10.4:8.1
+ if(streetFree(a,q)||!streetFree(a-Math.sign(a)*.5,q))throw Error('entry '+q)
+}
 atlas=asphalt=shadows=aerial3=true
 active=true
 for(let i=0;i<doors.length;i++){
