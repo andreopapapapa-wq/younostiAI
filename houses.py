@@ -698,7 +698,23 @@ for n,X,Z,poly in doors+[('Каркас у Янгеля',17.6,299.5,[(12.4,294.3
  width=max(b for a,b in poly)-min(b for a,b in poly)
  if n=="34":offset+=1.46
  verts=[];faces=[];parts=[];openings=[];ext=""
- if n.startswith('Раздел '):divider(*next(item for item in lotEdges[s] if item[0]==Z))
+ if n.startswith('Раздел '):
+  edges=lotEdges[s]
+  idx=next(i for i,item in enumerate(edges) if item[0]==Z)
+  divider(*edges[idx])
+  if idx+1<len(edges) and not (-79<Z<-75 or 40<Z<45):
+   # Rear run between actual divider ends, independent of the front openings.
+   start,end=edges[idx][1],edges[idx+1][1]
+   a=s*(start-Z);b=s*(end-Z);y=43-offset
+   col=edges[idx][3]
+   timber=col in ['old','pine','log','brown']
+   h=edges[idx][2]-.06
+   face([(a,y,-.02),(b,y,-.02),(b,y,h),(a,y,h)],col,9 if timber else 8 if col in ['brick','concrete'] else 2)
+   rod((a,y,h),(b,y,h),.036,'dark')
+   N=math.ceil((end-start)/3)
+   for j in range(1,N):
+    t=a+(b-a)*j/N
+    block(t,y,-.01,.108,.122,h+.1,'old' if timber else 'steel')
  elif n=='Каркас у Янгеля':worksite()
  elif n=='21':frame_building(width,depth,7.42,'form')
  elif n=="17":storefront()
