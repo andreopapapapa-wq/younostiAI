@@ -125,7 +125,10 @@ void main(){
   float j=1.-smoothstep(2.6,3.55,junction);
   rgb=mix(base,crossroad,j*smoothstep(2.42,3.7,roadEdge));
   vec3 yard=texture(sat,vec2((p.z+360.)/720.,(64.-p.x)/128.)).rgb;
-  rgb=mix(rgb,yard,smoothstep(8.15,10.45,roadEdge));
+  // Preserve the yard palette without projecting roof images onto the ground.
+  float grass=clamp(.24+(yard.g-yard.r)*3.+.54*grain(p.xz*.61),0.,1.);
+  vec3 garden=mix(vec3(.44,.366,.269),vec3(.286,.394,.153),grass)*(.68+.46*grain(p.xz*4.8)+.22*grain(p.xz*31.));
+  rgb=mix(rgb,garden,smoothstep(8.15,10.45,roadEdge));
   if(p.z>316.){
    float lane=abs(p.z-326.);
    vec3 path=texture(asphalt,vec2(.5+sin(p.z*.71)*.098,p.x*.012)).rgb;
@@ -157,7 +160,7 @@ void main(){
  }else if(k<2.5){
   if(k<1.5)rgb=texture(photos,st/vec2(1024.,512.)).rgb*c;
   else {
-   float phase=fract(p.z*6.9);
+   float phase=fract((abs(normal.x)>.5?p.z:p.x)*6.9);
    // Galvanised fasteners and small runoff marks on corrugated steel.
    vec2 bolt=vec2((fract(p.z*3.45+.40)-.5)/3.45,min(abs(p.y-.29),abs(p.y-1.29)));
    float edge=max(.0006,fwidth(p.y)*.65);
@@ -401,11 +404,108 @@ function latch(x,y,z,s){
  box(x-s*.021,y-.081,z,.019,.043,.033,brass)
  box(x-s*.033,y-.072,z,.009,.021,.006,iron)
 }
+// Street openings are independent of parcel boundaries. Pedestrian doors
+// have their own clear opening rather than a handle on the driveway leaf.
+const portals=[
+ // side, centre, span, top, finish, infill, head
+ [0,-298.89,1.07,1.87,'452c26','plank','rail'],
+ [0,-288.92,.93,1.59,'9b6437','pale','plain'],
+ [0,-267.26,1.06,2.01,'431f19','sheet','plain'],
+ [0,-244.11,1.06,1.79,'807a70','arch','bow'],
+ [0,-217.06,1.08,1.91,'1e5534','sheet','rail'],
+ [0,-197.01,1.03,1.77,'303643','slat','plain'],
+ [0,-168.87,.94,1.64,'736552','plank','plain'],
+ [0,-157.09,1.1,1.87,'694c3b','sheet','hood'],
+ [0,-125.07,1.02,1.85,'53362f','solid','plain'],
+ [0,-88.73,.92,1.59,'62442f','pale','rail'],
+ [0,-51.87,.94,1.91,'184441','sheet','plain'],
+ [0,-29.65,.96,1.75,'603d29','plank','hood'],
+ [0,2.35,.96,1.8,'3a2a27','solid','rail'],
+ [0,68.71,1.02,1.89,'2f548a','sheet','plain'],
+ [0,87.36,.95,1.18,'4f8380','pale','plain'],
+ [0,122.11,.98,1.85,'8b8b85','sheet','plain'],
+ [0,152.26,1.13,1.61,'492e23','pale','bow'],
+ [0,166.92,1.01,1.84,'292724','bar','bow'],
+ [0,187.43,1.07,1.86,'242322','solid','bow'],
+ [0,208.98,1.02,1.74,'221f20','sheet','hood'],
+ [0,228.18,1.05,1.94,'1a4030','sheet','rail'],
+ [0,255.06,.95,1.72,'502e27','plank','rail'],
+ [0,272.31,1.19,1.79,'643334','slat','hood'],
+ [1,-299.08,1.06,1.96,'614637','plank','hood'],
+ [1,-278.8,1.21,1.91,'704628','plank','rail'],
+ [1,-148.31,1.02,1.93,'602f28','sheet','plain'],
+ [1,-91.94,.97,1.93,'661c28','sheet','plain'],
+ [1,-50.84,1.13,1.61,'773624','pale','plain'],
+ [1,-37.66,1.04,1.68,'695841','plank','rail'],
+ [1,3.54,.99,1.78,'776757','plank','plain'],
+ [1,19.1,1.03,2,'234536','solid','plain'],
+ [1,69.49,1.13,1.61,'78634c','pale','rail'],
+ [1,89.41,1.01,1.89,'7e7d74','sheet','plain'],
+ [1,108.34,1.04,1.82,'5d3b29','plank','bow'],
+ [1,133.7,.98,1.42,'2d519b','sheet','plain'],
+ [1,155.33,1.11,1.71,'837961','solid','hood'],
+ [1,170.84,1.07,1.78,'28463a','sheet','rail'],
+ [1,194.44,1.08,1.67,'452c23','pale','hood'],
+ [1,215.76,1.02,1.49,'3e768e','sheet','rail'],
+ [1,234.86,1.06,1.68,'736049','plank','plain'],
+ [1,249.73,1.02,1.66,'593927','pale','plain'],
+ [1,267.89,1.12,1.82,'735137','plank','rail'],
+ [1,279.9,.98,1.86,'7e7364','sheet','plain']
+]
+function pedestrian([k,z,w,H,hex,mode,cap]){
+ const s=k?-1:1,a=k?-10.4:8.1,l=z-w/2,r=z+w/2,c=rgbHex(hex),rim=mode==='arch'?rgbHex('74372b'):c.map(v=>v*.68)
+ const f=a-s*.059
+ if(mode==='pale')planks(a,l+.023,r-.023,H,c,'point')
+ else if(mode==='slat')for(let j=0;j<14;j++)box(a,.045+(H-.045)*j/14,z,.083,(H-.045)/14-.008,w-.038,c)
+ else if(mode==='bar')for(let j=0;j<9;j++)box(a,0,l+.08+j*(w-.16)/8,.031,H,.033,rim)
+ else blade(a,l+.019,r-.019,.034,H,c,mode==='plank'?9:mode==='sheet'?2:4)
+ for(let b of [l,r]){
+  if([187.43,208.98,-50.84,194.44,-244.11].includes(z))pillar(a,b,H+.06,rgbHex('954a34'),.26)
+  else box(a,0,b,.119,H+.07,.093,rim)
+  box(f,.041,b+(b===l?1:-1)*.067,.049,H-.041,.041,rim)
+ }
+ for(let y of [.05,H-.044])box(f,y,z,.052,.044,w-.087,rim)
+ for(let y of [.21,H-.31]){
+  const q=z-s*(w*.5-.041)
+  roundPost(f-s*.043,q,y,.019,.13,iron)
+  box(f,y+.03,q+s*.104,.061,.063,.221,rim)
+  bolt(f-s*.032,y+.061,q+s*.167,s)
+ }
+ if(cap==='bow')for(let j=0;j<14;j++){
+  const h=t=>H+.047+.215*Math.sin(t*PI/14)
+  face([[a,h(j),l+j*w/14],[a,h(j+1),l+(j+1)*w/14],[a,h(j+1)+.038,l+(j+1)*w/14],[a,h(j)+.038,l+j*w/14]],rim)
+  if(j%2===0)box(a,H,l+j*w/14,.023,h(j)-H,.021,rim)
+ }
+ if(cap==='rail')box(a,H+.042,z,.095,.07,w+.113,rim)
+ if(cap==='hood'){
+  for(let t of [-1,1]){
+   const b=z+t*(w*.5+.29)
+   face([[a-.53,H+.04,b],[a+.53,H+.04,b],[a+.53,H+.451,z],[a-.53,H+.451,z]],rim,3)
+   box(a,H,l+(t+1)*w/2,.081,.217,.088,rim)
+  }
+ }
+ latch(f-s*.028,Math.min(.997,H*.61),z+s*(w*.5-.188),s)
+ if(['hood','rail'].includes(cap)&&w>1){
+  const u=z-s*.165
+  box(f-s*.045,H-.56,u,.093,.237,.32,rim)
+  box(f-s*.084,H-.324,u,.166,.032,.362,metal)
+  box(f-s*.101,H-.397,u,.027,.023,.24,iron)
+ }
+}
+
 function gateLeaf({a,g,k,h,c,style,w}){
  const s=Math.sign(a),front=a-s*.072,tip=a-s*.107,left=g-w/2,right=g+w/2
  const rim=style==='arch'?rgbHex('7c3028'):c.map(v=>v*.7)
  const coat=style==='ribs'?[.21,.246,.288]:style==='arch'?[.63,.60,.53]:c
- const H=Math.max(1.62,h+.103)
+ const H=style==='picket'?h+.026:Math.max(1.54,h+.051)
+ if([-122.6,-32,7,-259,174,113,283].includes(g)){
+  for(const t of [-1,1]){
+   const b=g+t*w*.25
+   box(a,.041,b,.063,H-.07,w*.5-.029,c)
+   box(front,H*.52,b,.071,.055,w*.5-.047,rim)
+   for(let y of [.079,H*.52+.061])blade(front-s*.019,b-w*.25+.087,b+w*.25-.087,y,y+H*.406,c.map(v=>v*1.14),4)
+  }
+ }else
  if(style==='picket')planks(a,left,right,H,c,'point')
  else if(style==='iron'){
   for(let b=left;b<right;b+=.14)roundPost(a,b,.055,.022,H-.10,c)
@@ -418,7 +518,7 @@ function gateLeaf({a,g,k,h,c,style,w}){
  const levels=style==='slide'?[.08,.46,1.3,H]:style==='arch'?[.052,.83,H-.35,H]:[.06,H]
  for(let y of levels)box(front,y,g,.075,.06,w,rim)
  for(let q of [left,style==='slide'?left+.18:g,right])box(front,0,q,.091,H,.067,rim)
- if([31,-153,-60,193.5,251,-247,156,216].includes(g)){
+ if([31,-153,251,156].includes(g)){
   const top=H+.2
   for(const z of [left,right])box(a,H,z,.11,.24,.1,rim)
   box(a,top,g,.139,.064,w+.19,rim)
@@ -449,7 +549,7 @@ function gateLeaf({a,g,k,h,c,style,w}){
    face([[a+s*.031,.18,A],[a+s*.031,H-.27,B],[a+s*.031,H-.18,B],[a+s*.031,.27,A]],rim)
   }
  }
- if(style==='wicket'||style==='curve'){
+ if((style==='wicket'||style==='curve')&&!portals.some(([side,b])=>side===k&&Math.abs(b-g)<6)){
   const z=g-s*.98
   for(let q of [z-.49,z+.49])box(tip,.03,q,.08,H-.08,.058,rim)
   box(tip,H-.09,z,.08,.066,1.02,rim)
@@ -464,21 +564,24 @@ function gateLeaf({a,g,k,h,c,style,w}){
   for(let shift of [.15,.32])bolt(tip-s*.035,y+.04,q-t*shift,s)
  }
  for(let q of [left,right]){
-  if(style==='ribs'||style==='wicket'&&k===1)pillar(a,q,H+.12,rgbHex('9d4c36'))
+  if(g===-200||style==='wicket'&&k===1)pillar(a,q,H+.12,rgbHex('9d4c36'))
   else roundPost(a,q,.02,.098,H+.085,rim)
   for(let y of [.19,H-.31])roundPost(tip,q,y,.045,.147,metal)
  }
 }
+const spans=new Map([[-311,3.12],[-291,2.81],[-264,3.98],[-247,3.23],[-222.7,4.36],[-200,3.73],[-166,3.33],[-153,3.93],[-122.6,3.1],[-92,3.59],[-60,3.32],[-49,3.38],[-33,3.51],[-7,2.85],[5,3.57],[15,3.28],[31,3.96],[72,4.07],[91,2.71],[118,4.53],[156,3.31],[164,3.02],[193.5,4.02],[215,3.33],[232,3.97],[251,3.15],[277,4.44],[306,4.56],[-303,2.99],[-275,3.72],[-259,3.85],[-222,4.16],[-145,3.74],[-95,3.92],[-32,3.19],[-8,2.86],[7,3.71],[16,3.73],[22.4,3.01],[65,3.28],[86,3.91],[113,4.13],[137,3.11],[159,3.95],[174,3.62],[198,3.11],[212,4.03],[231,3.31],[253,3.63],[263,3.59],[283,3.39],[294,3.99]])
 for(const [k,rows] of survey.entries()){
  const a=k?-10.4:8.1,s=k?-1:1
  for(const [l,r,mode,hex,h,g,style] of rows){
   const c=rgbHex(hex)
   const spaces=garageList.filter(([side,q,w])=>side===k&&q+w/2>l&&q-w/2<r).map(([,q,w])=>[q-w/2,q+w/2])
+  for(const [side,q,w] of portals)if(side===k&&q+w/2>l&&q-w/2<r)spaces.push([q-w/2,q+w/2])
   if(k===0&&l===-303)spaces.push([-297.88,-294.03])
   if(k===0&&l===-20)spaces.push([-12.9,-4.65])
   if(k===1&&l===-24)spaces.push([-19.84,-10.07])
   if(g!=null){
-   const w=style==='slide'?4.21:style==='ribs'?4.18:style==='wicket'?3.26:style==='iron'?3.02:3.64
+   const w=spans.get(g)
+   if(!w)throw Error('Missing gate '+g)
    if(!spaces.some(([u,v])=>g+w/2>u&&g-w/2<v)){
     gates.push({a,g,k,h,c,style,w});spaces.push([g-w/2,g+w/2])
    }
@@ -490,10 +593,11 @@ for(const [k,rows] of survey.entries()){
   }
   panelRun(a,cursor,r,h,c,mode)
   barriers.push([a,l,a,r])
-  if(!garageList.some(([side,z,w])=>k===side&&Math.abs(z-l)<w/2+.1))wall(a,l,43*s,l,1.66,c.map(v=>v*.76))
+
   wall(43*s,l,43*s,r,1.84,metal)
  }
 }
+for(const portal of portals)pedestrian(portal)
 box(-13.7,0,-103.84,.113,1.34,4.29,[.345,.205,.135])
 for(let j=0;j<27;j++)box(-13.7,1.34,-105.9+j*.16,.056,.71,.041,metal)
 box(-13.7,2.035,-103.84,.1,.086,4.29,metal)
@@ -517,6 +621,16 @@ function approach(k,q,w,mode){
   }
  }
 }
+for(const [k,q,w,H,hex,mode,cap] of portals){
+ const a=k?-10.31:8.03,x=k?-5.1:6.06
+ if(mode==='pale'&&cap==='plain')continue
+ const count=k?9:4
+ for(let i=0;i<count;i++){
+  const b=a+(i+.5)*(x-a)/count
+  const shade=.46+.034*Math.sin(i+q)
+  box(b,-.032,q+.039*Math.sin(i),Math.abs(x-a)/count-.019,.078,w*.92,[shade,shade*.92,shade*.833])
+ }
+}
 for(const {k,g,w} of gates)approach(k,g,w,paving.get(g)||'gravel')
 for(const [k,q,w] of garageList)approach(k,q,w,'slab')
 // Side returns enclose recessed entrances. Stacks near the unfinished section.
@@ -534,7 +648,7 @@ for(const [z,count] of [[-151,2],[-149.62,2],[-148.24,2],[-146.86,1],[-145.48,1]
  }
 }
 // Sheds visible in the satellite strip. Each tuple is centre x,z and extents.
-for(let [a,b,w,d] of [[34,-305,7,9],[36,-267,6,13],[32,-221,7,8],[34,-172,8,11],[36,-132,6,7],[32,-94,8,10],[34,-37,7,10],[35,6,6,7],[33,58,8,9],[36,118,6,14],[32,170,7,10],[34,208,8,9],[34,277,8,11],[-36,-181,7,12],[-35,-115,8,9],[-36,-39,6,9],[-36,-6,8,8],[-36,32,8,11],[-37,82,6,11],[-35,151,7,11],[-34,201,7,10],[-35,266,8,9]]){
+for(let [a,b,w,d] of [[34,-305,7,9],[36,-268,6,12],[32,-221,7,8],[34,-172,8,11],[36,-132,6,7],[34,-91,7,9],[34,-34,7,9],[35,6,6,7],[33,58,8,9],[36,118,6,14],[32,170,7,10],[34,208,8,9],[34,276,8,11],[-36,-181,7,12],[-35,-115,8,9],[-36,-38,6,9],[-36,-8,8,8],[-36,32,8,11],[-37,86,6,11],[-35,152,7,10],[-34,197,7,10],[-35,266,8,9]]){
  box(a,0,b,w,2.85,d,[.44,.36,.29]);box(a,2.85,b,w+.4,.22,d+.4,cement)
  for(let t of [-1,1]){
   barriers.push([a+t*w/2,b-d/2,a+t*w/2,b+d/2],[a-w/2,b+t*d/2,a+w/2,b+t*d/2])
@@ -587,22 +701,33 @@ for(let [a,b,h] of [[10,-269,8],[10,-173,5],[9,-149,3],[10,-94,4],[9,-66,7],[10,
  const wood=[.157,.092,.078],siding=[.69,.58,.41],roof=[.285,.204,.188]
  const a=11.3,l=-117.4,r=-108.3,end=-102.1,b=25.55
  for(let z=-116.6;z< -99;z+=.156){
+  if(z> -110.074&&z< -108.805)continue
   const tone=wood.map(t=>t*(1.38+.17*Math.sin(z*26))),h=1.81+.009*Math.sin(z*21)
   blade(8.0575,z-.066,z+.066,.025,h,tone,9)
   blade(8.1225,z-.066,z+.066,.025,h,wood)
   for(const t of [z-.066,z+.066])face([[8.0575,.025,t],[8.1225,.025,t],[8.1225,h,t],[8.0575,h,t]],wood)
   face([[8.0575,h,z-.066],[8.1225,h,z-.066],[8.1225,h,z+.066],[8.0575,h,z+.066]],tone)
  }
- for(let y of [.34,1.49])box(8.17,y,-107.8,.06,.085,17.6,wood)
- for(let z of [-110.04,-108.84])box(8.01,-.06,z,.09,2.1,.09,wood)
- box(8.01,2,-109.44,.09,.08,1.28,wood)
- blade(8.055,-110.04,-108.84,.022,1.814,[.204,.114,.092],9)
+ for(let y of [.34,1.49])for(let [l,r] of [[-116.6,-110.04],[-108.84,-99]])box(8.17,y,(l+r)*.5,.06,.085,r-l,wood)
+ for(let t of [-1,1]){
+  const z=-109.44+t*.6
+  roundPost(8.01,z,-.06,.038,2.025,wood)
+  const pt=(j,r)=>[7.975,1.965+r*Math.sin(j*PI/16),-109.44+t*(.49+r*Math.cos(j*PI/16))]
+  for(let i=0;i<8;i++)face([pt(i,.074),pt(i,.147),pt(i+1,.147),pt(i+1,.074)],wood)
+ }
+ box(8.01,2.039,-109.44,.071,.071,.98,wood)
+ for(const [l,r] of [[-110.152,-110.056],[-108.82,-108.728]])blade(8.066,l,r,.028,1.802,wood,9)
+ for(let j=0;j<9;j++){
+  const z=-110.003+j*.125
+  box(8.062,.026,z+.061,.067,1.793,.122,wood.map(v=>v*(1.16+.095*Math.sin(j*39))))
+ }
+ box(8.114,.061,-109.44,.024,1.71,1.145,wood)
  box(8.01,1.787,-109.44,.095,.044,1.21,iron)
  latch(8.017,1.115,-108.96,1)
  for(let y of [.34,1.49]){
-  box(8.023,y,-109.81,.041,.071,.45,iron)
+  box(8.011,y,-109.81,.041,.071,.45,iron)
   roundPost(7.965,-110.00,y-.045,.029,.16,metal)
-  for(let z=-116.6;z< -99;z+=.156)bolt(8.054,y+.041,z,1,metal,.009)
+  for(let z=-116.6;z< -99;z+=.156)if(z< -110.11||z> -108.77)bolt(8.054,y+.041,z,1,metal,.009)
  }
  // Folded lid, mail slot, cylinder and bottom drain holes.
  box(7.953,1.702,-108.43,.272,.025,.365,iron)
@@ -612,15 +737,19 @@ for(let [a,b,h] of [[10,-269,8],[10,-173,5],[9,-149,3],[10,-94,4],[9,-66,7],[10,
  for(let j=-2;j<=2;j++)box(7.851,1.384,-108.43+.036*j,.006,.014,.021,iron)
  box(7.97,1.31,-108.43,.2,.39,.32,metal)
  box(7.85,1.56,-108.43,.05,.034,.24,cement)
- for(let i=0;i<5;i++)box(7.88-i*.235,.018,-109.44,.218,.14-i*.021,1.21-.026*i,[.5,.415,.333])
+ for(let i=0;i<5;i++){
+  const a=7.88-i*.235,y=.158-i*.021
+  box(a,.018,-109.44,.218,y-.018,1.21-.034*i,[.5,.415,.333])
+  for(let t of [-1,1])roundPost(a,-109.44+t*.411,y,.011,.004,metal)
+ }
  box(6.41,.016,-109.44,.39,.046,.83,[.48,.46,.39])
  box(8.044,.015,-107.4,.092,.146,2.72,[.45,.29,.206])
  box(8.044,.015,-110.54,.092,.146,1.02,cement)
 }
 function roundPost(a,b,y,r,h,c){
- const pt=(i,Y)=>[a+r*Math.cos(i*PI/12),Y,b+r*Math.sin(i*PI/12)]
- for(let i=0;i<24;i++){
-  face([pt(i,y),pt(i+1,y),pt(i+1,y+h),pt(i,y+h)],c.map(q=>q*(.8+.2*Math.cos(i*PI/12))))
+ const steps=r<.06?8:r<.115?12:24,pt=(i,Y)=>[a+r*Math.cos(i*2*PI/steps),Y,b+r*Math.sin(i*2*PI/steps)]
+ for(let i=0;i<steps;i++){
+  face([pt(i,y),pt(i+1,y),pt(i+1,y+h),pt(i,y+h)],c.map(q=>q*(.8+.2*Math.cos(i*2*PI/steps))))
   face([[a,y+h,b],pt(i,y+h),pt(i+1,y+h)],c)
  }
 }
@@ -646,7 +775,7 @@ for(let [a,b] of [[-8.5,-74.7],[6.38,118.2]]){
  box(a-.19,.9,b,.41,.095,.105,blue);roundPost(a-.35,b,.79,.055,.15,metal)
  box(a-.16,1.32,b,.54,.055,.06,metal);box(a-.4,1.32,b,.18,.06,.085,blue)
 }
-for(let [a,b,h] of [[7.64,-115.3,.91],[7.38,238.7,1.92],[7.44,240.3,2.1],[7.48,242,1.86],[7.4,243.5,1.89],[7.36,245,2.13],[7.45,-174,1.76],[7.42,-171.3,1.99],[-9.65,176.8,2],[-9.58,178.5,1.81],[7.24,-107,1.86],[7.31,-105.8,1.32],[7.24,-104.5,1.26],[7.33,-103.45,1.13],[7.13,-102.3,1.06],[7.15,-131,1.38],[7,-228,1.52],[7.1,-226,1.24],[7.25,-223.9,1.2],[7.15,-220,1.52],[7.26,188,1.34],[7.14,189,1.01],[-9.65,186,.81],[-9.3,190,.73],[7.2,236,1.7],[7.2,237.8,1.63],[7,-172,1.61],[-9,-101,1.59],[-9,-97,1.32],[7,-155,1.4],[7,38,1.3],[7,117,1.56],[-9,201,1.72],[7,261,1.69]]){
+for(let [a,b,h] of [[7.64,-115.3,.91],[7.38,238.7,1.92],[7.44,240.3,2.1],[7.48,242,1.86],[7.4,243.5,1.89],[7.36,245,2.13],[7.45,-174,1.76],[7.42,-171.3,1.99],[-9.65,176.8,2],[-9.58,178.5,1.81],[7.24,-107,1.86],[7.31,-105.8,1.32],[7.24,-104.5,1.26],[7.33,-103.45,1.13],[7.13,-102.3,1.06],[7.15,-131,1.38],[7,-228,1.52],[7.1,-226,1.24],[7.25,-223.9,1.2],[7.15,-220,1.52],[7.29,189.16,1.04],[7.24,190.24,1.13],[-9.65,186,.81],[-9.3,190,.73],[7.14,234.94,1.15],[7.2,236,1.7],[7.2,237.8,1.63],[7,-172,1.61],[-9,-101,1.59],[-9,-97,1.32],[7,-155,1.4],[7,38,1.3],[7,117,1.56],[-9,201,1.72],[7,261,1.69]]){
  for(let i=0;i<19;i++){
   const x=a+.37*Math.sin(i*1.7+b),z=b+.56*Math.cos(i*2.7+b),y=h*(.25+i*.024+.13*Math.sin(i*6.8+b)),r=h*(.4+.081*Math.sin(i+b)),dx=r*Math.sin(i),dz=r*Math.cos(i)
   face([[x-dx,y-r,z-dz],[x+dx,y-r,z+dz],[x+dx,y+r,z+dz],[x-dx,y+r,z-dz]],[0,.87+i*.018,0],6,tex(0,1,1,0))
@@ -692,6 +821,7 @@ for(let i=0;i<2150;i++){
  const b=-318+628*((i*.618034)%1),side=i%2?-1:1
  if(side>0&&Math.abs(b+109.44)<.81)continue
  if(garageList.some(([k,q,w])=>(k?-1:1)===side&&Math.abs(q-b)<w*.61)||gates.some(o=>Math.sign(o.a)===side&&Math.abs(o.g-b)<2.06)||Math.abs(b+74)<4||Math.abs(b-46)<4||side<0&&Math.abs(b+110)<11)continue
+ if(portals.some(([k,q])=>side===(k?-1:1)&&Math.abs(b-q)<.74))continue
  const a=side*(side>0?6.28+.86*(1+Math.sin(i*3.88)):6.84+1.66*(1+Math.sin(i*2.17)))
  for(let j=0;j<4;j++){
   const X=a+.16*Math.cos(j+i),B=b+.24*Math.sin(i+j),H=.098+.162*(1.+Math.cos(i*4.68+j))
