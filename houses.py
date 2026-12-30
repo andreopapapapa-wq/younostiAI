@@ -76,7 +76,7 @@ assert set(profiles)==set(models)-{'17','21'}
 colors=dict(pine='bf9055',ochre='b4835a',log='654332',old='726256',brownwood='543734',amber='ad7143',ivory='e1d5bc',sand='cdbb99',wheat='d7bc91',white='dddcd7',brick='ab5037',cream='e5cf9f',taupe='b9a692',sage='b0b99a',sky='6997ad',yellow='debc46',teal='397884',masonry='a98e74',steel='56585a',coal='443f40',tin='8f8b81',brown='66403b',wine='8d3933',blue='325e91',green='36655b',trim='e4e1d6',dark='322c2a',glass='41515b',concrete='807769',rust='815844')
 def rgb(c):return tuple(bytes.fromhex(colors.get(c,c)))
 bpy.ops.wm.read_factory_settings(use_empty=True)
-mats={};out=bytearray()
+mats={};out=bytearray();glassCount=0
 def mat(c,k):
  if (c,k) not in mats:
   m=bpy.data.materials.new(str(c)+'_'+str(k));m.diffuse_color=tuple((v/255)**2.2 for v in rgb(c))+(1,)
@@ -97,12 +97,12 @@ def rod(p,q,r,c):
  u=[x+y,x-y,-x-y,-x+y]
  for i in range(4):face([a+u[i-1],a+u[i],b+u[i],b+u[i-1]],c)
 def window(x,y,z,w,h,style,trim='trim'):
- # Set glass back inside a projecting reveal. Independent jambs, transom and flashing.
+ # Set glass back inside the wall. Independent jambs, transom and flashing.
  if style=='g':
   block(x,y-.04,z,w,.12,h,'coal')
   for j in range(9):block(x,y-.12,z+j*h/9,w-.1,.07,h/9-.016,'brown')
   return
- if n=='17' or y<-.08 and style!='g':
+ if n=='17' and style=='d':
   block(x,y-.27,z-.04,w+.19,.55,h+.14,'old')
   y-=.545
  reveal(x,y,z,w,h,style,trim)
@@ -166,11 +166,12 @@ def storefront():
   block(u+.895,.025,.94,1.79,.27,2.61,'98765f',8)
   for a in [v,v+2.78]:
    block(a,.025,.92,.106,.31,2.69,'694c3b')
-  block(v+1.39,.133,.97,2.77,.058,2.53,'2d302f')
+  if j!=2:glazing(v+1.39,.3,.97,2.77,2.53,'fixed','steel')
+  else:block(v+1.39,.133,.97,2.77,.058,2.53,'2d302f')
   block(v+1.39,-.07,3.51,2.88,.27,.12,'54483e')
   block(v+1.39,-.092,.894,2.93,.36,.117,'756353')
-  for t in [.0,1.39,2.78]:block(v+t,.02,.94,.068,.14,2.55,'604c3e')
-  block(v+1.39,.02,2.43,2.79,.14,.062,'655549')
+  for t in [.0,1.39,2.78]:block(v+t,.233,.94,.068,.14,2.55,'604c3e')
+  block(v+1.39,.233,2.43,2.79,.14,.062,'655549')
   if j==1:
    for q in range(16):block(v+q*.18,-.116,1,.022,.03,2.47,'dark')
    for q in range(10):block(v+1.4,-.127,1+q*.25,2.8,.028,.022,'dark')
@@ -202,15 +203,17 @@ def cut_openings():
  for poly,m in old:
   polys=[poly]
   if m['kind'] in (7,8,9):
-   y=poly[0][1]
-   if all(abs(p[1]-y)<.0001 for p in poly):
-    for cy,l,r,b,t in openings:
+   for normal,cuts in [(0,sideOpenings),(1,openings)]:
+    y=poly[0][normal]
+    if not all(abs(p[normal]-y)<.0001 for p in poly):continue
+    u=1-normal
+    for cy,l,r,b,t in cuts:
      if abs(cy-y)>.006:continue
      nextpolys=[]
      for pp in polys:
-      if max(p[0] for p in pp)<=l or min(p[0] for p in pp)>=r or max(p[2] for p in pp)<=b or min(p[2] for p in pp)>=t:
+      if max(p[u] for p in pp)<=l or min(p[u] for p in pp)>=r or max(p[2] for p in pp)<=b or min(p[2] for p in pp)>=t:
        nextpolys.append(pp);continue
-      for axis,edge,side in [(0,l,1),(0,r,-1),(2,b,1),(2,t,-1)]:
+      for axis,edge,side in [(u,l,1),(u,r,-1),(2,b,1),(2,t,-1)]:
        outside=clip(pp,axis,edge,-side)
        if len(outside)>2:nextpolys.append(outside)
        pp=clip(pp,axis,edge,side)
@@ -261,40 +264,61 @@ def gutter(x,y,w,d,e,style,rc):
    block(X0,Y0+.069,Z0,.065,.199,.044,'dark')
    pipe([(X0,Y0,Z0),(X0,Y0,Z0+.054)],.085,'65605c')
   block(X0,Y0-.36,.015,.39,.66,.07,'concrete')
+def glazing(x,y,z,w,h,style,trim,outside=0):
+ # Local normal points into the room. Glazing is one plane 14 cm behind siding.
+ global glassCount
+ if outside:
+  sideOpenings.append((x,y-w/2,y+w/2,z,z+h))
+ else:openings.append((y,x-w/2,x+w/2,z,z+h))
+ def P(u,d,v):
+  return (x-outside*d,y+u,z+v) if outside else (x+u,y+d,z+v)
+ def plane(l,r,lo,hi,d,col,k=4):
+  face([P(l,d,lo),P(r,d,lo),P(r,d,hi),P(l,d,hi)],col,k)
+ def jamb(a,b,c,d,paint):
+  face([P(*a),P(*b),P(*c),P(*d)],paint)
+ L=-w/2;R=w/2;r=.14
+ for a in [L,R]:
+  jamb((a,0,0),(a,r,0),(a,r,h),(a,0,h),'968a7e')
+ for v in [0,h]:
+  jamb((L,0,v),(R,0,v),(R,r,v),(L,r,v),'6b6156')
+ # The frame, narrow rubber seal, and muntins all stay inside the cut.
+ plane(L,R,0,h,r,'glass',10)
+ glassCount+=1
+ def rail(l,t,b,u):
+  plane(l-.011,t+.011,b,u,.116,'3c3a36')
+  plane(l,t,b,u,.081,trim)
+  for a in [l,t]:jamb((a,.081,b),(a,.117,b),(a,.117,u),(a,.081,u),'857e71')
+ for a in [L,R-.061]:rail(a,a+.061,0,h)
+ for b in [0,h-.069]:
+  plane(L+.06,R-.06,b,b+.069,.07,trim)
+ if style not in ('s','v','fixed') and w>.67:
+  for a in ([-.167,.167] if w>1.55 else [0.]):rail(w*a-.025,w*a+.025,.063,h-.063)
+ if style in ('t','T','W'):
+  plane(L+.06,R-.06,h*.65,h*.65+.045,.061,trim)
+ if outside==0 and w>.85:
+  # Narrow external flashing, not a deep shelf.
+  jamb((L-.023,-.038,-.012),(R+.023,-.038,-.012),(R+.023,.074,.009),(L-.023,.074,.009),'tin')
+  plane(L-.023,R+.023,-.031,-.012,-.038,'928b80')
+  if ext=='trim' or n in ['18','7','24','11']:
+   plane(L-.041,R+.041,h,h+.047,-.014,trim)
+   for a in [L-.04,R]:plane(a,a+.04,0,h,-.014,trim)
+def rear_glass(x,y,z,w,h):
+ # Mirror the inset inward from the rear wall, preserving the opening.
+ start=len(verts)
+ glazing(x,y,z,w,h,'w','bfb8a5')
+ for i in range(start,len(verts)):
+  X,Y,H=verts[i]
+  verts[i]=(X,2*y-Y,H)
 def reveal(x,y,z,w,h,style,trim):
+ if style!='d':
+  glazing(x,y,z,w,h,style,trim)
+  return
  openings.append((y,x-w/2,x+w/2,z,z+h))
- r=.19 if style!='d' else .31
- dark='62564a';pale='b4ab96'
- for sign in (-1,1):
-  a=x+sign*(w/2-.022)
-  block(a,y+r/2,z,.046,r,h,pale)
-  block(a,y-.028,z-.04,.088,.106,h+.1,trim)
- for v in [z,z+h]:
-  block(x,y+r/2,v-.029,w,r,.058,dark)
-  block(x,y-.035,v-.04,w+.15,.103,.08,trim)
- block(x,y+r+.05,z,w+.02,.07,h,'dark')
- if style=='d':
-  block(x,y+r-.012,z,w-.088,.086,h,'482926')
-  for v in [.22,1.115]:block(x,y+r-.068,z+v,w*.78,.051,.77,'593831')
-  block(x+w*.33,y+r-.145,z+.95,.17,.123,.048,'tin')
- else:
-  block(x,y+r-.008,z+.045,w-.09,.04,h-.09,'glass',10)
-  for a in ([-.167,.167] if w>1.55 else [0]):block(x+a*w,y+r-.056,z+.03,.062,.092,h-.05,trim)
-  if style in 'TtW':block(x,y+r-.056,z+h*.63,w,.11,.053,trim)
-  for a in [-1,1]:block(x+a*(w*.5-.071),y+r-.055,z+.02,.059,.081,h-.04,trim)
-  block(x,y+.005,z-.073,w+.27,.45,.071,trim)
-  # Folded metal drip edge with turned-up ends, sash lever and glazing bead.
-  block(x,y-.232,z-.091,w+.27,.031,.048,'tin')
-  for sign in [-1,1]:
-   block(x+sign*(w/2+.116),y-.113,z-.026,.025,.242,.043,'tin')
-  a=x+w*(.167 if w>1.55 else 0)
-  block(a,y+r-.115,z+h*.43,.039,.046,.121,'trim')
-  block(a,y+r-.147,z+h*.43,.031,.037,.103,'tin')
-  block(x,y+r-.04,z+.046,w-.1,.042,.032,'old')
-  block(x,y-.13,z+h+.061,w+.23,.27,.046,trim)
-  if ext=='trim':
-   block(x,y-.09,z+h+.11,w+.37,.19,.115,trim)
-   for a in [-1,1]:block(x+a*(w*.5+.09),y-.05,z-.15,.098,.123,h+.34,trim)
+ for a in [x-w/2,x+w/2]:block(a,y+.074,z,.072,.178,h,'62564a')
+ block(x,y+.077,z+h-.042,w,.18,.069,trim)
+ block(x,y+.191,z,w-.025,.082,h,'482926')
+ for v in [.22,1.115]:block(x,y+.124,z+v,w*.78,.041,.77,'593831')
+ block(x+w*.33,y+.06,z+.95,.17,.123,.048,'tin')
 def cladding_ribs(x,y,w,e,c):
  for j in range(1,int((e-.35)/.217)):
   v=.36+j*.217
@@ -335,6 +359,7 @@ def mansard():
  for a in [-4.26,-2.76]:block(a,.425,6.17,.155,.14,.155,'dark')
  block(-3.48,.46,0,.045,.099,7.18,'c0ac88')
  cladding_ribs(-3.25,front,9.1,e,c);cladding_ribs(4.41,wing,6.22,e,'af976d')
+ for X in [-5.64,-2.36,3.53]:rear_glass(X,back,1.21,1.31,1.41)
  gutter(-3.25,front,9.1,14.25,e,'barn',rc)
  gutter(4.41,wing,6.22,13.61,e,'cross',rc)
  pipe([(7.44,.61,3.43),(7.44,.61,3.15),(7.44,1,2.83),(7.44,1,.41),(7.44,.66,.13)],.071,'dark')
@@ -346,8 +371,7 @@ def mansard():
  for a in [L,end]:
   for j in (3.85,7.8,11.3):
    f=1 if a>0 else -1
-   block(a,j,1.22,.21,1.38,1.45,'trim');block(a+f*.115,j,1.29,.061,1.21,1.29,'glass',10)
-   block(a+f*.162,j,1.29,.059,.056,1.3,'trim')
+   glazing(a,j,1.22,1.38,1.45,'w','trim',f)
 def roofpanel(a,b,A,B,y,Y,col):
  # Solid roof edges with a visible underside and standing seams
  face([(a,y,A),(b,y,B),(b,Y,B),(a,Y,A)],col,3)
@@ -530,6 +554,8 @@ def make():
  roof(x,0,w,d,e,h,typ,rc,clad)
  gutter(x,0,w,d,e,typ,rc)
  row(lower,x,w,0,.32)
+ if n not in ['35','13Б']:
+  for a in [-.24,.24]:rear_glass(x+a*w,d,1.12,1.33,1.35)
  if upper and ext!='dormer' and n!='34':
   row(upper,x,w*(.57 if typ=='gable' else .7 if typ=='barn' else 1),0,e-.04 if e<4.6 else 3.64,True)
  # Plinth, water table flashing, vent grilles and varied gable construction.
@@ -577,9 +603,9 @@ def make():
   for j in range(max(2,round(d/4))):
    y=2.1+j*3.7
    if y>d-.7:continue
-   block(side+a*.04,y,1.09,.12,1.48,1.5,'trim')
-   block(side+a*.12,y,1.19,.07,1.29,1.31,'glass',10)
-   block(side+a*.18,y,1.18,.06,.065,1.32,'trim')
+   if j==0 and (n,a) in [('16Г',-1),('34',1)]:continue
+   if wing and n not in garages and a==sign and y<d*.74:continue
+   glazing(side,y,1.09,1.48,1.5,'w',trim,a)
  if wing and n not in garages:
   ax=sign*w/2;front=-min(.86,max(.16,offset-(8.5 if s>0 else 10.8)))
   block(ax,d*.37+front,0,aw,d*.74,3.16,base,k)
@@ -597,7 +623,8 @@ def make():
   if n=='34':
    block(a,-.73,5.16,b+.24,1.96,.14,'blue')
    block(a,.05,3.41,b,.25,1.75,'teal',9)
-   window(a,-.14,3.62,1.74,1.36,'w')
+   window(a,-.075,3.62,1.74,1.36,'w')
+   openings.extend([(plane,a-.87,a+.87,3.62,4.98) for plane in [0,.175]])
    block(a,-1.53,3.31,b,.126,.98,'teal',9)
    block(x-w*.27,-.88,2.88,w*.53,1.94,.18,'blue')
   else:roof(a,-1.57,b,1.8,5.15,6.28,'gable',rc,clad)
@@ -626,8 +653,7 @@ def make():
    Y=d*.38+sign*1.93
    face([(X-w*.22,Y,e+1.67),(X+w*.17,Y,e+1.67),(X+w*.17,d*.38,e+3.15),(X-w*.22,d*.38,e+3.15)],rc,3)
    rod((X+w*.17,Y,e+1.67),(X+w*.17,d*.38,e+3.15),.067,'dark')
-  block(X+.13*w,d*.38,e+.31,.12,1.42,1.33,'trim')
-  block(X+.13*w+.08,d*.38,e+.38,.06,1.27,1.19,'glass',10)
+  glazing(X+.13*w,d*.38,e+.31,1.42,1.33,'w','trim',1)
  if n=='34':
   for j in range(10):
    v=.46+j*.925
@@ -635,11 +661,12 @@ def make():
     face([(x+side*(w/2+.24),v,e-.09),(x,v,h+.069),(x,v+.36,h+.069),(x+side*(w/2+.24),v+.36,e-.09)],'d3d5d4' if j%3!=1 else '783b34',3)
   block(-3.64,-.83,0,3.78,1.66,2.85,'white',7)
   reveal(-3.56,-1.66,.08,1.04,2.43,'d','dark')
-  for j in range(4):block(-5.54,-1.37+.39*j,1.44,.07,.29,1.05,'glass',10)
+  for j in range(4):glazing(-5.53,-1.43+.37*j,1.44,.31,1.05,'fixed','trim',-1)
  if n=='35':
-  block(-1.4,-.83,.1,4.6,1.6,6.17,'glass',10)
+  block(-1.4,-.83,.1,4.6,1.6,6.17,'6c625d',9)
+  glazing(-1.4,-1.63,.19,4.48,6.03,'fixed','steel')
   for a in range(6):block(-3.68+.91*a,-1.67,0,.059,.08,6.45,'trim')
-  for h0 in [2.28,4.41,6.3]:block(-1.4,-1.69,h0,4.7,.1,.065,'trim')
+  for h0 in [2.28,4.41,6.3]:block(-1.4,-1.58,h0,4.7,.1,.065,'trim')
   roof(-1.4,-1.76,4.73,3.55,6.29,7.83,'gable','coal','log')
   for side in [-1,1]:
    for j in range(7):block(side*(width/2+.46),j*1.69,0,.085,.081,5.9,'pine')
@@ -691,13 +718,78 @@ def divider(z0,z1,h,matName):
    for y in [.26,h-.29]:
     face([(a+.026,t,y),(A+.026,T,y),(A+.026,T,y+.05),(a+.026,t,y+.05)],'steel')
 
-for n,X,Z,poly in doors+[('Каркас у Янгеля',17.6,299.5,[(12.4,294.3),(24.9,304.7)])]+[('Раздел '+str(t)+' / '+str(item[0]),t,item[0],[(0,0),(1,1)]) for t in lotEdges for item in lotEdges[t]]:
+# Roof centres in the same grid as 92.jpeg (6 px/m). Use secondary strips
+# only where an outline is unclear. Roof pitches and doors are estimates.
+yardRoofs=[
+ # transverse x, street station z, width along street, depth, eave, roof colour, type
+ (37,-304.7,5.9,4.7,2.4,'777c76','lean'),(39,-289,13.7,5.1,2.5,'636b6b','lean'),
+ (36.8,-269.1,8.7,5.8,2.36,'87837b','ridge'),(37.8,-253.65,7.3,5.9,2.38,'b7b7aa','lean'),
+ (34.9,-242.3,6.45,7.35,2.7,'66504a','ridge'),(37.9,-229,10.8,6,2.31,'738580','lean'),
+ (37.4,-210.15,6.58,4.7,2.19,'746557','lean'),(27.5,-194.5,4.61,3.82,2.24,'b9b9af','lean'),
+ (37.3,-174.4,8.2,5.2,2.6,'868987','ridge'),(15.7,-164.01,4.41,10.4,2.71,'d2cbc1','lean'),
+ (36.1,-157.5,4.59,6.4,2.49,'9a9990','lean'),(38,-144,7.36,5.55,2.35,'716e68','ridge'),
+ (36.1,-123.81,6.5,8,2.56,'455c60','ridge'),(25.1,-122.7,5,8.31,2.73,'694940','lean'),
+ (34,-88.1,7.51,4.08,2.24,'77594e','lean'),(34.15,-61.44,6.49,4.86,2.34,'944d49','ridge'),
+ (29.81,-47.18,5.19,7.04,2.49,'746764','lean'),(38.1,-38.9,4,5.11,2.16,'7d7462','lean'),
+ (37.9,-16.43,6.65,5,2.49,'467e61','ridge'),(37,-5.7,6.25,4.83,2.41,'4b8064','ridge'),
+ (37.8,9.3,6,4.85,2.37,'7c7b76','lean'),(21,27.2,14.4,13.1,3.02,'ccc6b6','hip'),
+ (21.5,17.74,3.6,17.41,2.57,'4c7654','lean'),(31.3,36.4,6.5,4.48,2.31,'988e78','lean'),
+ (39,58.4,10.56,4.74,2.24,'b1a99c','lean'),(37.4,69.46,9.28,5.28,2.51,'857768','lean'),
+ (38.5,89.51,8.68,5.76,2.47,'8d8a85','ridge'),(37.46,115.9,9.82,5.16,2.35,'989784','lean'),
+ (33.48,144,3.3,12.32,2.5,'71736a','lean'),(38.7,155,7.15,5.13,2.3,'bfb59c','lean'),
+ (38.7,168.25,15.21,4.23,2.45,'777577','lean'),(35.64,191.2,14.7,5.39,2.58,'7b716a','lean'),
+ (37.46,210.7,9.5,5.51,2.27,'827975','ridge'),(29.5,221.34,4.88,10.24,2.64,'8c4741','lean'),
+ (38,231.7,14.6,3.9,2.38,'76695d','lean'),(38.5,257.6,5.5,5.98,2.61,'bab7a8','lean'),
+ (36.5,281.68,5,8.18,2.55,'9c998f','ridge'),
+ (-38.3,-261.6,10.18,5.5,2.7,'695d56','lean'),(-37.3,-151.4,9.8,3.41,2.34,'85807a','lean'),
+ (-32.49,-87.56,5.24,5.28,2.25,'526d82','ridge'),(-37.5,-39.96,4.78,8.05,2.27,'85746a','lean'),
+ (-33.66,-30.21,5.17,4.79,2.43,'916150','ridge'),(-26,-21.06,2.81,27.94,2.74,'9da6ac','lean'),
+ (-37.83,-8.59,7.17,7.01,2.56,'3f5576','ridge'),(-39,.49,4.69,5.23,2.19,'b1ab96','lean'),
+ (-33.5,17.24,4.31,12.28,2.49,'868882','lean'),(-37.74,33.2,9.35,5.12,2.67,'aca394','ridge'),
+ (-39.21,69.15,8.05,4.1,2.54,'887d71','lean'),(-38.4,95.83,6.86,5.67,2.37,'b9b6b0','lean'),
+ (-37.92,112.34,8.14,4.64,2.64,'997363','ridge'),(-33.34,125.9,6.1,11.59,2.79,'764c42','ridge'),
+ (-35.94,156.93,5.61,7.51,2.16,'7c7e75','lean'),(-32.68,178.32,4.89,12.82,2.27,'aaa496','lean'),
+ (-39.34,198.8,9,4.34,2.43,'4d6683','ridge'),(-38.3,217.15,4.7,6.83,2.19,'c4b8a8','lean'),
+ (-33.21,228.63,10.78,3.27,2.24,'907d68','lean'),(-21.26,251.12,12.6,12.25,3.21,'62443c','hip'),
+ (-18.8,271.98,3.04,12.63,2.9,'c4c0af','lean'),(-33.56,282.7,8.4,4.29,2.35,'766052','ridge'),
+ (-31.95,296.56,10.41,7.39,2.86,'424d77','ridge')]
+def yardbuilding(w,d,e,roofc,shape):
+ # Centre in local x, front at local y=0, facing the house.
+ stone=shape=='hip' or d>10
+ wall='b3a68e' if stone else '89725b' if shape=='ridge' else '756858'
+ block(0,d/2,-.08,w+.07,d+.09,.29,'concrete')
+ block(0,d/2,.21,w,d,e-.21,wall,7 if stone else 9)
+ L=-w/2-.16;R=-L
+ if shape=='lean':
+  for a in [-w/2,w/2]:face([(a,0,e),(a,d,e),(a,d,e+.53)],wall,9)
+  block(0,d-.046,e,w,.092,.53,wall,9)
+  face([(L,-.29,e),(R,-.29,e),(R,d+.22,e+.56),(L,d+.22,e+.56)],roofc,3)
+  block(0,-.24,e-.101,w+.35,.106,.114,'dark')
+ else:
+  h=e+min(w*.218,2.68 if stone else 1.53)
+  inset=min(w*.24,d*.29) if shape=='hip' else 0
+  for a in [L,R]:
+   face([(a,-.27,e),(a,d+.24,e),(0,d+.24-inset,h),(0,-.27+inset,h)],roofc,3)
+  for b,t in [(0,-.27),(d,d+.24)]:
+   if inset:face([(L,t,e),(R,t,e),(0,t+math.copysign(inset,d/2-t),h)],roofc,3)
+   else:face([(L,b,e),(R,b,e),(0,b,h)],wall,9)
+  block(0,d*.5,h-.041,.099,d+.54-2*inset,.082,roofc)
+ x=-w*.225
+ block(x,-.032,.04,1.08,.089,1.95,'493b31')
+ block(x+.32,-.103,.94,.13,.06,.044,'tin')
+ if w>=4.25:glazing(w*.207,0,1.01,min(w*.27,1.6),.86,'w','b6b4a2')
+ if shape=='hip':
+  glazing(w*.5,d*.45,1.07,1.5,1.46,'w','trim',1)
+  glazing(-w*.5,d*.5,1.07,1.5,1.46,'w','trim',-1)
+
+for n,X,Z,poly in doors+[('Каркас у Янгеля',17.6,299.5,[(12.4,294.3),(24.9,304.7)])]+[('Раздел '+str(t)+' / '+str(item[0]),t,item[0],[(0,0),(1,1)]) for t in lotEdges for item in lotEdges[t]]+[
+ ('Двор '+str(i),a,b,[(abs(a)-d/2,b-w/2),(abs(a)+d/2,b+w/2)]) for i,(a,b,w,d,*_) in enumerate(yardRoofs)]:
 
  s=1 if X>0 else -1
  offset=min(abs(a) for a,b in poly);depth=max(abs(a) for a,b in poly)-offset
  width=max(b for a,b in poly)-min(b for a,b in poly)
  if n=="34":offset+=1.46
- verts=[];faces=[];parts=[];openings=[];ext=""
+ verts=[];faces=[];parts=[];openings=[];sideOpenings=[];ext=""
  if n.startswith('Раздел '):
   edges=lotEdges[s]
   idx=next(i for i,item in enumerate(edges) if item[0]==Z)
@@ -715,6 +807,7 @@ for n,X,Z,poly in doors+[('Каркас у Янгеля',17.6,299.5,[(12.4,294.3
    for j in range(1,N):
     t=a+(b-a)*j/N
     block(t,y,-.01,.108,.122,h+.1,'old' if timber else 'steel')
+ elif n.startswith('Двор '):yardbuilding(*yardRoofs[int(n.split()[-1])][2:])
  elif n=='Каркас у Янгеля':worksite()
  elif n=='21':frame_building(width,depth,7.42,'form')
  elif n=="17":storefront()
@@ -739,9 +832,9 @@ for n,X,Z,poly in doors+[('Каркас у Янгеля',17.6,299.5,[(12.4,294.3
   for y,x1,x2,z,t in list(openings):
    if y!=0 or z<.55:continue
    x=(x1+x2)/2
-   block(x,y-.154,t+.063,x2-x1+.31,.074,.091,'old' if n=='28' else 'trim')
+   block(x,y-.021,t+.03,x2-x1+.11,.035,.048,'old' if n=='28' else 'trim')
    if n=='26':
-    for u in [-1,1]:rod((x1+.069,-.124,(z+t)/2+u*(t-z)*.435),(x2-.069,-.124,(z+t)/2-u*(t-z)*.435),.014,'steel')
+    for u in [-1,1]:rod((x1+.069,.036,(z+t)/2+u*(t-z)*.435),(x2-.069,.036,(z+t)/2-u*(t-z)*.435),.014,'steel')
  if n=='20':
   # Exposed sheathing on the unfinished mansard facing the street.
   for j in range(7):
@@ -777,14 +870,14 @@ for n,X,Z,poly in doors+[('Каркас у Янгеля',17.6,299.5,[(12.4,294.3
   # Second section of the construction frontage: log returns, glazing and scaffold.
   X=35.1;w=31.6
   block(X,6.6,.02,w,13.2,6.47,'604636',9)
-  for j in range(29):block(X,-.089,.12+j*.22,w,.18,.038,'483224')
+  
   for j in range(9):
    t=X+(j-4)*3.27
    if j in [3,4]:continue
-   for z in [1.01,3.92]:reveal(t,-.21,z,1.67,1.58,'w','trim')
-  block(X-1.6,-.18,.06,6.3,.24,6.51,'glass',10)
-  for j in range(6):block(X-4.72+j*1.25,-.36,0,.055,.086,6.6,'tin')
-  for j in range(6):block(X-1.6,-.36,j*1.22,6.33,.092,.057,'tin')
+   for z in [1.01,3.92]:reveal(t,0,z,1.67,1.58,'w','trim')
+  glazing(X-1.6,0,.06,6.3,6.39,'fixed','tin')
+  for j in range(6):block(X-4.72+j*1.25,.04,0,.055,.086,6.6,'tin')
+  for j in range(6):block(X-1.6,.04,j*1.22,6.33,.092,.057,'tin')
   for j in range(15):
    a=X+(j-7)*2.22
    block(a,-.9,.05,.101,.1,7.72,'pine')
@@ -813,8 +906,7 @@ for n,X,Z,poly in doors+[('Каркас у Янгеля',17.6,299.5,[(12.4,294.3
   block(-15.3,3.55,.09,4.3,5.6,4.9,'9b7361',8)
   roof(-15.3,.75,4.3,5.6,4.99,6.92,'gable','green','green')
   reveal(-15.3,.75,2.57,1.11,1.75,'t','white')
-  block(-13.13,3.21,2.6,.09,1.85,1.56,'trim')
-  block(-13.06,3.21,2.7,.1,1.69,1.37,'glass',10)
+  glazing(-13.15,3.21,2.6,1.85,1.56,'fixed','trim',1)
   gutter(-15.3,.75,4.3,5.6,4.99,'gable','green')
  for spec in garages.get(n,[]):garage(*spec)
  cut_openings()
@@ -836,6 +928,7 @@ for n,X,Z,poly in doors+[('Каркас у Янгеля',17.6,299.5,[(12.4,294.3
    u,v,y=mesh.vertices[j].co
    out.extend(struct.pack('<hhhBBBB',round(s*(offset+v)*100),round(y*100),round((Z+s*u)*100),*tint,k))
 assert len(models)==len(doors)-1
+print('Recessed glazing:',glassCount)
 Path('houses.bin').write_bytes(out)
 Path('frontages.json').write_text(json.dumps([[1 if X<0 else 0,z,w,n] for n,X,Z,p in doors for z,w,*_ in garages.get(n,[])],ensure_ascii=False))
 for screen in bpy.data.screens:
@@ -845,4 +938,4 @@ for screen in bpy.data.screens:
    view.shading.color_type='MATERIAL';view.shading.show_cavity=True
    view.region_3d.view_location=(0,-110,2)
    view.region_3d.view_distance=55
-bpy.ops.wm.save_as_mainfile(filepath=str(Path('Yunosti-v5.blend').resolve()),compress=True)
+bpy.ops.wm.save_as_mainfile(filepath=str(Path('Yunosti-v6.blend').resolve()),compress=True)
