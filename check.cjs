@@ -1,9 +1,17 @@
 const fs=require('fs')
-let body=fs.readFileSync((process.argv[2]||'web')+'/index.html','utf8').split('<script>')[1].split('</script>')[0]
+const entry=process.argv[2]||'web'
+let body=fs.readFileSync(entry.endsWith('.html')?entry:entry+'/index.html','utf8').split('<script>')[1].split('</script>')[0]
 global.atob=global.atob||require('buffer').atob;let gl=new Proxy({},{get:(t,k)=>k==='bufferData'?((target,data)=>{if(typeof data==='number')global.geom=new Float32Array(data/4)}):k==='bufferSubData'?((target,offset,data)=>geom.set(data,offset/4)):()=>true})
 let el={getContext:()=>gl,append(){},style:{},classList:{add(){}}}
 Object.assign(global,{document:{getElementById:()=>el,createElement:()=>({...el})},Image:class{},Option:class{},matchMedia:()=>({}),requestAnimationFrame(){},innerWidth:960,innerHeight:540,devicePixelRatio:1,onresize:null,onblur:null,onkeydown:null,onkeyup:null,fs})
 new Function(body+`
+if(typeof embedded!=='undefined'){
+ for(let name of [...data.map(p=>p.jpg),...layers.map(p=>p[1]),'93.jpeg','94.jpeg','95.jpeg']){
+  let uri=asset(name)
+  if(!uri?.startsWith('data:image/jpeg;base64,/9j/'))throw Error(name)
+ }
+ console.log('Offline images',Object.keys(embedded).length)
+}
 console.log(geom.length,gates.length,posts.length,barriers.length)
 if(used||cursor!==geom.length||chunks.size)throw Error("vertex upload")
 if(!geom.every(Number.isFinite))throw Error('NaN')
@@ -31,7 +39,8 @@ for(let i=ends;i<patchStop;i++){
  jump(i);draw()
  if(!streetFree(x,z))throw Error('viewpoint')
  const roadZ=[326,-325,-74,46][i-ends]
- for(let j=-32;j<=32;j++)if(!streetFree(j,roadZ))throw Error('junction '+j+' '+z)
+ if(roadZ===46&&streetFree(-15,46))throw Error('garage barrier')
+ for(let j=roadZ===46?-9:-32;j<=32;j++)if(!streetFree(j,roadZ))throw Error('junction '+j+' '+z)
 }
 jump(patchStop);draw()
 if(!streetFree(x,z)||Math.abs(z+109.46)>.01||pitch>=0)throw Error('sidewalk')
@@ -52,5 +61,12 @@ if(x!==start)throw Error('coast')
 if(doors.length!==48||!doors.some(d=>d[0]==='16Б'))throw Error('16Б')
 for(const [a,b,w,d,h] of scars)if(rut(a,b)>-.8*h)throw Error('road wear')
 if(!gates.some(g=>g.g===-101.86))throw Error('18 gate')
+if(streetFree(8.1,-101.86)||!streetFree(7.5,-101.86)||!streetFree(7.46,-109.44))throw Error('18 approach')
+if(gates.some(o=>o.k===0&&o.g> -155.2&&o.g< -141))throw Error('22 double gate')
+for(let a=0;a<4;a++)for(let b=0;b<4;b++){climate(a,b);draw();if(season!==a||hour!==b||sunHour!==b)throw Error('climate')}
+for(let i=patchStop+1;i<all.length;i++){jump(i);draw();if(!streetFree(x,z))throw Error('landmark')}
+if(!bounds.some(([k])=>k===998))throw Error('tower')
+onkeydown({target:{},code:'KeyT'});onkeydown({target:{},code:'KeyY'})
+if(hour!==0||season!==0)throw Error('desktop climate shortcuts')
 console.log('48 spawns, photo transition, walk and stop OK')
 `)()
