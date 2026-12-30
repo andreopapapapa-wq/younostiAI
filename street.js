@@ -136,6 +136,18 @@ void main(){
  if(k>10.5){
   float fine=grain(p.xz*89.);
   rgb*=.73+.24*fine+.21*grain(p.xz*4.2)+.11*grain(p.xz*16.);
+  if(st.y>.5&&k<11.5){
+   float side=abs(st.x), variation=grain(p.xz*6.)-.5;
+   float rim=side+variation*.23+(fine-.5)*.15;
+   if(rim>1.)discard;
+   float track=abs(side*st.y-.79+variation*.07);
+   float dust=grain(p.xz*vec2(.91,4.7));
+   float worn=1.-smoothstep(.068,.27,track+.11*variation);
+   rgb*=.96-.19*worn+.23*(dust-.39);
+   rgb+=.15*smoothstep(.68,.85,grain(p.xz*31.));
+   float grass=smoothstep(.65,1.,rim)+.63*(1.-smoothstep(.06,.52,side))*smoothstep(.24,.74,dust);
+   rgb=mix(rgb,vec3(.301,.321,.151)*(.55+fine),clamp(grass+.14*variation,0.,1.));
+  }
   if(k>11.5){
    vec2 tile=p.xz*vec2(4.,8.);
    tile.x+=mod(floor(tile.y),2.)*.5;
@@ -524,7 +536,7 @@ const survey=[
  [261,287,'white','732d38',1.82,277,'slide'],
  [287,318,'sheet','898988',2.12,306,'steel']
 ],[
- [-319,-290,'block','8d735a',1.98,-303,'steel'],
+ [-319,-290,'block','8d735a',1.98,-294.03,'steel'],
  [-290,-272,'log','694532',1.86,-275,'ribs'],[-272,-264,'sheet','665245',1.87],
  [-264,-254,'log','554334',1.58,-259,'split'],[-254,-231,'site','8b8178',1.85],
  [-231,-208,'site','8c9295',1.55,-222,'steel'],
@@ -550,7 +562,7 @@ const survey=[
  [242,258,'point','5b402c',1.5,253,'split'],
  [258,268.65,'aged','655443',1.76,263,'picket'],[268.65,275,'sheet','462524',1.94],
  [275,289,'block','898074',1.74,283,'split'],
- [289,298,'sheet','548f9d',1.52,294,'wicket'],[298,313,'rail','453937',.38]
+ [289,298,'sheet','548f9d',1.52,294,'wicket'],[298,301.55,'sheet','528b9d',1.46]
 ]]
 const rgbHex=hex=>[0,2,4].map(q=>parseInt(hex.slice(q,q+2),16)/255)
 function blade(a,l,r,y,h,col,m=4){
@@ -707,7 +719,7 @@ const portals=[
  [0,228.18,1.05,1.91,'173e32','sheet','hood'],
  [0,255.06,.95,1.72,'502e27','plank','rail'],
  [0,272.31,1.19,1.79,'643334','slat','hood'],
- [1,-299.08,1.06,1.96,'614637','plank','hood'],
+ [1,-307.38,1.08,1.85,'483934','plank','plain'],
  [1,-278.8,1.21,1.91,'704628','plank','rail'],
  [1,-148.31,1.02,1.93,'602f28','sheet','plain'],
  [1,-91.94,.97,1.93,'661c28','sheet','plain'],
@@ -790,7 +802,7 @@ function pedestrian([k,z,w,H,hex,mode,cap]){
 function gateLeaf({a,g,k,h,c,style,w}){
  const s=Math.sign(a),front=a-s*.072,tip=a-s*.107,left=g-w/2,right=g+w/2
  const rim=style==='arch'?rgbHex('7c3028'):c.map(v=>v*.7)
- const coat=style==='ribs'?[.21,.246,.288]:style==='arch'?[.63,.60,.53]:c
+ const coat=g===-294.03?[.177,.133,.102]:style==='ribs'?[.21,.246,.288]:style==='arch'?[.63,.60,.53]:c
  const H=['weathered','picket'].includes(style)?h+.026:Math.max(1.54,h+.051)
  if(style==='oxide'||style==='timber'||style==='slats'){
   const brown=rgbHex(g===-117.37?'58403a':'513330')
@@ -932,13 +944,14 @@ function gateLeaf({a,g,k,h,c,style,w}){
   for(let y of [.19,H-.31])roundPost(tip,q,y,.045,.147,metal)
  }
 }
-const spans=new Map([[-311,3.12],[-291,2.81],[-264,3.98],[-247,3.23],[-222.7,4.36],[-200,3.73],[-166,3.33],[-117.37,1.96],[-101.86,2.52],[-97.23,2.72],[-60,3.32],[-49,3.38],[-33,3.51],[-7,2.85],[5,3.57],[15,3.28],[31,3.96],[72,4.07],[91,2.71],[118,4.53],[156,3.31],[164,3.02],[193.5,4.02],[215,3.33],[232,3.97],[251,3.15],[277,4.44],[306,4.56],[-303,2.99],[-275,3.72],[-259,3.85],[-222,4.16],[-145,3.74],[-95,3.92],[-32,3.19],[-8,2.86],[7,3.71],[16,3.73],[22.4,3.01],[65,3.28],[86,3.91],[119.72,3.98],[137,3.11],[159,3.95],[174,3.62],[198,3.11],[212,4.03],[231,3.31],[253,3.63],[263,3.59],[283,3.39],[294,3.99]])
+const spans=new Map([[-311,3.12],[-291,2.81],[-264,3.98],[-247,3.23],[-222.7,4.36],[-200,3.73],[-166,3.33],[-117.37,1.96],[-101.86,2.52],[-97.23,2.72],[-60,3.32],[-49,3.38],[-33,3.51],[-7,2.85],[5,3.57],[15,3.28],[31,3.96],[72,4.07],[91,2.71],[118,4.53],[156,3.31],[164,3.02],[193.5,4.02],[215,3.33],[232,3.97],[251,3.15],[277,4.44],[306,4.56],[-294.03,5.44],[-275,3.72],[-259,3.85],[-222,4.16],[-145,3.74],[-95,3.92],[-32,3.19],[-8,2.86],[7,3.71],[16,3.73],[22.4,3.01],[65,3.28],[86,3.91],[119.72,3.98],[137,3.11],[159,3.95],[174,3.62],[198,3.11],[212,4.03],[231,3.31],[253,3.63],[263,3.59],[283,3.39],[294,3.99]])
 for(const [k,rows] of survey.entries()){
  const a=k?-10.4:8.1,s=k?-1:1
  for(const [l,r,mode,hex,h,g,style] of rows){
   const c=rgbHex(hex)
   const spaces=garageList.filter(([side,q,w])=>side===k&&q+w/2>l&&q-w/2<r).map(([,q,w])=>[q-w/2,q+w/2])
   for(const [side,q,w] of portals)if(side===k&&q+w/2>l&&q-w/2<r)spaces.push([q-w/2,q+w/2])
+  if(k===1&&l===-319)spaces.push([-301.29,-296.87])
   if(k===0&&l===-303)spaces.push([-297.88,-294.03])
   if(k===0&&l===-20)spaces.push([-12.9,-4.65])
   
@@ -970,21 +983,32 @@ barriers.push([-10.4,-108,-10.4,-103])
 // Individual street approaches. The sidewalk stays visible through the crossings.
 const paving=new Map([
  [-311,'slab'],[-291,'slab'],[-264,'dirt'],[-247,'gravel'],[-222.7,'slab'],[-200,'gravel'],[-166,'brick'],[-153,'brick'],[-117.37,'gravel'],[-101.86,'dirt'],[-97.23,'gravel'],[-49,'brick'],[-33,'dirt'],[-7,'gravel'],[13,'slab'],[31,'brick'],[72,'dirt'],[91,'gravel'],[118,'slab'],[156,'dirt'],[164,'gravel'],[193.5,'brick'],[216,'slab'],[232,'gravel'],[251,'slab'],[277,'slab'],[306,'dirt'],
- [-303,'slab'],[-275,'gravel'],[-259,'dirt'],[-222,'gravel'],[-145,'dirt'],[-95,'gravel'],[-60,'slab'],[-32,'dirt'],[-8,'gravel'],[12,'dirt'],[22.4,'gravel'],[65,'dirt'],[86,'gravel'],[113,'slab'],[137,'slab'],[159,'slab'],[174,'gravel'],[198,'dirt'],[212,'slab'],[231,'dirt'],[253,'slab'],[263,'dirt'],[283,'slab'],[294,'gravel']
+ [-294.03,'slab'],[-275,'gravel'],[-259,'dirt'],[-222,'gravel'],[-145,'dirt'],[-95,'gravel'],[-60,'slab'],[-32,'dirt'],[-8,'gravel'],[12,'dirt'],[22.4,'gravel'],[65,'dirt'],[86,'gravel'],[113,'slab'],[137,'slab'],[159,'slab'],[174,'gravel'],[198,'dirt'],[212,'slab'],[231,'dirt'],[253,'slab'],[263,'dirt'],[283,'slab'],[294,'gravel']
 ])
 function approach(k,q,w,mode){
  const col={slab:[.59,.55,.49],brick:[.64,.49,.39],gravel:[.44,.415,.376],dirt:[.515,.402,.304]}[mode]
  const delta=.18*Math.sin(q*.44)
  for(const [a,b] of (k?[[-10.39,-3.18]]:[[8.1,6.04],[4.28,3.12]])){
   const y=k?.034:.041,offset=b===6.04?0:delta
-  face([[a,y,q-w*.49],[a,y,q+w*.49],[b,.033,q+w*.55+offset],[b,.033,q-w*.55+offset]],col,mode==='brick'?12:11)
-  if(mode==='slab'){
-   const points=(t,off)=>[a+t*(b-a),y*(1-t)+.033*t+.0015,q+offset*t+off]
-   face([points(0,-.008),points(0,.008),points(1,.008),points(1,-.008)],[.26,.24,.21])
+  const rough=mode==='gravel'||mode==='dirt'
+  const steps=Math.ceil(Math.abs(a-b)/.24)
+  function section(i){
+   const t=i/steps,x=a+(b-a)*t
+   const centre=q+offset*t+.09*Math.sin(q+4*t)*Math.sin(PI*t)
+   const half=w*(.49+.056*t)
+   return [-1,1].map(dir=>{
+    const z=centre+dir*(half+(rough?.153:.024)*Math.sin(i*1.75+q*dir)*Math.sin(t*PI))
+    const H=y+(.033-y)*t
+    return [x,H+(rough?.011*Math.sin(x*4+z)*Math.sin(t*PI):0),z]
+   })
   }
-  if(mode==='gravel'||mode==='dirt')for(let t of [-1,1]){
-   const m=q+t*.79
-   face([[a,y+.004,m-.136],[a,y+.004,m+.136],[b,.037,m+offset+.17],[b,.037,m+offset-.14]],col.map(v=>v*.83),11)
+  for(let i=0;i<steps;i++){
+   const [u,v]=section(i),[U,V]=section(i+1)
+   face([u,v,V,U],col,mode==='brick'?12:11,rough?[[-1,w/2],[1,w/2],[1,w/2],[-1,w/2]]:undefined)
+  }
+  if(mode==='slab'){
+   const point=(t,d)=>[a+t*(b-a),y*(1-t)+.033*t+.002,q+offset*t+d]
+   face([point(0,-.008),point(0,.008),point(1,.008),point(1,-.008)],[.26,.24,.21])
   }
  }
 }
@@ -998,6 +1022,7 @@ for(const [k,q,w,H,hex,mode,cap] of portals){
   box(b,-.032,q+.039*Math.sin(i),Math.abs(x-a)/count-.019,.078,w*.92,[shade,shade*.92,shade*.833])
  }
 }
+approach(1,-298.26,1.68,'slab')
 for(const {k,g,w} of gates)approach(k,g,w,paving.get(g)||'gravel')
 for(const [k,q,w] of garageList)if(q!==-16.15)approach(k,q,w,'slab')
 // Side returns enclose recessed entrances. Stacks near the unfinished section.
@@ -1116,7 +1141,7 @@ function luminaire(a,y,b){
 }
 for(let s of [1,-1]){
  let prev
- for(let b of (s>0?[-320,-293.32,-261.31,-235,-195.74,-170.27,-139,-113.49,-77,-46.76,-13.36,11,43,76,108,140,173.46,201,229.59,263,296,319]:[-314,-283,-246,-205,-172,-142.22,-108,-80,-43,-19.28,20.36,53,92,124,153,181,209.16,243,272,302])){
+ for(let b of (s>0?[-320,-293.32,-261.31,-235,-195.74,-170.27,-139,-113.49,-77,-46.76,-13.36,11,43,76,108,140,173.46,201,229.59,263,296,319]:[-314,-283,-246,-205,-172,-142.22,-108,-80,-43,-19.28,20.36,53,92,124,153,181,209.16,243,272,297.55])){
   if(b===-108)continue
   const a=s*(s>0?6.65:8.05)+Math.sin(b)*.28
   posts.push([a,b]);box(a,-.2,b,.21,8.5,.21,cement);box(a,0,b,.24,1.35,.24,[.76,.75,.7])
@@ -1163,7 +1188,7 @@ for(let s of [1,-1]){
 for(let b of [-1,1]){face([[-400,-40,b*400],[400,-40,b*400],[400,400,b*400],[-400,400,b*400]],white,5);face([[b*400,-40,-400],[b*400,-40,400],[b*400,400,400],[b*400,400,-400]],white,5)}
 face([[-400,400,-400],[400,400,-400],[400,400,400],[-400,400,400]],white,5)
 // Leaf clusters around visible trees and hedges.
-for(let [a,b,h] of [[-18.6,342,10],[-24,340,9],[-8.41,349,12],[10.28,342,11],[14.12,347,10],[-10.08,-81.69,5.25],[-10.1,-84,3.8],[7.19,-271.1,6.18],[7.25,-269,7.11],[9.78,-269,8],[7.22,-174.36,2.52],[7.13,-171.79,2.73],[7.23,-45.68,3.54],[7.32,-63.55,3.13],[7.11,101.99,3.02],[7.19,261.19,3.12],[-9.18,169.1,3.22],[-9.08,228.37,3.13],[-9.13,9.78,3.98],[10,-173,5],[9.85,-156.48,2.77],[10.61,-81.36,5.1],[9,-66,7],[10,9,8],[10,40,4],[10,105,6],[9,115,4],[10,235,5],[10,262,4],[-12,-147,4],[-12,-127,4],[-13.3,-112.2,6.65],[-13,-114.95,5.76],[-13.65,-124,5.1],[-12,-92,5],[-11.3,-102.1,5.4],[-13,-69,5],[-12,-37,4],[-13,-10.65,5.25],[-13,11,8],[-12,73,4],[-13,175,4],[-13,245,4],[-17,318,10],[16,317,10],[23,320,12],[-24,320,12]]){
+for(let [a,b,h] of [[-18.6,342,10],[-24,340,9],[-8.41,349,12],[10.28,342,11],[14.12,347,10],[-10.08,-81.69,5.25],[-10.1,-84,3.8],[7.19,-271.1,6.18],[7.25,-269,7.11],[9.78,-269,8],[7.22,-174.36,2.52],[7.13,-171.79,2.73],[7.23,-45.68,3.54],[7.32,-63.55,3.13],[7.11,101.99,3.02],[7.19,261.19,3.12],[-9.18,169.1,3.22],[-9.08,228.37,3.13],[-9.13,9.78,3.98],[10,-173,5],[9.85,-156.48,2.77],[10.61,-81.36,5.1],[9,-66,7],[10,9,8],[10,40,4],[10,105,6],[9,115,4],[10,238.7,2.28],[10,262,4],[-12,-147,4],[-12,-127,4],[-13.3,-112.2,6.65],[-13,-114.95,5.76],[-13.65,-124,5.1],[-12,-92,5],[-11.3,-102.1,5.4],[-13,-69,5],[-12,-37,4],[-13,-10.65,5.25],[-13,11,8],[-12,73,4],[-13,175,4],[-13,245,4],[-17,318,10],[16,317,10],[23,320,12],[-24,320,12]]){
  box(a,0,b,.18,h*.76,.18,[.29,.24,.18]);posts.push([a,b])
  if(b===9||b===-269||b===73){
   roundPost(a,b,.05,.156,h*.63,[.716,.683,.597])
@@ -1417,6 +1442,7 @@ for(let i=0;i<3800;i++){
  if(garageList.some(([k,q,w])=>(k?-1:1)===side&&Math.abs(q-b)<w*.61)||gates.some(o=>Math.sign(o.a)===side&&Math.abs(o.g-b)<2.06)||Math.abs(b+74)<4||Math.abs(b-46)<4||side<0&&Math.abs(b+110)<11)continue
  if(portals.some(([k,q])=>side===(k?-1:1)&&Math.abs(b-q)<.74))continue
  const a=side*(side>0?6.28+.86*(1+Math.sin(i*3.88)):6.84+1.66*(1+Math.sin(i*2.17)))
+ if(side<0&&(b>301.32||Math.abs(b+298.26)<1.03))continue
  if(side<0&&b> -206&&b< -172)continue
  for(let j=0;j<9;j++){
   const t=i*.382+j*2.39,X=a+.179*Math.cos(t),B=b+.222*Math.sin(t),H=.074+.073*(1.+Math.cos(i*4.68+j))
@@ -1487,7 +1513,7 @@ for(const z of [-155.23,-140.89])wall(8.1,z,8.86,z,1.62,metal)
   [55,-334,-1,9.8,3.75,9,'936755','31443e','gable'],[-24,-334,-1,11,3.54,10,'815641','6f3334','gable'],
   [-42,-337,-1,10.36,3.16,11,'ac8452','386e5b','gable'],[13,-318,1,6.6,3.19,7,'dbcea9','677366','flat'],
   [31,-314,1,9.6,3.47,8,'d5b987','526546','hip'],[48,-317,1,11,3.3,12,'866652','305647','gable'],
-  [-17,-317,1,6.6,5.74,9,'e4cda0','44633f','hip'],[-32,-316,1,11,4.76,9,'a5947b','4a7855','gable'],
+  [-32,-316,1,11,4.76,9,'a5947b','4a7855','gable'],
   [-52,-318,1,10,3.6,10,'604331','81614a','barn'],[-8.8,-360,-1,9.8,3.4,8,'864c32','595148','gable'],
   [8.4,-358,-1,10.1,3.5,10,'c8ac85','514535','barn'],[0,-382,-1,13,4.6,12,'94624b','5b5744','gable'],
   [48,-82,-1,12,3.22,10,'865e42','712d36','gable'],[55,-66,1,10,3.4,9,'846447','52555e','barn'],
@@ -1658,8 +1684,18 @@ for(const z of [-155.23,-140.89])wall(8.1,z,8.86,z,1.62,metal)
 // Sign boards and the shop awning at the Yangel end.
 fascia(7.965,313.31,4.35,.67,2.02,2.02,384,439,6,507)
 for(let z of [311.25,315.37])box(8.012,.03,z,.085,2.04,.086,metal)
+for(let i=0;i<8;i++){
+ const b=301.58+i*1.36
+ face([[-12.48,.048,b],[-12.48,.048,b+1.349],[-3.14,.033,b+1.349],[-3.14,.033,b]],[.483+.017*Math.cos(i),.429,.378],11)
+}
 fascia(-11.39,307.53,1.44,2.77,3.44,3.44,906,520,1016,571)
 box(-11.56,2.69,307.53,.28,.84,1.53,iron)
+fascia(-11.725,305.44,3.66,.14,2.866,2.866,845,693,1019,841)
+fascia(-12.12,307.95,1.13,2.146,2.763,2.763,907,587,1017,653)
+fascia(-11.248,302.39,1.32,2.48,3.076,3.076,844,851,945,896)
+box(-11.33,2.45,302.39,.13,.631,1.38,[.35,.38,.45])
+box(-12.29,2.11,307.95,.32,.69,1.2,[.29,.155,.223])
+for(let b of [307.04,308.02])box(-11.83,3.25,b,.87,.066,.073,metal)
 for(const gate of gates)gateLeaf(gate)
 G.bindBuffer(G.ARRAY_BUFFER,buffer)
 G.bufferData(G.ARRAY_BUFFER,total*4,G.STATIC_DRAW)
@@ -1676,6 +1712,7 @@ chunks.clear()
 function streetFree(A,B){
  const junction=(Math.abs(B+325)<3.87&&Math.abs(A)<46)||(Math.abs(B-326)<9.15&&Math.abs(A)<49)||(Math.abs(A)<37&&Math.min(Math.abs(B+74),A<0?500:Math.abs(B-46))<3.51)||(B< -325&&B> -353&&Math.abs(A)<3.55)
  if(!junction&&(B< -325||B>326||A< (B> -19.84&&B< -10.07?-10.62:(B< -108.36&&B> -127.64)?-15.15:-10.13)||A>7.83||footprint(A,B)))return false
+ if(A< -8.84&&Math.abs(B+298.26)<1.27)return false
  if(posts.some(([a,b])=>Math.hypot(a-A,b-B)<.39))return false
  if(gates.some(o=>Math.abs(A-o.a)<.34&&Math.abs(B-o.g)<o.w/2+.025))return false
  return !barriers.some(([a,b,u,v])=>{
@@ -1775,7 +1812,7 @@ function streetDraw(){
  G.uniform4f(sceneLoc('rot'),Math.cos(yaw),Math.sin(yaw),Math.cos(viewPitch),Math.sin(viewPitch))
  G.uniform2f(sceneLoc('lens'),sy/ratio,sy)
  for(const [k,start,count] of bounds){
-  if(k>=998 || (k>=10&&z>65) || Math.abs(k*32+16-z)<(compact?145:245))G.drawArrays(G.TRIANGLES,start,count)
+  if(k>=998 || k>=10 || Math.abs(k*32+16-z)<(compact?145:306))G.drawArrays(G.TRIANGLES,start,count)
  }
  G.bindVertexArray(null)
  const score=([,a,b])=>Math.abs((b-z)*Math.cos(yaw)-(a-x)*Math.sin(yaw))+.2*Math.hypot(a-x,b-z)+(((a-x)*Math.cos(yaw)+(b-z)*Math.sin(yaw))<0?75:0)
