@@ -364,39 +364,88 @@ garages={
  '10':[(170.45,4.37,'flat','brick','5e3a32','rolling')],
  '8':[(183.35,5.75,'slope','wheat','34333a','wicket')],
  '7':[(201.72,4.65,'flat','brick','503533','split')],
- '4':[(225.25,4.25,'gable','brick','355673','split')],
+ '16Е':[(-54.94,4.78,'flat','old','583627','split')],
+ '6':[(206.06,4.38,'slope','brick','262529','split')],
+ '4':[(220.88,4.49,'raw','514e48','383634','rolling'),(225.25,4.25,'gable','brick','355673','split')],
  '2Б':[(266.1,4.58,'gable','ivory','683434','rolling')],
  '16Г':[(-16.15,4.06,'gable','brick','432e28','rolling')],
  '15Е':[(-54.6,4.56,'flat','d3c8b7','2b2729','split')],
  '13Б':[(98.8,4.6,'slope','old','8b918e','wicket')],
  '9':[(166.15,3.98,'flat','old','787e77','split')],
- '15Б':[(36.28,4.4,'flat','cream','287465','split'),(31.87,4.36,'flat','cream','306959','wicket'),(27.5,4.32,'flat','cream','246653','split')]}
+ '15Б':[(38.76,5.08,'flat','cream','287465','split'),(33.50,5.44,'flat','cream','306959','wicket'),(27.5,6.56,'flat','cream','246653','split')]}
 def garage(z,w,style,wallc,gate,kind):
- front=(8.28 if s>0 else 10.58)-offset
- x=s*(z-Z);y=front;d=min(6.6,max(2.4,-front+2.6));e=3.0
- trim='595352' if style!='gable' else 'afaaa0'
- wc=8 if wallc in ['brick','8f826e'] else 9 if wallc=='old' else 7
- opening=min(3.55,w-.8)
- for f in [-1,1]:
-  block(x+f*(w+opening)/4,y+d*.5,-.05,(w-opening)/2,d,e+.05,wallc,wc)
-  block(x+f*(opening/2-.036),y+.08,0,.098,.25,2.52,trim)
+ # Setbacks, clear opening, wall height and door height differ by bay.
+ setback,opening,e,H,shift={
+ '34':(.13,3.04,3.22,2.52,-.14),'30':(.43,3.18,2.83,2.41,.03),
+ '10':(.21,3.03,3.14,2.23,-.14),'8':(.47,3.51,2.86,2.39,-.27),
+ '7':(.16,3.47,2.88,2.29,.17),'6':(.27,3.33,2.89,2.32,0),
+ '4':(.11,2.91,2.68,2.15,.04),'2Б':(.28,3.02,2.81,2.14,-.07),
+ '16Г':(.14,2.85,3.18,2.51,.1),'15Е':(.23,2.93,3.35,2.28,.03),
+ '13Б':(.16,3.71,2.62,2.14,.11),'9':(.19,3.15,2.75,2.18,-.02),
+ '15Б':(.07,3.24,2.73,2.3,.04),'16Е':(.31,3.63,2.81,2.37,0)
+ }[n]
+ y=(8.1 if s>0 else 10.4)+setback-offset
+ x=s*(z-Z);d=min(6.6,max(2.4,-y+2.6))
+ if n=='4' and style=='raw':opening=3.41;H=2.44;e=2.84
+ if n=='15Б' and z==27.5:
+  opening=2.81;shift=.58
+  block(x-1.96,y-.05,.06,.99,.14,1.94,'275543')
+  block(x-1.66,y-.145,1.05,.18,.091,.053,'tin')
+ trim='555251' if style!='gable' else 'afaaa0'
+ wc=8 if wallc in ['brick','8f826e','514e48'] else 9 if wallc=='old' else 7
+ centre=x+shift;L=centre-opening/2;R=centre+opening/2
+ for l,r in [(x-w/2,L),(R,x+w/2)]:
+  block((l+r)/2,y+d*.5,-.05,r-l,d,e+.05,wallc,wc)
  block(x,y+d-.08,0,w,.16,e,wallc,wc)
- block(x,y+d*.5,2.5,w,d,.5,wallc,wc)
- block(x,y+.22,.04,opening,.14,2.48,gate)
+ block(x,y+d*.5,H,w,d,e-H,wallc,wc)
+ for q in [L,R]:block(q,y+.081,.01,.088,.21,H,trim)
+ block(centre,y+.014,H-.04,opening+.18,.155,.112,trim)
+ block(centre,y+.31,.028,opening,.094,H-.024,'dark')
  if kind=='rolling':
-  for j in range(1,11):block(x,y+.126,.233*j,opening,.058,.024,'807975')
-  block(x,y+.062,.16,.34,.101,.063,'steel')
+  rows={'16Г':15,'34':10,'10':12,'2Б':8}.get(n,11)
+  for j in range(rows):
+   block(centre,y+.207,.034+j*(H-.062)/rows,opening-.08,.085,(H-.062)/rows-.013,gate)
+  block(centre,y+.139,.143,.32,.071,.047,'steel')
+  block(centre,y+.126,.033,opening-.06,.029,.063,'dark')
  else:
-  for t in [-.5,0,.5]:block(x+opening*t,y+.09,0,.055,.125,2.5,trim)
-  for t in [-.1,.1]:pipe([(x+t,y+.077,1.04),(x+t,y-.01,1.08),(x+t,y-.01,1.27),(x+t,y+.077,1.31)],.018,'steel')
-  for u in (-1,1):
-   for j in (.3,1.95):pipe([(x+u*opening*.485,y+.04,j),(x+u*opening*.485,y+.04,j+.2)],.033,'dark')
+  for t in [-1,1]:
+   u=centre+t*opening*.25
+   block(u,y+.185,.04,opening/2-.022,.11,H-.084,gate)
+   for v in [.053,H-.106]:block(u,y+.114,v,opening*.5-.042,.048,.045,trim)
+   for j in [.22,H-.51]:
+    A=centre+t*(opening*.5-.081)
+    pipe([(A,y+.06,j),(A,y+.06,j+.19)],.037,'dark')
+    block(A-t*.115,y+.077,j+.054,.271,.034,.064,'steel')
+   pipe([(centre+.082*t,y+.104,.94),(centre+.082*t,y+.015,.99),(centre+.082*t,y+.015,1.2),(centre+.082*t,y+.104,1.24)],.017,'steel')
+   if n in ['15Б','16Е','4','13Б']:
+    block(u,y+.091,H*.47,opening*.5-.049,.039,.037,gate)
+    for v in [.19,H*.47+.12]:block(u,y+.112,v,.032,.04,H*.37,gate)
+  block(centre,y+.091,.03,.049,.048,H-.064,trim)
   if kind=='wicket':
-   block(x-.69,y+.059,.063,1.07,.062,2.06,trim)
-   block(x-.69,y+.019,.104,.986,.051,1.96,gate)
-   block(x-.34,y-.029,1.03,.128,.09,.04,'tin')
- if style=='gable':
-  roof(x,y,w,d,e,e+.89,'gable','blue' if n=='34' else 'coal' if n=='16Г' else 'tin',wallc)
+   block(centre-.69,y+.059,.063,1.07,.062,2.06,trim)
+   block(centre-.69,y+.019,.104,.986,.051,1.96,gate)
+   block(centre-.34,y-.029,1.03,.128,.09,.04,'tin')
+ if n in ['15Е','16Е']:
+  block(x,y-.05,H+.09,w,.17,e-H-.09,'644736',9)
+  for t in [-1,1]:rod((x+t*w*.41,y-.08,H+.14),(x+t*w*.41,y-.58,e-.06),.033,'dark')
+ if n=='30':
+  for j in range(5):block(x-w*.5-.05,y-.12,j*.51,.32,.18,.21,'766959',8)
+ if n=='4':
+  # The two bays share an asymmetric ridge instead of two gables.
+  a=x-w/2; b=x+w/2
+  A,B=(2.84,3.54) if style=='raw' else (3.54,2.68)
+  face([(a,y,min(A,B)-.02),(b,y,min(A,B)-.02),(b,y,B),(a,y,A)],wallc,wc)
+  roofpanel(a,b,A,B,y-.34,y+d,'steel')
+  rod((a,y-.343,A),(b,y-.343,B),.062,'dark')
+ elif n=='6':
+  top=e+.86 if n=='4' else e+.48
+  high=x+(.32*w if style=='raw' else -.41*w)
+  for A in [x-w*.5-.09,x+w*.5+.09]:
+   face([(A,y,e),(high,y,e),(high,y,top)],wallc,wc)
+   roofpanel(A,high,e,top,y-.29,y+d,'steel')
+   rod((A,y-.29,e),(high,y-.29,top),.043,'dark')
+ elif style=='gable':
+  roof(x,y,w,d,e,e+(.46 if n=='16Г' else 1.15 if n=='2Б' else .83),'gable','blue' if n=='34' else 'coal' if n=='16Г' else 'tin',wallc)
  elif style=='slope':
   face([(x-w/2,y,e),(x+w/2,y,e),(x+w/2,y,e+1.86)],wallc,wc)
   roofpanel(x-w/2-.2,x+w/2+.24,e,e+1.89,y-.25,y+d,'coal')
@@ -405,7 +454,7 @@ def garage(z,w,style,wallc,gate,kind):
   block(x,y+d*.5,e,w+.31,d+.47,.14,'green' if n=='15Б' else 'tin',3)
   if n=='15Б':
    block(x,y-.05,e,w,.22,.77,'green',9);block(x,y-.095,e+.79,w+.05,.25,.07,'wheat')
-  if style=='raw':
+  if style=='raw' and n=='30':
    for i in range(7):
     block(x-w*.5+.115+i*.29,y+.12,e+.11,.27,.25,.15,'8e8477',8)
    pipe([(x+w/2,y-.2,3.08),(x+w/2+.24,y-.2,2.99),(x+w/2+.69,y-.07,.15)],.063,'tin')
@@ -595,18 +644,88 @@ def make():
   for side in [-1,1]:
    for j in range(7):block(side*(width/2+.46),j*1.69,0,.085,.081,5.9,'pine')
    for z in [1.89,3.62,5.39]:block(side*(width/2+.46),depth/2,z,.085,depth,.08,'pine')
-for n,X,Z,poly in doors+[('Каркас у Янгеля',17.6,299.5,[(12.4,294.3),(24.9,304.7)])]:
+# Parcel edges are independent of changes in street fence material.
+# z at frontage, z at rear, height, finish. Back lines are approximate.
+lotEdges={
+ 1:[(-319,-319,1.8,'green'),(-312,-311.9,1.72,'old'),(-300.28,-299.8,1.84,'brown'),(-281,-279,1.73,'pine'),(-257,-258,1.97,'wine'),(-236.65,-236.6,1.8,'brick'),(-215.2,-214,1.9,'green'),(-183.5,-182,1.52,'old'),(-161,-160,1.71,'concrete'),(-138,-138.9,1.87,'old'),(-119,-118.4,1.91,'brown'),(-99,-98,1.64,'log'),(-78.3,-78.3,1.65,'old'),(-69.3,-69.3,1.66,'old'),(-39,-42.2,1.67,'steel'),(-20,-20.4,1.83,'brown'),(-2,-2.5,1.61,'old'),(41.8,41.8,1.76,'wine'),(50.3,50.3,1.74,'blue'),(78.4,79,1.66,'pine'),(103,104,1.43,'old'),(138,138.9,1.72,'steel'),(160,159.8,1.34,'log'),(179,177,1.87,'brick'),(202,202.4,1.76,'brick'),(217.87,218.15,1.8,'wine'),(242,241,1.89,'green'),(261.85,262,1.77,'log'),(287,286.1,1.93,'white'),(318,318,1.86,'tin')],
+ -1:[(-319,-319,1.85,'concrete'),(-287.51,-287.51,1.79,'log'),(-254,-255,1.87,'steel'),(-208,-208,1.68,'old'),(-172,-171,1.72,'tin'),(-134,-133,1.8,'wine'),(-103,-103,1.91,'brown'),(-78.4,-78.4,1.75,'wine'),(-69.4,-69.4,1.79,'old'),(-44,-44.3,1.47,'brick'),(-24,-23,1.87,'log'),(-2,-2.4,1.48,'old'),(12.7,15,1.86,'green'),(41.7,41.7,1.67,'green'),(50,50,1.62,'old'),(79,78,1.76,'old'),(102.82,103.26,1.87,'steel'),(119.4,120.8,1.77,'brown'),(145,144.1,1.48,'blue'),(163,162.6,1.69,'old'),(181,182,1.7,'green'),(204.55,204,1.66,'brick'),(221,220,1.53,'blue'),(242,242.6,1.76,'old'),(258,257,1.78,'brown'),(275,273.9,1.82,'log'),(288.2,287.9,1.74,'steel'),(313,313,1.31,'green')]
+}
+for side,edges in lotEdges.items():
+ for name,X,Z,p in doors:
+  if X*side<=0:continue
+  # Each address must occupy its own interval, including on the rear line.
+  for end in (0,1):
+   assert any(a[end]<Z<b[end] for a,b in zip(edges,edges[1:])),name
+def divider(z0,z1,h,matName):
+ global Z,offset
+ Z=z0;offset=8.1 if s==1 else 10.4
+ length=43-offset
+ def axis(t):return s*(z1-z0)*t/length
+ cnt=math.ceil(length/(2.52 if matName in ['old','pine','log'] else 3.13))
+ timber=matName in ['old','pine','log']
+ stone=matName in ['brick','white','concrete']
+ paint={'white':'cfcabe','steel':'797572','brown':'573932','wine':'602630','green':'365242','blue':'315283'}.get(matName,matName)
+ for i in range(cnt+1):
+  t=length*i/cnt;a=axis(t);b=h+.045
+  w=.237 if stone else .096
+  block(a,t,-.03,w,w,b,paint if stone or timber else 'steel')
+  block(a,t,b-.026,w+.04,w+.04,.047,'tin' if stone else 'dark')
+  if i==cnt:break
+  T=length*(i+1)/cnt;A=axis(T)
+  def panel(y,Y,shade,k):
+   face([(a,t,y),(A,T,y),(A,T,Y),(a,t,Y)],shade,k)
+  if stone:
+   panel(-.04,h,paint,8)
+   rod((a,t,h),(A,T,h),.054,'tin')
+  elif timber:
+   for y in [.29,h-.26]:rod((a,t,y),(A,T,y),.038,'log')
+   if t<9:
+    for j in range(16):
+     l=t+(T-t)*j/16;r=l+(T-t)*.056
+     H=h+.041*math.sin(4.1*j+z0) if matName=='old' else h
+     face([(axis(l),l,.03),(axis(r),r,.03),(axis(r),r,H),(axis(l),l,H)],paint,9)
+   else:panel(.02,h,paint,9)
+  else:
+   panel(-.02,h,paint,2)
+   rod((a,t,h),(A,T,h),.028,'steel')
+   for y in [.26,h-.29]:
+    face([(a+.026,t,y),(A+.026,T,y),(A+.026,T,y+.05),(a+.026,t,y+.05)],'steel')
+
+for n,X,Z,poly in doors+[('Каркас у Янгеля',17.6,299.5,[(12.4,294.3),(24.9,304.7)])]+[('Раздел '+str(t)+' / '+str(item[0]),t,item[0],[(0,0),(1,1)]) for t in lotEdges for item in lotEdges[t]]:
 
  s=1 if X>0 else -1
  offset=min(abs(a) for a,b in poly);depth=max(abs(a) for a,b in poly)-offset
  width=max(b for a,b in poly)-min(b for a,b in poly)
  if n=="34":offset+=1.46
  verts=[];faces=[];parts=[];openings=[];ext=""
- if n=='Каркас у Янгеля':worksite()
+ if n.startswith('Раздел '):divider(*next(item for item in lotEdges[s] if item[0]==Z))
+ elif n=='Каркас у Янгеля':worksite()
  elif n=='21':frame_building(width,depth,7.42,'form')
  elif n=="17":storefront()
  elif n=="18":mansard()
  else:make()
+ if n=='30':
+  # Small red projecting porch between the arch and the raw garage.
+  block(3.43,-.29,.04,2.52,2.12,2.18,'9c4337',9)
+  roof(3.43,-1.36,2.52,2.13,2.22,2.69,'gable','a64e3d','bc9f8c')
+  block(3.43,-1.45,2.13,2.86,.137,.151,'d1b798')
+ if n=='34':
+  for j in range(5):block(-5.552,-1.51+j*.335,1.31,.119,.052,1.32,'white')
+  block(-3.64,-1.746,2.75,4.06,.39,.093,'trim')
+  roof(-3.64,-1.92,3.98,2.21,2.83,3.155,'gable','blue','teal')
+ if n=='18':
+  for j in range(3):block(-.95,-.31-j*.28,0,1.49,.62,.27-.068*j,'concrete')
+ if n=='15А':
+  for u in [-3.61,-1.23,1.23,3.61]:
+   for t in [-1,1]:block(u+t*.68,-.168,1.01,.31,.061,1.53,'655346',9)
+ if n in ['26','28','16А','24']:
+  # Projecting surrounds and divided lights on timber fronts.
+  for y,x1,x2,z,t in list(openings):
+   if y!=0 or z<.55:continue
+   x=(x1+x2)/2
+   block(x,y-.154,t+.063,x2-x1+.31,.074,.091,'old' if n=='28' else 'trim')
+   if n=='26':
+    for u in [-1,1]:rod((x1+.069,-.124,(z+t)/2+u*(t-z)*.435),(x2-.069,-.124,(z+t)/2-u*(t-z)*.435),.014,'steel')
  if n=='20':
   # Exposed sheathing on the unfinished mansard facing the street.
   for j in range(7):
@@ -710,4 +829,4 @@ for screen in bpy.data.screens:
    view.shading.color_type='MATERIAL';view.shading.show_cavity=True
    view.region_3d.view_location=(0,-110,2)
    view.region_3d.view_distance=55
-bpy.ops.wm.save_as_mainfile(filepath=str(Path('Yunosti-v4.blend').resolve()),compress=True)
+bpy.ops.wm.save_as_mainfile(filepath=str(Path('Yunosti-v5.blend').resolve()),compress=True)
