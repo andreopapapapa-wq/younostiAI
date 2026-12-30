@@ -16,7 +16,7 @@ def manifest(data):
         start=196+read(data,36+4*i)
         n=struct.unpack_from('<H',data,start)[0]
         text=data[start+2:start+2+2*n].decode('utf-16le')
-        text={'ru.yunosti.bratsk.prism':'ru.yunosti.bratsk.walkv2','.Walk':'ru.yunosti.bratsk.prism.Walk','Юности 360':'Юности 3D II'}.get(text,text)
+        text={'ru.yunosti.bratsk.prism':'ru.yunosti.bratsk.walkv3','.Walk':'ru.yunosti.bratsk.prism.Walk','Юности 360':'Юности 3D III'}.get(text,text)
         struct.pack_into('<I',pool,36+4*i,len(pool)-196)
         pool.extend(struct.pack('<H',len(text))+text.encode('utf-16le')+bytes(2))
     pool.extend(bytes(-len(pool)%4))
