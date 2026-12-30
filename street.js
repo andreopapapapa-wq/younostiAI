@@ -88,6 +88,13 @@ void main(){
    rgb+=.16*pow(1.-abs(dot(normal,ray)),2.);
   }else if(k>8.5){
    float j=q.x*6.;
+   if(distanceEye<9.){
+    float warp=grain(q*vec2(8.,2.));
+    float fibre=grain(vec2(q.x*153.+warp*2.7,q.y*3.2));
+    float cut=.5+.5*sin(q.x*345.+warp*13.);
+    rgb*=1.+(.5-fibre)*.43+(.5-cut)*.12;
+    rgb+=vec3(.11,.092,.063)*smoothstep(.72,.91,fibre)*(.5+warp);
+   }
    rgb*=.72+weather+.21*noise(vec2(floor(j),1.))+.09*grain(q*vec2(34.,1.4))-.22*(1.-smoothstep(.0,.08,fract(j)))*(1.-smoothstep(.1,.8,fwidth(j)));
   }else if(k>7.5){
    vec2 b=q*vec2(3.96,12.);
@@ -123,6 +130,13 @@ void main(){
   if(k<1.5)rgb=texture(photos,st/vec2(1024.,512.)).rgb*c;
   else {
    float phase=fract(p.z*6.9);
+   // Galvanised fasteners and small runoff marks on corrugated steel.
+   vec2 bolt=vec2((fract(p.z*3.45+.40)-.5)/3.45,min(abs(p.y-.29),abs(p.y-1.29)));
+   float edge=max(.0006,fwidth(p.y)*.65);
+   float closeup=1.-smoothstep(3.,9.,distanceEye);
+   float ring=1.-smoothstep(.012,.012+edge,length(bolt));
+   rgb=mix(rgb,vec3(.18+.54*smoothstep(.011,.013,.018-length(bolt))),closeup*ring);
+   rgb*=1.-.2*(1.-smoothstep(.04,.37,p.y+.13*grain(p.zy*8.)));
    float fluting=smoothstep(.0,.13,phase)-smoothstep(.19,.28,phase);
    float aa=1.-smoothstep(.09,.65,fwidth(p.z)*6.9);
    rgb*=.86+(.22*fluting-.085*sin(phase*6.283))*aa+.14*grain(vec2(p.z*2.,p.y*.5));
@@ -153,7 +167,22 @@ const sceneLoc=n=>uniform(scene,n),vao=G.createVertexArray(),buffer=G.createBuff
 G.bindVertexArray(vao);G.bindBuffer(G.ARRAY_BUFFER,buffer)
 ;[3,2,3,1].forEach((size,i)=>{G.enableVertexAttribArray(i);G.vertexAttribPointer(i,size,G.FLOAT,false,36,[0,12,20,32][i])})
 G.bindVertexArray(null)
-const verts=[],barriers=[],gates=[],posts=[],metal=[.22,.21,.19],cement=[.59,.55,.49]
+// Append triangles straight into fixed-size spatial batches, avoiding a large JS number array.
+const chunks=new Map(), triangle=new Float32Array(27)
+let used=0,total=0
+const verts={push(x,y,z,u,v,r,g,b,m){
+ triangle[used++]=x;triangle[used++]=y;triangle[used++]=z
+ triangle[used++]=u;triangle[used++]=v;triangle[used++]=r
+ triangle[used++]=g;triangle[used++]=b;triangle[used++]=m
+ if(used<27)return
+ const k=m===5?999:Math.floor((triangle[2]+triangle[11]+triangle[20])/96)
+ let parts=chunks.get(k)
+ if(!parts)chunks.set(k,parts=[])
+ let part=parts[parts.length-1]
+ if(!part||part.n===part.arr.length)parts.push(part={arr:new Float32Array(27*2048),n:0})
+ part.arr.set(triangle,part.n);part.n+=27;total+=27;used=0
+}}
+const barriers=[],gates=[],posts=[],metal=[.22,.21,.19],cement=[.59,.55,.49]
 const level=(a,b)=>.022*Math.exp(-a*a*.2)+.008*Math.cos(b*.57+a*.45)+.012*Math.sin(1.2*b+a)*smooth((Math.abs(a)-3)/2)
 function face(points,col,kind=4,uv=[[0,0],[0,0],[0,0],[0,0]]){
  for(let i of points.length===3?[0,1,2]:[0,1,2,0,2,3])verts.push(...points[i],...uv[i],...col,kind)
@@ -269,7 +298,9 @@ function planks(a,l,r,h,c,mode){
   const tint=c.map(v=>v*(1+.147*variation))
   blade(a,q-b,q+b,.03,H,tint,9)
   if(mode==='point')face([[a,H,q-b],[a,H+.089,q],[a,H,q+b]],tint)
-  face([[a,H,q-b],[a,H,q+b],[a+.044,H,q+b],[a+.044,H,q-b]],tint)
+  const back=a+.038*Math.sign(a)
+  for(const t of [q-b,q+b])face([[a,.03,t],[back,.03,t],[back,H,t],[a,H,t]],tint.map(v=>v*.68))
+  face([[a,H,q-b],[a,H,q+b],[back,H,q+b],[back,H,q-b]],tint)
  }
  for(let y of [h*.22,h*.78])box(a+Math.sign(a)*.058,y,(l+r)*.5,.094,.084,r-l,metal)
 }
@@ -298,6 +329,18 @@ function panelRun(a,l,r,h,c,mode){
   else if(mode==='log'||mode==='base'||mode==='aged'||mode==='point')box(a,0,q,.14,h+.085,.13,c.map(v=>v*.67))
   else roundPost(a+s*.039,q,0,.052,h+.063,metal)
  }
+}
+const zinc=[.65,.66,.63],iron=[.14,.135,.13],brass=[.7,.50,.23]
+function bolt(x,y,z,s,col=zinc,r=.013){
+ const pt=i=>[x-s*.004,y+r*Math.cos(i*PI/3),z+r*Math.sin(i*PI/3)]
+ for(let i=0;i<6;i++)face([pt(i),pt(i+1),[x-s*.011,y,z]],col.map(t=>t*(.82+.24*Math.cos(i))))
+}
+function latch(x,y,z,s){
+ box(x,y-.133,z,.032,.221,.086,iron)
+ box(x-s*.042,y,z,.082,.035,.038,zinc)
+ box(x-s*.077,y,z+.065,.032,.029,.16,zinc)
+ box(x-s*.021,y-.081,z,.019,.043,.033,brass)
+ box(x-s*.033,y-.072,z,.009,.021,.006,iron)
 }
 function gateLeaf({a,g,k,h,c,style,w}){
  const s=Math.sign(a),front=a-s*.072,tip=a-s*.107,left=g-w/2,right=g+w/2
@@ -336,8 +379,16 @@ function gateLeaf({a,g,k,h,c,style,w}){
   const z=g-s*.98
   for(let q of [z-.49,z+.49])box(tip,.03,q,.08,H-.08,.058,rim)
   box(tip,H-.09,z,.08,.066,1.02,rim)
-  box(tip-s*.063,.91,z-.3,.094,.07,.18,cement)
- }else box(tip,.98,g+.136,.105,.052,.23,metal)
+  latch(tip-s*.058,.96,z-.3,s)
+ }else if(style==='slide'){
+  for(let y of [.82,1.14])box(tip-s*.052,y,left+.18,.115,.041,.045,metal)
+  box(tip-s*.113,.82,left+.18,.035,.36,.039,zinc)
+ }else latch(tip-s*.014,1.01,g,s)
+ if(style!=='slide')for(let t of [-1,1])for(let y of [.26,H-.24]){
+  const q=g+t*w*.5
+  box(tip-s*.012,y,q-t*.188,.036,.078,.38,rim)
+  for(let shift of [.15,.32])bolt(tip-s*.035,y+.04,q-t*shift,s)
+ }
  for(let q of [left,right]){
   if(style==='ribs'||style==='wicket'&&k===1)pillar(a,q,H+.12,rgbHex('9d4c36'))
   else roundPost(a,q,.02,.098,H+.085,rim)
@@ -392,6 +443,16 @@ for(let s of [1,-1]){
   if(b===-108)continue
   const a=s*(s>0?6.65:8.05)+Math.sin(b)*.28
   posts.push([a,b]);box(a,-.2,b,.21,8.5,.21,cement);box(a,0,b,.24,1.35,.24,[.76,.75,.7])
+  for(let h of [1.32,1.94]){
+   box(a,h,b,.242,.043,.242,metal)
+   bolt(a-s*.124,h+.02,b,s)
+  }
+  if(Math.abs(b)%3===0){
+   box(a-s*.18,1.445,b,.14,.373,.265,[.49,.52,.52])
+   box(a-s*.253,1.6,b,.015,.091,.16,iron)
+   box(a-s*.264,1.621,b,.011,.056,.125,[.28,.37,.38])
+   box(a-s*.129,.02,b,.034,1.43,.033,metal)
+  }
   box(a,7.88,b,1.55,.09,.1,metal)
   for(let off of [-.61,0,.61]){
    box(a+off,7.96,b,.1,.19,.1,metal)
@@ -418,11 +479,28 @@ for(let [a,b,h] of [[10,-269,8],[10,-173,5],[9,-149,3],[10,-94,4],[9,-66,7],[10,
 {
  const wood=[.157,.092,.078],siding=[.69,.58,.41],roof=[.285,.204,.188]
  const a=11.3,l=-117.4,r=-108.3,end=-102.1,b=25.55
- for(let z=-116.6;z< -99;z+=.156)box(8.09,.025,z,.065,1.79,.132,wood)
+ for(let z=-116.6;z< -99;z+=.156){
+  const tone=wood.map(t=>t*(1.38+.17*Math.sin(z*26))),h=1.81+.009*Math.sin(z*21)
+  blade(8.0575,z-.066,z+.066,.025,h,tone,9)
+  blade(8.1225,z-.066,z+.066,.025,h,wood)
+  for(const t of [z-.066,z+.066])face([[8.0575,.025,t],[8.1225,.025,t],[8.1225,h,t],[8.0575,h,t]],wood)
+  face([[8.0575,h,z-.066],[8.1225,h,z-.066],[8.1225,h,z+.066],[8.0575,h,z+.066]],tone)
+ }
  for(let y of [.34,1.49])box(8.17,y,-107.8,.06,.085,17.6,wood)
  for(let z of [-110.04,-108.84])box(8.01,-.06,z,.09,2.1,.09,wood)
  box(8.01,2,-109.44,.09,.08,1.28,wood)
- box(7.96,1.11,-108.96,.11,.09,.08,cement)
+ latch(8.017,1.115,-108.96,1)
+ for(let y of [.34,1.49]){
+  box(8.023,y,-109.81,.041,.071,.45,iron)
+  roundPost(7.965,-110.00,y-.045,.029,.16,metal)
+  for(let z=-116.6;z< -99;z+=.156)bolt(8.054,y+.041,z,1,metal,.009)
+ }
+ // Folded lid, mail slot, cylinder and bottom drain holes.
+ box(7.953,1.702,-108.43,.272,.025,.365,iron)
+ box(7.864,1.536,-108.43,.016,.042,.25,[.042,.039,.037])
+ box(7.863,1.363,-108.43,.021,.134,.277,[.287,.30,.297])
+ bolt(7.849,1.445,-108.43,1,brass,.019)
+ for(let j=-2;j<=2;j++)box(7.851,1.384,-108.43+.036*j,.006,.014,.021,iron)
  box(7.97,1.31,-108.43,.2,.39,.32,metal)
  box(7.85,1.56,-108.43,.05,.034,.24,cement)
  for(let i=0;i<5;i++)box(7.84-i*.31,.078,-109.44,.29,.052,1.22,[.54,.43,.32])
@@ -438,6 +516,10 @@ function roundPost(a,b,y,r,h,c){
 {
  const a=4.99,b=-13.6,y=level(a,b)+.092
  roundPost(a,b,y-.22,.39,.22,cement);roundPost(a,b,y,.337,.018,metal)
+ for(let i=0;i<24;i++){
+  const point=(j,r)=>[a+Math.cos(j*PI/12)*r,y+.021,b+Math.sin(j*PI/12)*r]
+  face([point(i,.308),point(i+1,.308),point(i+1,.337),point(i,.337)],[.42,.34,.27])
+ }
  for(let i=-4;i<=4;i++)box(a+i*.062,y+.018,b,.018,.009,2*Math.sqrt(.09-(i*.062)**2),[.32,.29,.26])
 }
 for(let [a,b] of [[-8.5,-74.7],[6.38,118.2]]){
@@ -445,6 +527,9 @@ for(let [a,b] of [[-8.5,-74.7],[6.38,118.2]]){
  posts.push([a,b])
  roundPost(a,b,-.13,.47,.23,cement);roundPost(a,b,.1,.18,.18,metal)
  roundPost(a,b,.24,.108,.97,blue);roundPost(a,b,1.19,.15,.13,blue)
+ for(let y of [.24,.84,1.17])roundPost(a,b,y,.128,.045,metal)
+ for(let i=0;i<6;i++)roundPost(a+.147*Math.sin(i*PI/3),b+.147*Math.cos(i*PI/3),.28,.017,.024,zinc)
+ roundPost(a-.35,b,.773,.063,.029,zinc)
  box(a-.19,.9,b,.41,.095,.105,blue);roundPost(a-.35,b,.79,.055,.15,metal)
  box(a-.16,1.32,b,.54,.055,.06,metal);box(a-.4,1.32,b,.18,.06,.085,blue)
 }
@@ -455,6 +540,25 @@ for(let [a,b,h] of [[7.19,-115.3,1.52],[7.24,-107,1.86],[7.31,-105.8,1.32],[7.24
  }
 }
 
+// Small loose stones and flowering weeds along unpaved edges.
+for(let i=1;i<=2800;i++){
+ const b=-318+633*((i*.75487766)%1),s=i%2?1:-1
+ if(Math.abs(b+74)<4||Math.abs(b-46)<4)continue
+ const a=s*(3.28+.86*(.5+.5*Math.sin(i*5.7))),y=level(a,b)+.004,r=.014+.032*(1+Math.cos(i*2.35))
+ const q=[[a-r,y,b],[a,y,b+r*.7],[a+r*.92,y,b+r*.31],[a+r*.18,y,b-r*.61]]
+ const v=.38+.12*Math.sin(i)
+ for(let j=0;j<4;j++)face([q[j],q[(j+1)%4],[a,y+r*.48,b]],[v+j*.035,v+j*.032,v*.9+j*.03])
+}
+for(const [a,b] of [[6.4,-107.9],[6.68,-113],[6.42,-226.8],[-9,-101],[6.4,189],[-7,132],[6.6,-254],[-9,233],[6.7,96]]){
+ for(let i=0;i<43;i++){
+  const x=a+.31*Math.cos(i*2.61),z=b+.87*Math.sin(i*4.91),h=.14+.084*Math.sin(i*2.37)
+  face([[x,.0,z-.01],[x,.0,z+.01],[x+.037,h,z]],[.33,.44,.12])
+  for(let j=0;j<5;j++){
+   const petal=t=>[x+.037+.023*Math.cos(t*PI*.4),h+.009,z+.023*Math.sin(t*PI*.4)]
+   face([[x+.037,h,z],petal(j),petal(j+1)],i%3?[.96,.75,.16]:[.97,.94,.85])
+  }
+ }
+}
 // Concrete approach and low railing outside the shop.
 for(let b=-124;b< -111;b+=2)box(-10.8,0,b,.06,.85,.063,metal)
 for(let y of [.36,.81])box(-10.8,y,-118,.063,.049,12,metal)
@@ -480,26 +584,19 @@ for(let i=0;i<2150;i++){
   face([[X,-.02,B-.059],[X+.031,-.02,B+.072],[X+.17*Math.sin(i),H,B+.13*Math.cos(j)]],[.32+.073*Math.cos(j),.421+.061*Math.cos(i),.129])
  }
 }
-const staticCount=verts.length
-function uploadScene(){
- verts.length=staticCount
- for(const gate of gates)gateLeaf(gate)
- const buckets=new Map()
- for(let i=0;i<verts.length;i+=27){
-  const k=verts[i+8]===5?999:Math.floor((verts[i+2]+verts[i+11]+verts[i+20])/96)
-  if(!buckets.has(k))buckets.set(k,[])
-  buckets.get(k).push(i)
+for(const gate of gates)gateLeaf(gate)
+G.bindBuffer(G.ARRAY_BUFFER,buffer)
+G.bufferData(G.ARRAY_BUFFER,total*4,G.STATIC_DRAW)
+let cursor=0
+for(const [k,parts] of chunks){
+ const first=cursor
+ for(const {arr,n} of parts){
+  G.bufferSubData(G.ARRAY_BUFFER,cursor*4,arr.subarray(0,n))
+  cursor+=n
  }
- const packed=new Float32Array(verts.length)
- let ptr=0
- for(const [k,starts] of buckets){
-  bounds.push([k,ptr/9,starts.length*3])
-  for(const start of starts)for(let i=0;i<27;i++)packed[ptr++]=verts[start+i]
- }
- G.bindBuffer(G.ARRAY_BUFFER,buffer);G.bufferData(G.ARRAY_BUFFER,packed,G.STATIC_DRAW)
+ bounds.push([k,first/9,(cursor-first)/9])
 }
-uploadScene()
-verts.length=0
+chunks.clear()
 function streetFree(A,B){
  if(B< -325||B>326||A< ((B< -108.36&&B> -127.64)?-15.15:-10.13)||A>7.83||footprint(A,B))return false
  if(posts.some(([a,b])=>Math.hypot(a-A,b-B)<.39))return false
@@ -522,6 +619,7 @@ Promise.all(['93.jpeg','92.jpeg','94.jpeg','95.jpeg'].map(fetchImage)).then(([a,
  asphalt=texture(r,"rgb");shadows=texture(l,"rgb");G.bindTexture(G.TEXTURE_2D,asphalt);G.texParameteri(G.TEXTURE_2D,G.TEXTURE_WRAP_T,G.REPEAT)
  const ext=G.getExtension("EXT_texture_filter_anisotropic");if(ext)G.texParameterf(G.TEXTURE_2D,ext.TEXTURE_MAX_ANISOTROPY_EXT,Math.min(4,G.getParameter(ext.MAX_TEXTURE_MAX_ANISOTROPY_EXT)))
  atlas=texture(a,'rgb')
+ if(compact){aerial3=texture(b,'rgb');dirty=true;return}
  let t=document.createElement('canvas');t.width=3840;t.height=682;t.getContext('2d').drawImage(b,0,0,t.width,t.height)
  aerial3=texture(t,'rgb');dirty=true
 }).catch(()=>fail('Ошибка загрузки текстур'))
@@ -582,7 +680,7 @@ function streetDraw(){
  G.uniform4f(sceneLoc('rot'),Math.cos(yaw),Math.sin(yaw),Math.cos(pitch),Math.sin(pitch))
  G.uniform2f(sceneLoc('lens'),sy/ratio,sy)
  for(const [k,start,count] of bounds){
-  if(k===999 || Math.abs(k*32+16-z)<245)G.drawArrays(G.TRIANGLES,start,count)
+  if(k===999 || Math.abs(k*32+16-z)<(compact?145:245))G.drawArrays(G.TRIANGLES,start,count)
  }
  G.bindVertexArray(null)
  const score=([,a,b])=>Math.abs((b-z)*Math.cos(yaw)-(a-x)*Math.sin(yaw))+.2*Math.hypot(a-x,b-z)+(((a-x)*Math.cos(yaw)+(b-z)*Math.sin(yaw))<0?75:0)
