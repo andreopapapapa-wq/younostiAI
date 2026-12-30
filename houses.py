@@ -9,12 +9,12 @@ doors=json.loads((root/'index.html').read_text().split('const doors=')[1].splitl
 models={
 '26':('cross',3.3,4.54,'347d70','green','wwdwd','','trim'),
 '1':('barn',3.3,6.83,'pine','coal','wddw','','shedR'),
-'1Б':('gable',5.9,7.2,'ochre','brown','dww','www','balL'),
+'1Б':('gable',5.9,7.2,'ochre','brown','dww','www','plain'),
 '1А':('cross',3.7,5.6,'pine','wine','gwd','','shedL'),
 '2':('barn',3.2,7.3,'log','brown','wdw','v','garageR'),
 '2Б':('gable',4.1,7.5,'ivory','tin','www','W','garageL'),
 '3':('cross',3.4,5.8,'sand','wine','wwd','','chim'),
-'4':('barn',3.2,7.0,'white','wine','wdww','wW','porch'),
+'4':('barn',3.2,7.0,'white','wine','wwww','wW','plain'),
 '5':('cross',3.1,5.7,'brick','tin','wwd','','shedL'),
 '6':('barn',3.7,7.35,'sand','coal','wwW','ww','brick'),
 '7':('barn',3.85,7.25,'cream','brown','wdw','ww','porch'),
@@ -22,7 +22,7 @@ models={
 '9':('cross',3.4,6.45,'taupe','tin','wwd','','balR'),
 '10':('barn',3.4,6.9,'wheat','blue','wwd','ww','garageR'),
 '11':('gable',3.45,6.65,'log','green','www','v','trim'),
-'12':('gable',3.6,7.8,'taupe','coal','wdw','t','porch'),
+'12':('gable',3.6,7.8,'taupe','coal','www','t','plain'),
 '13А':('barn',3.28,7.82,'amber','brown','wwww','T','plain'),
 '13':('barn',3.1,6.8,'amber','brown','dww','T','shedL'),
 '13Б':('barn',3.7,6.65,'old','brown','ggd','','shedR'),
@@ -573,7 +573,7 @@ garages={
  '2Б':[(266.1,4.58,'gable','ivory','683434','rolling')],
  '16Г':[(-16.15,4.06,'gable','brick','432e28','rolling')],
  '15Е':[(-54.6,4.56,'flat','d3c8b7','2b2729','split')],
- '13Б':[(98.8,4.6,'slope','old','8b918e','wicket')],
+ '13Б':[(98.67,4.45,'slope','old','8b918e','wicket')],
  '9':[(166.15,3.98,'flat','old','787e77','split')],
  '15Б':[(38.76,5.08,'flat','cream','287465','split'),(33.50,5.44,'flat','cream','306959','wicket'),(27.5,6.56,'flat','cream','246653','split')]}
 def garage(z,w,style,wallc,gate,kind):
@@ -814,7 +814,7 @@ def make():
    if n=='16' and a==-1 and y<10.4:continue
    if n=='22' and a==1 and y<2.8:continue
    if n=='16Б' and a==1 and y<9:continue
-   if j==0 and (n,a) in [('16Г',-1),('34',1)]:continue
+   if j==0 and (n,a) in [('16Г',-1),('34',1),('13Б',-1)]:continue
    if wing and n not in garages and a==sign and y<d*.74:continue
    glazing(side,y,1.09,1.48,1.5,'w',trim,a)
  if wing and n not in garages:
@@ -904,10 +904,12 @@ for side,edges in lotEdges.items():
   # Each address must occupy its own interval, including on the rear line.
   for end in (0,1):
    assert any(a[end]<Z<b[end] for a,b in zip(edges,edges[1:])),name
+def rearDepth(z):
+ return 47 if s<0 and z in (-287.51,-254) else 43
 def divider(z0,z1,h,matName):
  global Z,offset
  Z=z0;offset=8.1 if s==1 else 10.4
- length=43-offset
+ length=rearDepth(z0)-offset
  def axis(t):
   return s*(z1-z0)*t/length + (.076 if matName in ['old','log','pine'] else .022)*math.sin(t*.6+z0)*math.sin(math.pi*t/length)
  cnt=math.ceil(length/(2.52 if matName in ['old','pine','log'] else 3.13))
@@ -1064,6 +1066,8 @@ for n,X,Z,poly in doors+[('Телебашня',1,368,[(0,365),(1,371)]),('Кар
  offset=min(abs(a) for a,b in poly);depth=max(abs(a) for a,b in poly)-offset
  width=max(b for a,b in poly)-min(b for a,b in poly)
  if n=='22':offset+=3.11;depth-=3.11
+ if n=='13Б':width-=1.65;Z-=.825
+ if n=='36А':width-=.24;Z-=.07
  if n=="34":offset+=1.46
  verts=[];faces=[];parts=[];openings=[];sideOpenings=[];ext=""
  if n.startswith('Раздел '):
@@ -1073,16 +1077,16 @@ for n,X,Z,poly in doors+[('Телебашня',1,368,[(0,365),(1,371)]),('Кар
   if idx+1<len(edges) and not (-79<Z<-75 or (s>0 and 40<Z<45)):
    # Rear run between actual divider ends, independent of the front openings.
    start,end=edges[idx][1],edges[idx+1][1]
-   a=s*(start-Z);b=s*(end-Z);y=43-offset
+   a=s*(start-Z);b=s*(end-Z);y=rearDepth(Z)-offset;Y=rearDepth(edges[idx+1][0])-offset
    col=edges[idx][3]
    timber=col in ['old','pine','log','brown']
    h=edges[idx][2]-.06
-   face([(a,y,-.02),(b,y,-.02),(b,y,h),(a,y,h)],col,9 if timber else 8 if col in ['brick','concrete'] else 2)
-   rod((a,y,h),(b,y,h),.036,'dark')
+   face([(a,y,-.02),(b,Y,-.02),(b,Y,h),(a,y,h)],col,9 if timber else 8 if col in ['brick','concrete'] else 2)
+   rod((a,y,h),(b,Y,h),.036,'dark')
    N=math.ceil((end-start)/3)
    for j in range(1,N):
     t=a+(b-a)*j/N
-    block(t,y,-.01,.108,.122,h+.1,'old' if timber else 'steel')
+    block(t,y+(Y-y)*j/N,-.01,.108,.122,h+.1,'old' if timber else 'steel')
  elif n.startswith('Двор ') and abs(Z+122.7)<.01 and s==1:
   garageBay(0,0,width,depth,2.69,'805a41','4b3935','6f4740',9)
   for j in range(3):block(-2.5,depth*(j+.5)/3,.06,.12,.137,2.74,'old')
@@ -1278,6 +1282,27 @@ for n,X,Z,poly in doors+[('Телебашня',1,368,[(0,365),(1,371)]),('Кар
     block((lo+hi)/2,-.85,v,hi-lo,.59,.081,'old')
     for j in range(2):block((lo+hi)/2,-1.147,v+.43+j*.36,hi-lo,.055,.107,'8b7257')
  if n=='35':
+  # Narrow cream entry building next to the workshop (panorama 3).
+  A=s*(-299.08-Z);B=10.52-offset
+  block(A,B+1.44,.02,4.42,2.88,5.02,'d3c395',7)
+  roof(A,B,4.42,2.88,5.04,6.97,'cross','465534','d3c395')
+  block(A,B-.39,4.92,4.98,.18,.15,'e4ded0')
+  for a,w in [(-1.85,.49),(.24,.95)]:reveal(A+a,B,3.58,w,1.12,'fixed','white')
+  for i in range(46):
+   u=i*.096-2.16
+   block(A+u,B-.012,.05,.018,.033,3.39 if u<.83 else 4.92,'baac85')
+  C=A-.82
+  block(C,B-.42,.04,2.12,.86,2.46,'d4c494',7)
+  reveal(C,B-.85,.13,.99,2.34,'d','6c5d49')
+  block(C,B-1.08,.01,1.72,.63,.141,'8a8075')
+  roof(C,B-.86,2.12,.86,2.5,3.64,'gable','465534','465534')
+  block(C,B-1.22,2.41,2.78,.157,.116,'eee5db')
+  pipe([(A+2.07,B-.37,5.01),(A+2.07,B-.09,4.65),(A+2.07,B-.09,.31),(A+2.07,B-.28,.17)],.048,'60594a')
+  for h in [.83,2.94,4.39]:block(A+2.07,B-.089,h,.154,.14,.044,'steel')
+  # Low green roof above the moulded enclosure toward the junction.
+  T=s*(-310.3-Z)
+  block(T,B+2.7,0,16.22,5.13,2.09,'655748',9)
+  roof(T,B+.14,16.22,5.13,2.09,3.19,'cross','265546','455345')
   # Barrel roof and ribs on the adjoining workshop.
   X=13.85;rad=5.21
   block(X,6,.01,rad*2,12,1.12,'8b8274')
@@ -1293,12 +1318,30 @@ for n,X,Z,poly in doors+[('Телебашня',1,368,[(0,365),(1,371)]),('Кар
   block(-3.2,-1.505,3.17,3.03,.156,1.07,'703b40',9)
   for j in range(17):block(-4.64+j*.179,-1.609,3.17,.029,.045,1.07,'492f32')
   for u in [-4.71,-1.71]:block(u,-.76,3.17,.134,1.55,1.06,'703b40',9)
+  block(-3.21,-.77,3.04,3.28,1.68,.153,'493631')
+  block(-3.21,-.77,5.79,3.38,1.78,.148,'51352c')
+  for a in [-4.71,-1.71]:
+   block(a,-1.5,.03,.148,.16,5.8,'603b34')
+   block(a,-1.49,0,.27,.28,.36,'concrete')
+  block(-3.21,-1.55,4.21,3.2,.17,.078,'47292b')
+  block(-3.21,-.78,5.94,3.41,1.94,.07,'brown',3)
+  for a in [-.96,1.61]:
+   block(a,-.065,4.38,.073,.143,.27,'dark')
+   for v in [4.42,4.56]:block(a,-.16,v,.104,.094,.079,'cream')
+  for i in range(12):
+   def line(t):return (-.96+2.57*t,-.217,4.53-.43*t*(1-t))
+   rod(line(i/12),line((i+1)/12),.013,'dark')
   # Low commercial wing near the intersection.
   X=-10.64
   block(X,2.38,.05,7.56,6.6,3.21,'c2acac',7)
-  roof(X,-.92,7.56,6.6,3.26,4.76,'cross','green','green')
+  roof(X,-.92,7.56,6.6,3.26,5.34,'gable','39766a','39766a')
   for a in [-2.46,2.38]:reveal(X+a,-.92,.68,1.99,1.95,'W','white')
-  reveal(X,-.92,.16,1.25,2.45,'d','white')
+  block(X,-1.28,.04,3.91,.55,2.92,'826364')
+  block(X+3.05,-1.57,.06,1.32,.83,2.94,'967985')
+  block(X+3.05,-1.66,2.97,1.49,1.12,.112,'524654')
+  for j in range(28):block(X+3.05,-2.002,.15+.083*j,1.19,.066,.077,'bbb4ac')
+  block(X+3.05,-2.23,.014,1.54,.58,.124,'6d6257')
+  for j in (-1,1):block(X+j*1.89,-1.61,.05,.09,.123,2.94,'574740')
   block(X,-1.37,2.81,6.97,.94,.33,'804461')
   for a in [-2.46,2.38]:
    for j in range(23):block(X+a,-1.034,.68+j*.083,2.05,.073,.079,'b4aead')
@@ -1363,4 +1406,38 @@ for screen in bpy.data.screens:
    view.shading.color_type='MATERIAL';view.shading.show_cavity=True
    view.region_3d.view_location=(0,-110,2)
    view.region_3d.view_distance=55
-bpy.ops.wm.save_as_mainfile(filepath=str(Path('Yunosti-v11.blend').resolve()),compress=True)
+bpy.ops.wm.save_as_mainfile(filepath=str(Path('Yunosti-v12.blend').resolve()),compress=True)
+
+def audit_scene():
+ # Compare separate buildings, yards and boundaries. Adjacent fence ends meet.
+ from mathutils.bvhtree import BVHTree
+ bpy.context.view_layer.update()
+ trees={}
+ panes=0
+ for obj in bpy.context.scene.objects:
+  mesh=obj.data
+  points=[obj.matrix_world@v.co for v in mesh.vertices]
+  tree=BVHTree.FromPolygons(points,[list(p.vertices) for p in mesh.polygons])
+  for other,prev in trees.items():
+   if all(name.startswith('Юности Раздел ') for name in (obj.name,other)):continue
+   if tree.overlap(prev):raise ValueError(('intersection',obj.name,other))
+  trees[obj.name]=tree
+  kinds=[m['kind'] for m in mesh.materials]
+  walls=[list(p.vertices) for p in mesh.polygons if kinds[p.material_index] in (7,8,9)]
+  if not walls:continue
+  cladding=BVHTree.FromPolygons([v.co for v in mesh.vertices],walls)
+  for p in mesh.polygons:
+   if kinds[p.material_index]!=10:continue
+   panes+=1
+   for sign in (-1,1):
+    if cladding.ray_cast(p.center,p.normal*sign,.168)[0] is not None:
+     raise ValueError(('blocked pane',obj.name,p.center))
+ # Cast from the road through all materials, including untextured walls.
+ obj=bpy.data.objects['Юности 35']
+ for station in (-297.23,-299.32):
+  _,_,index,_=trees[obj.name].ray_cast(Vector((-5,station,4.29)),Vector((-1,0,0)))
+  if index is None or obj.data.materials[obj.data.polygons[index].material_index]['kind']!=10:
+   raise ValueError(('entry window',station))
+ print('Checked',len(trees),'objects and',panes,'panes')
+
+if '--audit' in __import__('sys').argv:audit_scene()
