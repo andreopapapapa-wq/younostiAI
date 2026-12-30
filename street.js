@@ -594,7 +594,7 @@ for(const [k,rows] of survey.entries()){
   panelRun(a,cursor,r,h,c,mode)
   barriers.push([a,l,a,r])
 
-  wall(43*s,l,43*s,r,1.84,metal)
+
  }
 }
 for(const portal of portals)pedestrian(portal)
