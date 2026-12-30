@@ -22,15 +22,6 @@ def bake(dest,packed):
         if math.dist(a,b)<5:return [a,b]
         m=tuple((u+v)*.5+r.uniform(-amp,amp) for u,v in zip(a,b))
         return jag(a,m,amp*.57)[:-1]+jag(m,b,amp*.57)
-    for i in range(77):
-        a=(r.randint(378,648),r.randrange(h));b=(a[0]+r.randint(-61,61),a[1]+r.randint(15,159))
-        pts=jag(a,b,13)
-        d.line(pts,fill=94,width=2);d.line(pts,fill=r.randint(52,88))
-        if i%2:a=pts[len(pts)//2];d.line(jag(a,(a[0]-32,a[1]+17),7),fill=83)
-    for i in range(44):
-        u,v=r.randint(386,646),r.randrange(h);rad=r.uniform(5,21)
-        p=[(u+math.cos(t)*rad*r.uniform(.65,1.12),v+math.sin(t)*rad*r.uniform(1,2.1)) for t in np.arange(0,6.28,.34)]
-        d.polygon(p,fill=r.choice([80,92,102,136,145]),outline=73)
     road=np.asarray(road,'f')+grain*3
     dirt=134+coarse*9+mid*7+grain*14+noise(4)*6
     grass=94+coarse*12+mid*12+grain*21
@@ -63,4 +54,31 @@ def bake(dest,packed):
         for i in range(52):
             u=x-.7*h+r.uniform(-.22,.22)*h;v=z+.5*h+r.uniform(-.29,.29)*h
             paint([(u+math.cos(t)*.12*h,v+math.sin(t)*.12*h) for t in range(7)],r.randint(130,183))
-    img.filter(ImageFilter.GaussianBlur(2.4)).resize((2048,4096)).save(dest/'95.jpeg',quality=93)
+    # G stores road wear by station, once for the full street.
+    shade=img.filter(ImageFilter.GaussianBlur(2.4)).resize((2048,4096))
+    wear=Image.new("L",shade.size,128)
+    for strip in range(4):
+        tile=Image.new('L',(512,4096),128)
+        d=ImageDraw.Draw(tile)
+        def xy(x,z):return ((12+x)*512/24,(z+328-164*strip)*4096/164)
+        r=random.Random(870)
+        for start,end,count,repairs in [(-319,-230,43,6),(-230,-170,12,2),(-170,-80,21,4),(-80,10,37,8),(10,95,67,26),(95,180,28,8),(180,316,37,6)]:
+            for i in range(count):
+                x=r.uniform(-2.87,2.86);z=r.uniform(start,end)
+                pts=jag(xy(x,z),xy(max(-2.98,min(2.98,x+r.uniform(-1.6,1.6))),z+r.uniform(.33,3.8)),7)
+                d.line(pts,fill=96,width=2);d.line(pts,fill=51,width=1)
+                if i%2:
+                    a=pts[len(pts)//2]
+                    d.line(jag(a,(a[0]-12,a[1]+18),4),fill=68)
+            for i in range(repairs):
+                x=r.uniform(-2.56,2.56);z=r.uniform(start,end)
+                rx=r.uniform(.09,.44);rz=r.uniform(.21,.98)
+                line=[xy(x+math.cos(t)*rx*r.uniform(.67,1.24),z+math.sin(t)*rz*r.uniform(.77,1.18)) for t in np.arange(0,6.28,.29)]
+                d.polygon(line,fill=r.choice([94,107,153,167]),outline=59,width=2)
+        for z in [-298,-277,-205,-178,-140,-114,-89,-58,-31,-12,4,36,68,101,149,181,212,259,272,298]:
+            d.line(jag(xy(4.37,z),xy(5.96,z+r.uniform(-.72,.72)),4),fill=89,width=2)
+        for z in [-296.4,-296.23,-296.14,-199.1,-110.9,-36.4,65,191]:
+            x=r.uniform(4.53,5.63)
+            d.ellipse([xy(x-.09,z-.088),xy(x+.13,z+.094)],fill=73)
+        wear.paste(tile,(512*strip,0))
+    Image.merge("RGB",(shade,wear,wear)).save(dest/'95.jpeg',quality=95,subsampling=0)
