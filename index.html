@@ -40,13 +40,13 @@ p{line-height:1.47;margin:10px 0 19px;text-shadow:0 1px 4px #000}
 <div id="route"><span>Мичурина</span><div id="progress"><div id="point"></div></div><span>Янгеля</span></div>
 <div id="joy"><div id="nub"></div></div>
 <div id="pause"><div id="intro"><small>БРАТСК　 /　 3D-ПРОГУЛКА</small><h1>Улица Юности</h1>
-<p id="desktop">WASD — шаг, мышь — обзор, Shift — бег, колесо — приближение.<br>V — фото / 3D, E — дворы сверху, Q — сменить спутник.<br>1 — дом № 18, 2 — перекрёстки, 3 — вдоль улицы, H — скрыть меню, Esc — пауза.</p>
-<p id="mobile">Двигайся джойстиком слева. Проведи пальцем справа, чтобы осмотреться. Два пальца — зум. «Фото» — панорамы. «Дворы» — вид сверху, ⇄ меняет снимок.</p>
+<p id="desktop">WASD — шаг, мышь — обзор, Shift — бег, колесо — приближение.<br>V — фото с ближайшей точки, шаг возвращает в 3D, E — дворы сверху, Q — сменить спутник.<br>1 — дом № 18, 2 — перекрёстки, 3 — вдоль улицы, H — скрыть меню, Esc — пауза.</p>
+<p id="mobile">Двигайся джойстиком слева. Проведи пальцем справа, чтобы осмотреться. Два пальца — зум. «Фото» — панорама с ближайшей точки. Шаг возвращает в 3D. «Дворы» — вид сверху, ⇄ меняет снимок.</p>
 <button id="enter" disabled>Открываю улицу…</button></div></div>
 <div id="turn">Поверни телефон горизонтально</div>
 <script>
 'use strict'
-const $=id=>document.getElementById(id),canvas=$('view'),G=canvas.getContext('webgl2',{alpha:false,antialias:false,preserveDrawingBuffer:true,powerPreference:'high-performance'})
+const $=id=>document.getElementById(id),canvas=$('view'),G=canvas.getContext('webgl2',{alpha:false,antialias:true,preserveDrawingBuffer:false,powerPreference:'high-performance'})
 const data=[{"z":-325,"x":0,"name":"Мичурина","jpg":"0.jpeg","depth":"0.png"},{"z":-325,"x":28,"name":"Мичурина · 28 м","jpg":"1.jpeg","depth":"1.png"},{"z":-325,"x":42,"name":"Мичурина · 42 м","jpg":"2.jpeg","depth":"2.png"},{"z":-297,"x":0,"name":"Юности · около № 34","jpg":"3.jpeg","depth":"3.png"},{"z":-269,"x":0,"name":"Юности · около № 32","jpg":"4.jpeg","depth":"4.png"},{"z":-227,"x":0,"name":"Юности · около № 28","jpg":"5.jpeg","depth":"5.png"},{"z":-199,"x":0,"name":"Юности · около № 21","jpg":"6.jpeg","depth":"6.png"},{"z":-171,"x":0,"name":"Юности · около № 24","jpg":"7.jpeg","depth":"7.png"},{"z":-143,"x":0,"name":"Юности · около № 22","jpg":"8.jpeg","depth":"8.png"},{"z":-110,"x":0,"name":"Юности, 18","jpg":"9.jpeg","depth":"9.png"},{"z":-74,"x":0,"name":"Возле дома № 16","jpg":"10.jpeg","depth":"10.png"},{"z":-46,"x":0,"name":"Юности · около № 16Е","jpg":"11.jpeg","depth":"11.png"},{"z":-18,"x":0,"name":"Юности · около № 15Г","jpg":"12.jpeg","depth":"12.png"},{"z":10,"x":0,"name":"Юности · около № 16В","jpg":"13.jpeg","depth":"13.png"},{"z":46,"x":0,"name":"Участок у № 16А","jpg":"14.jpeg","depth":"14.png"},{"z":74,"x":0,"name":"Юности · около № 15А","jpg":"15.jpeg","depth":"15.png"},{"z":116,"x":0,"name":"Юности · около № 13А","jpg":"16.jpeg","depth":"16.png"},{"z":144,"x":0,"name":"Юности · около № 11","jpg":"17.jpeg","depth":"17.png"},{"z":172,"x":0,"name":"Юности · около № 9","jpg":"18.jpeg","depth":"18.png"},{"z":200,"x":0,"name":"Юности · около № 7","jpg":"19.jpeg","depth":"19.png"},{"z":228,"x":0,"name":"Юности · около № 4","jpg":"20.jpeg","depth":"20.png"},{"z":270,"x":0,"name":"Юности · около № 2Б","jpg":"21.jpeg","depth":"21.png"},{"z":298,"x":0,"name":"Юности · около № 1Б","jpg":"22.jpeg","depth":"22.png"},{"z":312,"x":0,"name":"Юности · около № 1Б","jpg":"23.jpeg","depth":"23.png"},{"z":326,"x":-42,"name":"Янгеля · юг 42 м","jpg":"24.jpeg","depth":"24.png"},{"z":326,"x":-14,"name":"Янгеля · юг 14 м","jpg":"25.jpeg","depth":"25.png"},{"z":326,"x":0,"name":"Янгеля","jpg":"26.jpeg","depth":"26.png"},{"z":326,"x":28,"name":"Янгеля · север 28 м","jpg":"27.jpeg","depth":"27.png"}]
 const touch=matchMedia('(pointer:coarse)').matches
 function fail(t){$('enter').textContent=t;$('enter').disabled=true;document.body.classList.remove('play')}
@@ -68,60 +68,25 @@ all.forEach((v,i)=>{
   section.label=i===0?'Быстрый переход':i===5?'Точки съёмки':'Дома на Юности'
   $('where').append(section)
  }
- section.append(new Option(v[2],String(i)))
+ section.append(new Option(v[2]+(i===data.length+33?' · магазин':''),String(i)))
 })
 function shader(t,src){let h=G.createShader(t);G.shaderSource(h,'#version 300 es\nprecision highp float;\n'+src);G.compileShader(h);if(!G.getShaderParameter(h,G.COMPILE_STATUS))throw Error(G.getShaderInfoLog(h));return h}
 function program(v,f){let p=G.createProgram();G.attachShader(p,shader(G.VERTEX_SHADER,v));G.attachShader(p,shader(G.FRAGMENT_SHADER,f));G.linkProgram(p);if(!G.getProgramParameter(p,G.LINK_STATUS))throw Error(G.getProgramInfoLog(p));return p}
-const world=program(`
-layout(location=0) in vec2 uv;
-uniform sampler2D radial;
-uniform vec2 facing,tilt,offset,focal;
-out vec2 st;
-void main(){
- float a=(uv.x-.125)*6.28318530718;
- float slope=(336.-uv.y*768.)*.00153398079;
- float sampled=textureLod(radial,uv,0.).r;
- float horizon=textureLod(radial,vec2(uv.x,.426),0.).r;
- float eaves=textureLod(radial,vec2(uv.x,.348),0.).r;
- float mid=textureLod(radial,vec2(uv.x,.51),0.).r;
- float fixedRadius=.45*horizon+.34*eaves+.21*mid;
- float horizontal=.0;
- for(int k=-3;k<=3;k++){
-  horizontal+=textureLod(radial,vec2(uv.x+float(k)*.0032,.438),0.).r;
- }
- fixedRadius=mix(fixedRadius,horizontal/7.,.69);
- float ground=smoothstep(.16,.486,-slope);
- float inverseRadius=mix(mix(fixedRadius,sampled,.19),sampled,ground);
- // Preserve photograph proportions while normalizing the estimated source height.
- const float eye=1.70;
- float r=eye/2.58*4.25/max(.04,inverseRadius);
- vec2 p=vec2(cos(a),sin(a))*r;
- float lock=1.-smoothstep(.39,.507,max(slope,-slope*.76));
- p-=offset*lock*(eye/2.58);
- vec3 q=vec3(dot(p,vec2(-facing.y,facing.x)),slope*r,dot(p,facing));
- vec2 yz=vec2(dot(q.yz,vec2(tilt.x,-tilt.y)),dot(q.yz,tilt.yx));
- gl_Position=vec4(vec2(q.x,yz.x)*focal,yz.y*1.001-.16,yz.y);
- st=uv;
-}`,`in vec2 st;uniform sampler2D photo;out vec4 color;void main(){color=texture(photo,st);}`)
 function uniform(p,n){return G.getUniformLocation(p,n)}
-const U=Object.fromEntries(['radial','photo','facing','tilt','offset','focal'].map(n=>[n,uniform(world,n)]))
-const quad=program(`out vec2 st;void main(){st=vec2((gl_VertexID<<1)&2,gl_VertexID&2);gl_Position=vec4(st*2.-1.,0.,1.);}`,`
-in vec2 st;uniform sampler2D first,second;uniform float amount;out vec4 color;
-void main(){vec3 a=texture(first,st).rgb;vec3 b=texture(second,st).rgb;
-color=vec4(sqrt(mix(a*a,b*b,amount)),1.);}`)
-const mixU=uniform(quad,'amount')
-G.useProgram(quad);G.uniform1i(uniform(quad,'first'),0);G.uniform1i(uniform(quad,'second'),1)
-G.useProgram(world);G.uniform1i(U.photo,0);G.uniform1i(U.radial,1)
-const mesh=G.createVertexArray();G.bindVertexArray(mesh)
-const W=touch?512:768,H=touch?96:144
-const uv=new Float32Array((W+1)*(H+1)*2),idx=new Uint32Array(W*H*6)
-for(let j=0,k=0;j<=H;j++)for(let i=0;i<=W;i++){
- let n=j*(W+1)+i;uv[2*n]=i/W;uv[2*n+1]=j/H
- if(i<W&&j<H){idx.set([n,n+W+1,n+1,n+1,n+W+1,n+W+2],k);k+=6}
-}
-G.bindBuffer(G.ARRAY_BUFFER,G.createBuffer());G.bufferData(G.ARRAY_BUFFER,uv,G.STATIC_DRAW)
-G.enableVertexAttribArray(0);G.vertexAttribPointer(0,2,G.FLOAT,false,0,0)
-G.bindBuffer(G.ELEMENT_ARRAY_BUFFER,G.createBuffer());G.bufferData(G.ELEMENT_ARRAY_BUFFER,idx,G.STATIC_DRAW);G.bindVertexArray(null)
+// Static panorama lookup. No depth warp, no reprojection between camera stations.
+const panorama=program(`out vec2 screen;
+void main(){
+ screen=vec2((gl_VertexID<<1)&2,gl_VertexID&2)*2.-1.;
+ gl_Position=vec4(screen,0.,1.);
+}`,`in vec2 screen;uniform vec4 view;uniform sampler2D photo;out vec4 color;
+void main(){
+ vec2 q=screen*view.xy;
+ float forward=cos(view.w)-q.y*sin(view.w);
+ float height=sin(view.w)+q.y*cos(view.w);
+ float angle=view.z+atan(q.x,forward);
+ float slope=height/length(vec2(q.x,forward));
+ color=texture(photo,vec2(.125+angle/6.28318530718,(336.-651.899*slope)/768.));
+}`)
 function texture(img,kind){
  const t=G.createTexture();G.bindTexture(G.TEXTURE_2D,t)
  G.texParameteri(G.TEXTURE_2D,G.TEXTURE_WRAP_S,img?G.REPEAT:G.CLAMP_TO_EDGE)
@@ -135,54 +100,18 @@ function texture(img,kind){
  }else G.texImage2D(G.TEXTURE_2D,0,G.RGBA,canvas.width,canvas.height,0,G.RGBA,G.UNSIGNED_BYTE,null)
  return t
 }
-const targets=[]
+
 let x=-3.3,z=-110,yaw=0,pitch=.135,zoom=1,dirty=true,active=false,rush=false,keys={},sx=0,sy=0,velX=0,velZ=0,last=0,cycle=0,ready=false
 function resize(){
  let scale=Math.min(touch?1.55:2,devicePixelRatio,(touch?1600:2880)/innerWidth)
  canvas.width=Math.round(innerWidth*scale);canvas.height=Math.round(innerHeight*scale)
  G.viewport(0,0,canvas.width,canvas.height)
- for(let t of targets){G.deleteTexture(t.img);G.deleteRenderbuffer(t.d);G.deleteFramebuffer(t.f)}
- targets.length=0
- for(let i=0;i<2;i++){
-  const img=texture(),f=G.createFramebuffer(),d=G.createRenderbuffer()
-  G.bindFramebuffer(G.FRAMEBUFFER,f);G.framebufferTexture2D(G.FRAMEBUFFER,G.COLOR_ATTACHMENT0,G.TEXTURE_2D,img,0)
-  G.bindRenderbuffer(G.RENDERBUFFER,d);G.renderbufferStorage(G.RENDERBUFFER,G.DEPTH_COMPONENT16,canvas.width,canvas.height);G.framebufferRenderbuffer(G.FRAMEBUFFER,G.DEPTH_ATTACHMENT,G.RENDERBUFFER,d)
-  targets.push({img,f,d})
- }
- G.bindFramebuffer(G.FRAMEBUFFER,null);dirty=true
+ dirty=true
 }
 resize();onresize=resize
 function fetchImage(url){return new Promise((ok,no)=>{const a=new Image;a.onload=()=>ok(a);a.onerror=no;a.src=url})}
-const cache=new Map()
-function load(o){
- if(!o||cache.has(o))return
- const item={};cache.set(o,item)
- Promise.all([fetchImage(o.jpg),fetchImage(o.depth)]).then(([a,b])=>{
-  if(cache.get(o)!==item)return
-  item.rgb=texture(a,'rgb');item.dep=texture(b,'depth');dirty=true
- }).catch(()=>fail('Ошибка загрузки снимка'))
-}
+let currentPhoto=null,photoTex=null
 function bind(unit,t){G.activeTexture(G.TEXTURE0+unit);G.bindTexture(G.TEXTURE_2D,t)}
-function renderNode(o,i,approach){
- const item=cache.get(o)
- G.bindFramebuffer(G.FRAMEBUFFER,targets[i].f)
- G.clear(G.COLOR_BUFFER_BIT|G.DEPTH_BUFFER_BIT)
- bind(0,item.rgb);bind(1,item.dep)
- let dx=x-o.x,dz=z-o.z,len=Math.hypot(dx,dz),scale=.064+.69*Math.tanh(len*.78)/Math.max(len,.001)
- G.uniform2f(U.offset,dx*(scale+.045*approach),dz*scale)
- G.drawElements(G.TRIANGLES,idx.length,G.UNSIGNED_INT,0)
-}
-function bracket(path,v,axis){
- let k=path.findIndex(n=>n[axis]>=v)
- if(k<0)k=path.length-1
- const a=path[Math.max(0,k-1)],b=path[k]
- return [a,b,a===b?0:clamp((v-a[axis])/(b[axis]-a[axis]),0,1),path[k-2],path[k+1]]
-}
-function sample(){
- const side=forks.find(r=>Math.abs(z-r[0].z)<Math.abs(x)&&Math.abs(z-r[0].z)<3&&x>=r[0].x&&x<=r.at(-1).x)
- return side?bracket(side,x,'x'):bracket(main,z,'z')
-}
-let idle=0,settle=0
 // Orthophoto strips are aligned with the street, six pixels per metre.
 const layers=[["Google", "90.jpeg"], ["Esri", "91.jpeg"], ["Яндекс", "92.jpeg"]], overhead=$('overhead'), ctx=overhead.getContext('2d')
 let yard=false, layer=2, streetZoom=1, mapZoom=1
@@ -210,7 +139,7 @@ function switchView(){
   streetZoom=zoom;zoom=mapZoom
  }else{
   mapZoom=zoom;zoom=streetZoom
-  if(!free(x,z)){yaw=x<0?PI:0;x=Math.sign(x)*5;pitch=-.09}
+  if(!streetFree(x,z)){yaw=x<0?PI:0;x=Math.sign(x)*5;pitch=-.09}
  }
  velX=velZ=0
  overhead.hidden=!yard;$('mode').hidden=yard
@@ -260,46 +189,31 @@ function drawYard(){
 function draw(){
  if(yard)return drawYard()
  if(solid)return streetDraw()
- let [a,b,v,l,r]=sample()
- let gap=Math.hypot(a.x-b.x,a.z-b.z)
- let m=smooth(.5+(v-.5)*gap/3.3)
- if(gap===0)m=0
- m=m+(Number(v>.5)-m)*smooth(settle)
- const want=new Set([a,b,l,r].filter(Boolean))
- if(v>.55){load(b);load(a)}else{load(a);load(b)}
- for(let o of [a,b])if(o.x===0)for(let f of forks)if(f[0].z===o.z)for(let n of f)if(Math.abs(n.x)<=28)want.add(n)
- for(let o of want)load(o)
- for(const [o,t] of cache)if(!want.has(o)){if(t.rgb){G.deleteTexture(t.rgb);G.deleteTexture(t.dep)}cache.delete(o)}
- if(!cache.get(a).rgb||!cache.get(b).rgb){
-  if(m===0&&cache.get(a).rgb)b=a
-  else if(m===1&&cache.get(b).rgb)a=b
-  else return
+ const near=data.reduce((a,b)=>Math.hypot(a.x-x,a.z-z)<Math.hypot(b.x-x,b.z-z)?a:b)
+ if(near!==currentPhoto){
+  currentPhoto=near
+  if(photoTex)G.deleteTexture(photoTex)
+  photoTex=null;dirty=false
+  fetchImage(near.jpg).then(image=>{
+   if(currentPhoto===near){photoTex=texture(image,'rgb');dirty=true}
+  }).catch(()=>fail('Ошибка загрузки снимка'))
+  return
  }
- const approach=smooth((Math.abs(x)-1)/6.8)*smooth(Math.sign(x)*Math.cos(yaw))*Number(a.x===0&&b.x===0)
- const aspect=canvas.width/canvas.height,ys=Math.min(.426,.97/aspect)/(zoom*(1+.68*approach))
- let ang=Math.atan(ys)
- pitch=clamp(pitch,ang-.493,.415-ang)
- const tilt=clamp(pitch-.126*approach,ang-.493,.415-ang)
- G.enable(G.DEPTH_TEST);G.depthFunc(G.LEQUAL);G.useProgram(world);G.bindVertexArray(mesh)
- G.uniform2f(U.facing,Math.cos(yaw),Math.sin(yaw));G.uniform2f(U.tilt,Math.cos(tilt),Math.sin(tilt));G.uniform2f(U.focal,1/(ys*aspect),1/ys)
- const solo=m<=.001||m>=.999
- renderNode(m>=.999?b:a,0,approach);if(!solo)renderNode(b,1,approach)
- G.bindVertexArray(null);G.bindFramebuffer(G.FRAMEBUFFER,null);G.disable(G.DEPTH_TEST);G.useProgram(quad)
- bind(0,targets[0].img);bind(1,targets[solo?0:1].img);G.uniform1f(mixU,m);G.drawArrays(G.TRIANGLES,0,3)
- $('title').textContent=(v>.5?b:a).name
+ if(!photoTex)return
+ const ratio=canvas.width/canvas.height,sy=Math.min(.396,.93/ratio)/zoom
+ pitch=clamp(pitch,Math.atan(sy)-.49,.409-Math.atan(sy))
+ G.bindVertexArray(null);G.disable(G.DEPTH_TEST);G.useProgram(panorama)
+ bind(0,photoTex);G.uniform1i(uniform(panorama,'photo'),0)
+ G.uniform4f(uniform(panorama,'view'),ratio*sy,sy,yaw,pitch)
+ G.drawArrays(G.TRIANGLES,0,3)
+ $('title').textContent=near.name
  const compass=['С','СВ','В','ЮВ','Ю','ЮЗ','З','СЗ'][(Math.round((yaw+.0698)*4/PI)%8+8)%8]
  $('pin').textContent=compass+'　·　'+Math.round(z+325)+' м по улице'
  $('point').style.left=((z+325)/651*100)+'%'
  if(!ready){$('enter').disabled=false;$('enter').textContent='Начать прогулку';ready=true}
  dirty=false
 }
-function free(X,Z){
- if(yard)return streetFree(X,Z)
- if(solid)return streetFree(X,Z)
- if(Math.abs(X)>7.8)return false
- if(Z>=main[0].z&&Z<=main.at(-1).z&&Math.abs(X)<=7.8)return true
- return forks.some(f=>Math.abs(Z-f[0].z)<=2.9&&X>=f[0].x&&X<=f.at(-1).x)
-}
+function free(X,Z){return streetFree(X,Z)}
 function axis(){
  yaw=z>318?1.5*PI:z< -318?PI*.5:Math.sin(yaw)>.86?1.5*PI:.5*PI
  pitch=-.055;zoom=1;dirty=true
@@ -308,9 +222,11 @@ $('axis').onclick=axis
 function jump(i){
  const p=all[i];if(!p)return
  if(solid&&!yard&&(i===0||doors[i-data.length]?.[0]==="18")){x=-3.3;z=-110;yaw=0;pitch=.135;zoom=1;velX=velZ=0;dirty=true;return}
+ if(i>=data.length && !solid && !yard)toggleMode()
  if((solid||yard)&&i>=data.length){
+  if(doors[i-data.length][0]==='17'){x=0;z=-110;yaw=PI;pitch=.045;zoom=1;velX=velZ=0;dirty=true;return}
   const [,X,Z]=doors[i-data.length]
-  x=Math.sign(X)*4.5;z=Z;pitch=.07;zoom=1;yaw=X>0?0:PI;velX=velZ=0;dirty=true;return
+  x=-Math.sign(X)*2.5;z=Z;pitch=.116;zoom=1;yaw=X>0?0:PI;velX=velZ=0;dirty=true;return
  }
  z=p[0];x=solid&&!yard?clamp(p[1],-6,6):p[1];pitch=.008;yaw=p[3]??(z===326?PI:0);zoom=1;velX=velZ=0;dirty=true
 }
@@ -374,9 +290,11 @@ function frame(now){
   let key=k=>keys[k]||0,dx=key('ArrowRight')-key('ArrowLeft'),dy=key('ArrowDown')-key('ArrowUp')
   if(dx||dy)look(dx*dt*640,dy*dt*530)
   const f=key('KeyW')-key('KeyS')-sy,r=key('KeyD')-key('KeyA')+sx,rate=(rush||keys.ShiftLeft?5.4:1.75)/Math.max(1,Math.hypot(f,r))
-  let gain=1-Math.exp(-dt*17)
+  if(!solid&&!yard&&(f||r))toggleMode()
+  let gain=1-Math.exp(-dt*27)
   velX+=((f*Math.cos(yaw)-r*Math.sin(yaw))*rate-velX)*gain
   velZ+=((f*Math.sin(yaw)+r*Math.cos(yaw))*rate-velZ)*gain
+  if(!f&&!r)velX=velZ=0
   if(Math.abs(velX)+Math.abs(velZ)>.002){
    let X=x+velX*dt,Z=z+velZ*dt
    if(free(X,z))x=X
@@ -384,9 +302,6 @@ function frame(now){
    dirty=true
   }
  }
- if(Math.abs(velX)+Math.abs(velZ)>.01)idle=0;else idle+=dt
- let next=clamp(settle+(idle>.28?dt*2.7:-dt*4.8),0,1)
- if(next!==settle){dirty=true;settle=next}
  if(dirty)draw()
  requestAnimationFrame(frame)
 }
