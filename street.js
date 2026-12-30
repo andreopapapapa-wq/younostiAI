@@ -94,7 +94,7 @@ void main(){
    float curtains=.5+.5*cos(q.x*32.);
    rgb*=.7+.3*curtains;
    rgb+=.14*grain(refl.xz*15.)*sky+.07*step(.91,fract(q.x*8.))*(1.-smoothstep(.05,.4,fwidth(q.x)*8.));
-   rgb+=.16*pow(1.-abs(dot(normal,ray)),2.);
+   rgb+=.064*pow(1.-abs(dot(normal,ray)),2.);
   }else if(k>8.5){
    float j=q.x*6.;
    if(distanceEye<9.){
@@ -647,11 +647,98 @@ for(const [z,count] of [[-151,2],[-149.62,2],[-148.24,2],[-146.86,1],[-145.48,1]
   box(-11.28,y+.951,z,1.149,.068,1.265,[.71,.35,.226])
  }
 }
-// Sheds visible in the satellite strip. Each tuple is centre x,z and extents.
-for(let [a,b,w,d] of [[34,-305,7,9],[36,-268,6,12],[32,-221,7,8],[34,-172,8,11],[36,-132,6,7],[34,-91,7,9],[34,-34,7,9],[35,6,6,7],[33,58,8,9],[36,118,6,14],[32,170,7,10],[34,208,8,9],[34,276,8,11],[-36,-181,7,12],[-35,-115,8,9],[-36,-38,6,9],[-36,-8,8,8],[-36,32,8,11],[-37,86,6,11],[-35,152,7,10],[-34,197,7,10],[-35,266,8,9]]){
- box(a,0,b,w,2.85,d,[.44,.36,.29]);box(a,2.85,b,w+.4,.22,d+.4,cement)
+// Surfaces behind the fences follow the light and dark areas of the aerial strips.
+// Plant species and the contents of roofed structures cannot be resolved.
+function yardPad(x,z,w,d,c,y=.028,mat=11){
+ face([[x-w/2,y,z-d/2],[x+w/2,y,z-d/2],[x+w/2,y,z+d/2],[x-w/2,y,z+d/2]],c,mat)
+}
+const gravel6=[.545,.486,.403],slab6=[.616,.583,.537],earth6=[.318,.245,.178]
+for(const [a,b,w,d,type] of [
+ [16,-314,13,3,1],[32,-291,4,14,0],[22,-280,21,3.8,1],[15,-278,10,3.3,1],
+ [31,-267,5.3,12,0],[19,-256,22,3.6,0],[17,-237.8,17,2.4,1],[28,-219,25,5.7,0],
+ [18.1,-201,18,8.35,1],[26.5,-185,15,4,0],[33.5,-169,5,11,0],[29,-150,8,14,1],
+ [14.9,-123,12,6,0],[36.83,-109.4,8.85,15.46,1],[29.21,-105,6.38,6.76,0],
+ [20,-100.36,22,1.94,1],[16,-95.31,13,3,0],[34,-55,5.46,4.3,0],[28,-29,7,9,0],
+ [21,15,23,3.1,1],[26,37,14,4.6,1],[29,65,6,13.4,0],[19,118,20,7.63,0],
+ [32,182,7,7,1],[21,215.28,24,3.29,1],[28,250,3.1,12,0],[25,282.7,29,4.2,0],
+ [-26,-309,30,18.4,0],[-23,-263.2,23,14.18,0],[-22.4,-150.2,11,17,1],[-32,-116,6.1,20,0],
+ [-21,-96,19.5,3.1,1],[-28,-48.52,25,4.84,0],[-24,-2.61,18,5,1],
+ [-24,21,24,4,1],[-33,34,4,12,1],[-27,76,15,3.9,0],[-20,142,18,4,0],
+ [-31,171,4,10,0],[-18,181.6,13,4,1],[-31,209,5.7,9,0],[-29,298,2,18.4,1]
+])yardPad(a,b,w,d,type?slab6:gravel6)
+for(const [k,q,w] of portals){
+ const s=k?-1:1,edge=k?10.43:8.14
+ let depth=5.1
+ for(const [,X,Z,p] of doors){
+  if(Math.sign(X)!==s||q<Math.min(...p.map(v=>v[1]))||q>Math.max(...p.map(v=>v[1])))continue
+  depth=clamp(Math.min(...p.map(v=>Math.abs(v[0])))-edge,.2,6)
+ }
+ yardPad(s*(edge+depth/2),q,depth,w*.889,gravel6,.038)
+}
+yardPad(9.4,-109.62,2.55,1.14,slab6,.041)
+yardPad(30.17,-115.69,8.49,1.13,gravel6,.037)
+for(const [k,z,w] of garageList)yardPad((k?-10.68:8.38),z,.75,w*.87,slab6,.04)
+for(const {k,g,w} of gates){
+ const a=k?-10.4:8.1,s=k?-1:1
+ for(let t of [-1,1])yardPad(a+s*2.83,g+t*.85,5.67,.473,gravel6,.035)
+}
+// Visible narrow cultivated strips. Raised timbers, soil, alternating foliage.
+for(const [x,z,len,rows] of [
+ [38.6,-316,4,2],[36,-248,6,3],[30.7,-233,5.6,4],[32,-221,4.7,3],
+ [33,-199,6,4],[36,-188,7,4],[30.8,-141,6,3],[32.6,-95,7,3],
+ [31.3,-53,5,4],[36,-33,8,5],[31,-12,6,5],[31,6,6,4],
+ [31.98,69,4.7,5],[30,96,10,4],[31,132,9.1,5],[31.1,141.09,9,2],[32,163.7,6.6,4],
+ [30,196,4.9,3],[32,237.5,6.6,3],[36,247,6.1,4],[32,269,8,5],
+ [-33,-82.4,6,4],[-34,-25.5,5.6,2],[-32,6,4.8,5],[-33,62,7.5,4],[-35,105.8,6,3],
+ [-36,134.5,7.7,4],[-35,167.1,9.6,5],[-32,192,6,4],[-38,236.7,5.2,4],[-34,268,7.1,5]
+]){
+ yardPad(x,z,len+.77,rows*1.12,[.425,.36,.25],.045)
+ for(let j=0;j<rows;j++){
+  const Z=z+(j-(rows-1)/2)*1.12
+  yardPad(x,Z,len,.83,earth6,.078)
+  for(let t of [-1,1])box(x,.028,Z+.42*t,len,.104,.036,[.45,.35,.246])
+  for(let i=0;i<Math.floor(len/.32);i++){
+   const X=x-len/2+.21+i*.32,H=.19+.12*Math.sin(3.21*i+j)+.09*(j%2)
+   const leaf=[.225+.067*Math.cos(i),.371+.102*Math.cos(j+z),.1]
+   for(let u of [-1,1])face([[X-.21,.08,Z],[X+.195,.08,Z],[X+.08,H+.1,Z+u*.318]],leaf)
+  }
+ }
+}
+// Arched light roofs on narrow footprints, shown as polycarbonate frames.
+for(const [x,z,w,d] of [[37,-263,7.4,2.85],[29.3,-158.3,5.91,2.55],[36,-24.4,7.6,2.8],[36,77.4,6,2.7],[33,149.8,6.4,2.9],[-32,91,7,2.8],[-34,141.5,6.4,2.72],[-36,222.21,6,1.82]]){
+ const at=(i,t)=>[x+t,.086+2.18*Math.sin(i*PI/14),z+.5*d*Math.cos(i*PI/14)]
+ for(let i=0;i<14;i++){
+  const c=[.667,.74,.724].map(v=>v*(.8+.15*Math.sin(i*PI/14)))
+  face([at(i,-w/2),at(i,w/2),at(i+1,w/2),at(i+1,-w/2)],c)
+  for(let t of [-w/2,w/2])face([at(i,t),at(i+1,t),[x+t,.081,z]],c)
+  for(let j=0;j<=6;j++){
+   const t=w*(j/6-.5),p=(i,t)=>{let a=at(i,t);a[1]+=.024;return a}
+   face([p(i,t),p(i+1,t),p(i+1,t+.047),p(i,t+.047)],metal)
+  }
+ }
  for(let t of [-1,1]){
-  barriers.push([a+t*w/2,b-d/2,a+t*w/2,b+d/2],[a-w/2,b+t*d/2,a+w/2,b+t*d/2])
+  const X=x+t*(w/2+.03)
+  for(let b of [-.42,.42])box(X,.05,z+b,.06,1.71,.053,metal)
+  box(X,1.72,z,.06,.048,.87,metal)
+ }
+}
+// Crown positions, not individual surveyed trees.
+for(const [x,z,h] of [
+ [41.6,-317.8,5.2],[32,-301,3.7],[31,-282,6],[31,-265,4.1],[33,-255,4.2],[32,-230,6.4],
+ [31,-213,5.3],[27,-207,4.5],[28,-184,6.6],[15,-181,5.44],[34,-166,3.8],[36,-137,4],
+ [29,-118,4.2],[30,-102.3,4.3],[29.63,-92.24,4.7],[29,-81,5.6],[35,-68,4.7],[35.8,-49.4,3.4],
+ [26,-40,4],[28,-22.3,5.4],[32,-4,4],[32.44,14.9,6.5],[33,41,4.8],[30,55,3.2],[26,73,3],
+ [33,86,4.8],[31,100,4],[34,105,6],[27,136.9,3],[36,159,5],[30,173,3.75],[31,203,4.6],
+ [28,216,3.4],[30,235,5.5],[31,249,3.07],[33,257,4],[29,278,3.6],
+ [-30,-94,4.6],[-33,-78,5.7],[-34,-65,4.6],[-32,-51,3.64],[-32,-45,4.45],
+ [-34,-15,4.5],[-34,11,5.37],[-35,23,5],[-32,51,3.53],[-31,74,4.93],[-32,83,3.2],
+ [-30,104.7,3.9],[-37,119,4],[-31,131,3.66],[-34,149,5],[-34,175,5.93],[-33,183,5.4],
+ [-33,203,4.29],[-30,214,3.6],[-38,227,4.65],[-33,243,5.34],[-32,261,3.61],[-33,277.1,3.8]
+]){
+ box(x,.02,z,.166,h*.8,.159,[.32,.224,.165])
+ for(let i=0;i<14;i++){
+  const X=x+h*.2*Math.sin(i*5.7+z),Z=z+h*.203*Math.cos(i*3.1),y=h*(.41+i*.032),u=h*.31*Math.cos(i),v=h*.31*Math.sin(i)
+  face([[X-u,y-h*.29,Z-v],[X+u,y-h*.29,Z+v],[X+u,y+h*.29,Z+v],[X-u,y+h*.29,Z-v]],[i%2,.87+.19*Math.cos(i*1.33+x),0],6,tex(0,1,1,0))
  }
 }
 for(let s of [1,-1]){
@@ -858,18 +945,18 @@ for(let i=0;i<2150;i++){
     face([[a,A,Z],[u,U,Z],[u,U-.13,Z],[a,A-.13,Z]],metal)
    }
    if(type!=='hip'){
-    box(x,h+.22,z-s*.07,1.42,1.25,.16,pale)
-    across(x,z-s*.16,1.23,h+.32,h+1.37,metal,10)
-    box(x,h+.25,z-s*.18,.065,1.14,.051,pale)
+    box(x,h+.22,z-s*.012,1.42,1.25,.027,pale)
+    across(x,z-s*.031,1.23,h+.32,h+1.37,metal,10)
+    box(x,h+.25,z-s*.041,.065,1.14,.02,pale)
    }
   }
   for(let j of [-1,0,1]){
    const X=x+j*w*.29
    if(!j){box(X,.02,z-s*.095,1.22,2.38,.22,metal);box(X,.12,z-s*.225,1.04,2.16,.061,r);box(X,.98,z-s*.28,.14,.065,.09,pale);continue}
-   box(X,.83,z-s*.045,1.68,1.61,.12,pale)
-   across(X,z-s*.118,1.48,.926,2.32,metal,10)
-   box(X,.92,z-s*.14,.06,1.41,.054,pale)
-   box(X,.81,z-s*.19,1.85,.069,.33,pale)
+   box(X,.83,z-s*.015,1.68,1.61,.025,pale)
+   across(X,z-s*.033,1.48,.926,2.32,metal,10)
+   box(X,.92,z-s*.041,.06,1.41,.022,pale)
+   box(X,.81,z-s*.039,1.74,.033,.075,pale)
   }
   for(let a of [l+.31,b-.31])box(a,.02,z-s*.115,.105,h,.106,ash)
   box(x,.02,z-s*.4,1.71,.155,.86,ash)
@@ -1044,7 +1131,12 @@ function streetFree(A,B){
  })
 }
 function toggleMode(){
- if(yard)return
+ if(yard){
+  raised=!raised;overhead.hidden=raised;$('source').hidden=raised
+  $('mode').textContent=raised?'Спутник':'Дворы 3D'
+  $('label').textContent=raised?'БРАТСК / ДВОРЫ 3D':'БРАТСК / СПУТНИК'
+  dirty=true;return
+ }
  solid=!solid
  if(solid&&!streetFree(x,z))x=Math.sign(x)*5
  $('mode').textContent=solid?'Фото':'3D'
@@ -1106,6 +1198,7 @@ function streetDraw(){
  if(!atlas)return
  updateLighting()
  pitch=clamp(pitch,-1.25,1.25)
+ const viewPitch=raised?elevation:pitch
  const ratio=canvas.width/canvas.height,sy=zoom*Math.max(1.58,ratio*1.056)
  G.bindFramebuffer(G.FRAMEBUFFER,null);G.clearColor(.71,.79,.85,1);G.clear(G.COLOR_BUFFER_BIT|G.DEPTH_BUFFER_BIT)
  G.enable(G.DEPTH_TEST);G.depthFunc(G.LEQUAL);G.useProgram(scene);G.bindVertexArray(vao)
@@ -1113,8 +1206,8 @@ function streetDraw(){
  G.uniform1i(sceneLoc("sun"),4);G.uniform1f(sceneLoc("centerZ"),sunZ)
  G.uniform1i(sceneLoc("asphalt"),2);G.uniform1i(sceneLoc("shadows"),3)
  G.uniform1i(sceneLoc('photos'),0);G.uniform1i(sceneLoc('sat'),1)
- G.uniform3f(sceneLoc('eye'),x,1.69,z)
- G.uniform4f(sceneLoc('rot'),Math.cos(yaw),Math.sin(yaw),Math.cos(pitch),Math.sin(pitch))
+ G.uniform3f(sceneLoc('eye'),x,raised?22:1.69,z)
+ G.uniform4f(sceneLoc('rot'),Math.cos(yaw),Math.sin(yaw),Math.cos(viewPitch),Math.sin(viewPitch))
  G.uniform2f(sceneLoc('lens'),sy/ratio,sy)
  for(const [k,start,count] of bounds){
   if(k===999 || Math.abs(k*32+16-z)<(compact?145:245))G.drawArrays(G.TRIANGLES,start,count)
@@ -1123,7 +1216,7 @@ function streetDraw(){
  const score=([,a,b])=>Math.abs((b-z)*Math.cos(yaw)-(a-x)*Math.sin(yaw))+.2*Math.hypot(a-x,b-z)+(((a-x)*Math.cos(yaw)+(b-z)*Math.sin(yaw))<0?75:0)
  const home=doors.reduce((a,b)=>score(a)<score(b)?a:b)
  $('title').textContent='Юности, '+home[0]
- $('pin').textContent=Math.round(clamp(z+325,0,651))+' м по улице · 3D'
+ $('pin').textContent=Math.round(clamp(z+325,0,651))+(raised?' м · вид сверху':' м по улице · 3D')
  $('point').style.left=(clamp((z+325)/651,0,1)*100)+'%'
  if(!ready){$('enter').disabled=false;$('enter').textContent='Начать прогулку';ready=true}
  dirty=false
