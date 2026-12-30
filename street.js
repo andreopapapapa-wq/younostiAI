@@ -26,9 +26,11 @@ uniform vec3 eye;
 out vec4 color;
 uniform highp sampler2DShadow sun;
 uniform float centerZ;
+uniform vec2 climate;
+vec2 sunSlope(){return climate.y==1.?vec2(.52,2.95):climate.y==3.?vec2(.63,-2.16):vec2(.82,.78);}
 float transmission(vec3 pos,vec3 normal){
  vec3 v=pos+normal*.037;
- vec2 uv=(v.xz+v.y*vec2(.82,.78)-vec2(0.,centerZ))/64.+.5;
+ vec2 uv=(v.xz+v.y*sunSlope()-vec2(0.,centerZ))/64.+.5;
  float d=1.-(v.y+.016)*.0625;
  vec2 r=vec2(.54/2048.,0.);
  float s=texture(sun,vec3(uv+r.xy,d))+texture(sun,vec3(uv+r.yx,d))+
@@ -45,13 +47,49 @@ float grain(vec2 v){
  vec2 a=floor(v),b=smoothstep(0.,1.,fract(v));
  return mix(mix(noise(a),noise(a+vec2(1,0)),b.x),mix(noise(a+vec2(0,1)),noise(a+1.),b.x),b.y);
 }
+// Reflected repeat of small rectified material swatches in the local atlas.
+// Derivatives are taken before reflection so mip level stays stable at seams.
+vec3 swatch(vec2 uv,float column){
+ vec2 a=abs(mod(uv,2.)-1.);
+ vec2 span=vec2(244.,108.)/1024.;
+ return textureGrad(photos,vec2(column*256.+6.,907.)/1024.+span*a,dFdx(uv)*span,dFdy(uv)*span).rgb;
+}
+// Closest mounted lantern, shared by illumination, halos and specular highlights.
+vec2 lamp(vec2 q){
+ if(q.y>325.)return vec2(-99.+19.*clamp(round((q.x+99.)/19.),0.,10.),331.1);
+ const float row[22]=float[22](-320.,-291.,-266.,-235.,-197.,-168.,-139.,-113.25,-77.,-48.,-15.,11.,43.,76.,108.,140.,170.,201.,229.,263.,296.,319.);
+ int j=clamp(int(round((q.y+320.)/30.7)),1,20);
+ float b=row[j];
+ if(abs(q.y-row[j-1])<abs(q.y-b))b=row[j-1];
+ if(abs(q.y-row[j+1])<abs(q.y-b))b=row[j+1];
+ return vec2(4.37,b);
+}
 void main(){
  vec3 rgb=c; float distanceEye=length(p-eye);
  vec3 ray=normalize(p-eye);
  vec3 normal=normalize(cross(dFdx(p),dFdy(p)));
- vec3 light=normalize(vec3(-.82,1.,-.78));
+ vec3 light=normalize(vec3(-sunSlope().x,1.,-sunSlope().y));
+ bool winter=climate.x==2.,fall=climate.x==1.,spring=climate.x==3.;
+ bool night=climate.y==2.,evening=climate.y==1.,morning=climate.y==3.;
+ vec3 ambient=night?vec3(.205,.287,.452):evening?vec3(.897,.766,.729):morning?vec3(.963,.878,.855):vec3(1.);
+ vec3 amber=vec3(1.,.452,.108);
+ float glow=0.;
+ if(night||evening){
+  float t=(6.86-eye.y)/((abs(ray.y)<.001)?.001:ray.y);
+  if(t>0.&&t<distanceEye+1.){
+   vec3 at=eye+t*ray;
+   vec2 loc=lamp(at.xz);
+   vec3 bulbDir=vec3(loc.x,loc.y>325.?7.64:6.86,loc.y)-eye;
+   float gap=length(cross(ray,bulbDir))*.19;
+   glow=.69/(1.+gap*gap*156.)*(1.-smoothstep(.26,.7,gap));
+  }
+ }
  float sunDot=max(0.,dot(normal,light));
- vec3 haze=vec3(.82,.855,.86);
+ vec3 haze=night?vec3(.092,.122,.201):evening?vec3(.982,.63,.387):morning?vec3(1.,.854,.735):vec3(.82,.855,.86);
+ if(k>12.5){
+  color=vec4((night||evening)?(c.r>.95?vec3(1.,.849,.442):vec3(1.,.083,.022)):c*.86,1.);
+  return;
+ }
  if(k>5.5 && k<6.5){
   vec2 q=st*2.-1.;
   float t=grain(p.xz*4.+p.y)+.5*grain(p.xy*15.)+.4*grain(p.zy*42.);
@@ -60,14 +98,37 @@ void main(){
   if(c.r<1.5 && (leaf.g<leaf.r*.96 || leaf.b>leaf.g*.96))discard;
   rgb=mix(leaf,vec3(.20,.324,.069),.41)*(.41+t*.45+st.y*.54)*c.g;
   if(c.r>1.5){if(leaf.b>leaf.g*.99||leaf.r>leaf.g*1.03)discard;rgb=mix(leaf,rgb,.26);}
-  rgb*=.86+.25*st.y+.065*grain(p.xz*4.);
-  color=vec4(mix(rgb,haze,smoothstep(30.,180.,distanceEye)),1);return;
+  float veins=grain(vec2(p.x+p.z,p.y)*36.);
+  rgb*=.81+.23*st.y+.11*grain(p.xz*4.)+.18*(veins-.5);
+  rgb=mix(rgb,vec3(.19,.198,.081),.105);
+  rgb*=.73+.27*smoothstep(.02,1.41,p.y);
+  if(fall)rgb=mix(rgb,vec3(1.46,.635,.114)*(.26+rgb.g),.36+.55*grain(p.xz*.58+p.y*.1));
+  if(spring)rgb*=vec3(1.32,1.15,.85);
+  if(winter){
+   if(t<.93)discard;
+   rgb=mix(vec3(.184,.164,.149),vec3(.802,.84,.888),smoothstep(.88,1.24,t));
+  }
+  color=vec4(mix(rgb*ambient,haze,smoothstep(30.,180.,distanceEye))+glow*amber,1);return;
  }
  if(k>4.5 && k<5.5){
   vec2 q=ray.xz/max(.04,ray.y);
   float clouds=.58*grain(q*.85)+.27*grain(q*4.)+.15*grain(q*11.);
-  rgb=mix(haze,mix(vec3(.285,.596,.864),vec3(.96,.96,.93),smoothstep(.44,.77,clouds)),smoothstep(.0,.55,ray.y));
-  color=vec4(rgb,1);return;
+  rgb=mix(haze,mix(vec3(.433,.618,.769),vec3(.96,.96,.93),smoothstep(.44,.77,clouds)),smoothstep(.0,.55,ray.y));
+  float shine=max(0.,dot(ray,light));
+  if(evening||morning){
+   vec3 zenith=evening?vec3(.202,.243,.432):vec3(.438,.694,.824);
+   rgb=mix(haze,zenith,smoothstep(0.,.77,ray.y));
+   rgb=mix(rgb,evening?vec3(.92,.47,.302):vec3(.995,.941,.847),smoothstep(.44,.8,clouds)*.76);
+   rgb+=vec3(1.,.68,.321)*(.28*pow(shine,14.)+.57*pow(shine,305.)+smoothstep(.99965,.99979,shine));
+  }
+  if(night){
+   rgb=mix(haze,vec3(.018,.031,.087),smoothstep(.02,.6,ray.y))+.069*clouds;
+   vec2 stars=ray.xz/max(.01,ray.y+.35)*360.;
+   rgb+=smoothstep(.995,1.,noise(floor(stars)))*(1.-smoothstep(.04,.31,length(fract(stars)-.5)))*smoothstep(.06,.48,ray.y);
+   float moon=max(0.,dot(ray,normalize(vec3(-.27,.45,1.))));
+   rgb+=.129*pow(moon,190.)+.81*smoothstep(.99969,.99978,moon);
+  }
+  color=vec4(rgb+glow*amber,1);return;
  }
  if(k>10.5){
   float fine=grain(p.xz*89.);
@@ -82,6 +143,12 @@ void main(){
   vec3 n=normalize(cross(dFdx(p),dFdy(p)));
   vec2 q=vec2(abs(n.x)>.6?p.z:p.x,p.y);
   float weather=grain(q*1.9)*.1+grain(q*7.)*.044;
+  // World-space grain and rain streaks stay fixed while walking.
+  if(k<9.5){
+   float grime=grain(q*vec2(4.37,.66))*.6+grain(q*vec2(22.,1.31))*.4;
+   rgb*=1.-vec3(.29,.32,.36)*(1.-smoothstep(.21,.89,p.y+.5*(grime-.5)));
+   rgb*=1.025-.139*smoothstep(.57,.94,grime);
+  }
   rgb*=.935+grain(q*vec2(.83,.23))*.13;
   if(p.x< -15.25 && p.z< -105.8 && p.z> -129.6){
     rgb*=.86+grain(q*.8)*.16;
@@ -91,12 +158,34 @@ void main(){
    vec3 refl=reflect(ray,normal);
    float sky=smoothstep(-.03,.22,refl.y+.034*grain(q*3.));
    rgb=mix(vec3(.115,.148,.154),vec3(.48,.57,.62),sky)*(.62+.37*grain(q*.62));
-   float curtains=.5+.5*cos(q.x*32.);
+   float curtains=.5+.5*cos(q.x*27.+.84*sin(2.6*q.y+q.x*.64)+.18*grain(q*6.));
+   vec3 lace=swatch(q*vec2(.81,.71),3.);
+   rgb*=.66+.57*lace;
+   float hem=smoothstep(.35,.76,grain(q*vec2(.71,.094)));
+   curtains=mix(.55,curtains,hem);
+   rgb*=vec3(.86,.87,.91)+.15*grain(floor(q*vec2(.45,.32)));
+   rgb+=vec3(.084,.097,.083)*smoothstep(.62,.85,grain(refl.xz*9.))*sky;
    rgb*=.7+.3*curtains;
    rgb+=.14*grain(refl.xz*15.)*sky+.07*step(.91,fract(q.x*8.))*(1.-smoothstep(.05,.4,fwidth(q.x)*8.));
    rgb+=.064*pow(1.-abs(dot(normal,ray)),2.);
   }else if(k>8.5){
    float j=q.x*6.;
+   vec3 timber=swatch(q*vec2(.34,.43),2.);
+   rgb*=.71+.57*timber;
+   vec2 woodUV=vec2(q.x*6.,q.y*.77);
+   vec2 cell=floor(woodUV);
+   vec2 off=fract(woodUV)-vec2(.5,.5);
+   float knot=length(off*vec2(1.,3.3));
+   float hasKnot=step(.803,noise(cell));
+   float rings=sin(62.*knot+2.*grain(q*33.));
+   rgb*=1.-hasKnot*(1.-smoothstep(.046,.307,knot))*(.33+.21*rings)*(1.-smoothstep(8.,18.,distanceEye));
+   rgb*=.948+.12*grain(vec2(q.x*62.,q.y*2.7));
+   if(distanceEye<14.){
+    float board=noise(vec2(floor(q.x*6.),floor(p.y*.28)));
+    float bleach=grain(q*vec2(23.,.77));
+    rgb=mix(rgb,vec3(.497,.438,.375),.29*smoothstep(.48,.92,bleach)*board);
+    rgb*=1.-.14*smoothstep(.57,.84,grain(q*vec2(8.,1.4)));
+   }
    if(distanceEye<9.){
     float warp=grain(q*vec2(8.,2.));
     float fibre=grain(vec2(q.x*153.+warp*2.7,q.y*3.2));
@@ -107,12 +196,20 @@ void main(){
    rgb*=.72+weather+.21*noise(vec2(floor(j),1.))+.09*grain(q*vec2(34.,1.4))-.22*(1.-smoothstep(.0,.08,fract(j)))*(1.-smoothstep(.1,.8,fwidth(j)));
   }else if(k>7.5){
    vec2 b=q*vec2(3.96,12.);
+   if(p.x>8.3&&p.x<9.25&&p.z> -156.&&p.z< -140.)b=q*vec2(2.40,5.);
+   rgb*=.9+.2*grain(q*vec2(53.,63.));
    b.x+=.5*mod(floor(b.y),2.);
    vec2 gap=min(fract(b),1.-fract(b));
    float mortar=1.-smoothstep(.01,.065,min(gap.x*2.,gap.y));
    rgb=mix(rgb*(.78+weather+.25*noise(floor(b))),vec3(.64,.56,.47),mortar*(1.-smoothstep(.35,1.15,fwidth(b.y))));
   }else{
-   float row=q.y*5.45;
+   float row=(q.y-.36)*4.61;
+   vec3 clap=swatch(vec2(q.x*.345,row/10.),0.);
+   rgb*=.51+.96*clap;
+   float t=fract(row);
+   float lip=(1.-smoothstep(.04,.24,t))*(1.-smoothstep(.21,.85,fwidth(row)));
+   rgb*=1.-.145*lip+.072*smoothstep(.76,1.,t);
+   rgb+=.016*(noise(vec2(floor(row),0.))-.5);
    rgb*=.88+weather+.05*fract(row)-.24*(1.-smoothstep(.0,.11,fract(row)))*(1.-smoothstep(.12,.95,fwidth(row)));
   }
   rgb*=.74+.26*smoothstep(.35,2.9,p.y);
@@ -120,7 +217,7 @@ void main(){
   vec2 uv=vec2((p.x+10.67)*48./1024.,p.z*48./4096.);
   vec3 base=texture(asphalt,uv).rgb;
   float roadEdge=abs(p.x);
-  float junction=min(min(abs(p.z+74.),abs(p.z-46.)),min(abs(p.z+325.),abs(p.z-326.)));
+  float junction=min(min(abs(p.z+74.),(p.x<0.?500.:abs(p.z-46.))),min(abs(p.z+325.),abs(p.z-326.)));
   vec3 crossroad=texture(asphalt,vec2(.5+(junction-1.)*.064,p.x*.013)).rgb;
   float j=1.-smoothstep(2.6,3.55,junction);
   rgb=mix(base,crossroad,j*smoothstep(2.42,3.7,roadEdge));
@@ -137,8 +234,8 @@ void main(){
    if(p.z<321.)rgb=mix(base,rgb,smoothstep(318.9,320.8,p.z));
    if(p.z>333.&&p.z<345.&&abs(p.x)<24.)rgb=path*1.14;
   }
-  if(p.z< -318.||abs(p.x)>8.1&&min(abs(p.z+74.),abs(p.z-46.))<7.){
-   float axis=p.z< -318.?abs(p.z+325.):min(abs(p.z+74.),abs(p.z-46.));
+  if(p.z< -318.||abs(p.x)>8.1&&min(abs(p.z+74.),(p.x<0.?500.:abs(p.z-46.)))<7.){
+   float axis=p.z< -318.?abs(p.z+325.):min(abs(p.z+74.),(p.x<0.?500.:abs(p.z-46.)));
    float r=p.z< -318.?min(axis,abs(p.x)):axis;
    vec2 cut=vec2(.5+min(8.,r)*.048,(abs(p.x)>axis?p.x:p.z)*.0117);
    rgb=texture(asphalt,cut).rgb;
@@ -158,7 +255,13 @@ void main(){
   float verge=smoothstep(2.84,3.38,roadEdge)*(1.-smoothstep(3.96,4.35,roadEdge));
   rgb*=mix(vec3(1.),vec3(.95,.86,.81),verge*(.7+.3*sin(p.z*.066)));
   if(distanceEye<17.)rgb*=.86+.18*grain(p.xz*87.)+.1*grain(p.xz*31.);
-  if(p.x>4.36&&p.x<5.96)rgb*=.89+.08*grain(p.xz*2.7);
+  if(p.x>4.36&&p.x<5.96&&junction>3.7){
+   float crack=abs(fract((p.z+.09*grain(p.xz*9.)+.2*p.x)/4.553)-.5)*4.553;
+   float chip=grain(p.xz*14.)+.24*grain(p.xz*41.);
+   rgb*=.84+.13*grain(p.xz*2.7)+.13*chip;
+   rgb*=1.-.49*(1.-smoothstep(.004,.012+fwidth(p.z),crack))*(1.-smoothstep(.03,.13,fwidth(p.z)));
+   rgb*=1.-.28*smoothstep(.72,.86,abs(p.x-5.16)+.15*chip);
+  }
   rgb*=1.-.27*smoothstep(6.6,8.35,roadEdge)*(1.-smoothstep(8.35,10.,roadEdge));
   if(abs(p.z+109.42)<.65 && p.x>5.85 && p.x<8.1)rgb*=vec3(1.12,.87,.79);
  }else if(k<2.5){
@@ -174,6 +277,8 @@ void main(){
    rgb*=1.-.2*(1.-smoothstep(.04,.37,p.y+.13*grain(p.zy*8.)));
    float fluting=smoothstep(.0,.13,phase)-smoothstep(.19,.28,phase);
    float aa=1.-smoothstep(.09,.65,fwidth(p.z)*6.9);
+   float rust=smoothstep(.57,.82,grain(p.zy*vec2(43.,2.8))+.19*grain(p.zy*8.));
+   rgb=mix(rgb,vec3(.402,.232,.145),rust*.57*(1.-smoothstep(.02,.46,p.y)));
    rgb*=.86+(.22*fluting-.085*sin(phase*6.283))*aa+.14*grain(vec2(p.z*2.,p.y*.5));
    rgb+=.056*pow(1.-abs(ray.x),2.)+.04*grain(p.zy*24.);
   }
@@ -182,21 +287,83 @@ void main(){
   float rib=abs(N.x)>abs(N.z)?p.z:p.x;
   float fade=1.-smoothstep(.024,.141,fwidth(rib));
   float wave=sin(rib*47.);
+  vec3 patina=swatch(vec2(rib*.28,p.y*.46),1.);
+  rgb*=.66+.675*patina;
+  float ridge=fract(rib*7.48);
+  float crease=(1.-smoothstep(.014,.075,min(ridge,1.-ridge)))*fade;
+  float oxidation=grain(p.xz*vec2(1.8,1.42))*.62+grain(p.xz*vec2(9.,6.))*.38;
+  rgb*=1.-.17*crease;
+  rgb=mix(rgb,vec3(.44,.248,.154),smoothstep(.62,.86,oxidation)*(c.r>c.g*1.22?.54:.14));
+  rgb*=.959+.089*grain(p.xz*43.);
   rgb*=.89+.10*abs(N.y)+.13*wave*fade+.07*grain(p.xz*4.);
   float glint=pow(max(0.,dot(normal,normalize(light-ray))),14.);
-  rgb+=glint*vec3(.27,.26,.23)*(.52+.48*wave*fade);
+  rgb+=glint*vec3(.149,.142,.133)*(.52+.48*wave*fade);
  }else{
   rgb*=.93+.12*grain(vec2(p.x+p.z,p.y)*5.);
  }
  float lit=transmission(p,normal);
- vec3 indirect=mix(vec3(.68,.725,.816),vec3(.845,.885,.944),max(normal.y,0.));
- vec3 direct=vec3(.675,.603,.482)*lit*sunDot;
+ vec3 indirect=mix(vec3(.704,.731,.779),vec3(.845,.885,.944),max(normal.y,0.));
+ vec3 direct=(evening?vec3(.846,.49,.24):vec3(.537,.489,.405))*lit*sunDot;
+ if(night)direct*=.12;
+ if(winter&&k>3.5&&k<4.5&&p.y<.36&&c.g>c.r*1.12)rgb=mix(rgb,vec3(.69,.71,.74),.88);
+ if(fall&&k<.5&&abs(p.x)>3.15){
+  vec2 seed=p.xz*vec2(8.,11.);
+  float leaf=noise(floor(seed));
+  if(leaf>.924&&length((fract(seed)-.5)*vec2(2.,1.))<.39)rgb=mix(rgb,vec3(.785,.446,.09),.77);
+ }
+ if(winter&&normal.y>.45&&(p.y<.28||k>2.5&&k<4.5)){
+  float tire=abs(abs(p.x)-1.51+.07*sin(p.z*.49));
+  float snow=clamp(.65+.34*grain(p.xz*1.41)+.11*grain(p.xz*34.),0.,1.);
+  if(p.y<.28&&abs(p.x)<3.15)snow*=.23+.62*smoothstep(.21,.57,tire);
+  if(p.y<.28&&abs(p.x-5.15)<.67)snow*=.63;
+  rgb=mix(rgb,vec3(.846,.9,.972),snow);
+ }
  if(k<.5)indirect-=.078;
  if(k<9.5||k>10.5)rgb*=indirect+direct;
  else rgb*=.78+.22*lit;
  rgb*=.64+.36*smoothstep(-.1,.54,p.y+float(k<.5));
  rgb=mix(vec3(dot(rgb,vec3(.299,.587,.114))),rgb,1.12);
- color=vec4(mix(rgb,haze,smoothstep(25.,210.,distanceEye)),1.);
+ rgb*=ambient;
+ if(evening){
+  float backlight=pow(max(0.,dot(ray,light)),7.);
+  rgb+=vec3(.166,.094,.038)*backlight*smoothstep(1.,35.,distanceEye);
+  rgb=mix(rgb,vec3(.145,.119,.149),.16*(1.-smoothstep(.03,.44,max(rgb.r,rgb.g))));
+ }
+ if(evening||night){
+  vec3 bulb=vec3(4.37,6.86,0.);
+  bulb.xz=lamp(p.xz);
+  if(p.z>325.)bulb.y=7.64;
+  vec3 l=bulb-p;
+  float pool=1.-smoothstep(1.,13.4,length(l.xz));
+  rgb+=amber*(rgb+.116)*pool*max(0.,dot(normal,normalize(l)))*(night?1.82:.84);
+  if(k>9.5&&k<10.5){
+   float room=noise(floor(vec2(p.z*.23+p.x*.15,p.y*.31)));
+   vec2 source=lamp(p.xz);
+   vec3 toLamp=normalize(vec3(source.x,6.86,source.y)-p);
+   rgb+=amber*.87*pow(max(0.,dot(reflect(ray,normal),toLamp)),154.);
+   if(room>.46)rgb+=vec3(1.,.636,.27)*(.26+.52*room)*(.82+.18*cos((p.x+p.z)*23.));
+  }
+  if(p.y<.27&&normal.y>.77){
+   float wet=.21+.71*smoothstep(.33,.72,grain(p.xz*.94)+.11*grain(p.xz*24.));
+   vec3 r=reflect(ray,vec3(0.,1.,0.));
+   vec3 target=p+r*(bulb.y-p.y)/max(.04,r.y);
+   vec2 src=lamp(target.xz);
+   vec2 d=src-p.xz;
+   vec2 f=normalize(r.xz+vec2(.0001));
+   float lateral=dot(d,vec2(f.y,-f.x));
+   float streak=exp(-lateral*lateral*2.35-abs(dot(d,f)-length(target.xz-p.xz))*.12);
+   rgb+=amber*streak*wet*(.21+.75*grain(p.xz*vec2(31.,124.)));
+   rgb+=haze*.18*wet*pow(1.-abs(ray.y),4.);
+  }
+ }
+ if(spring&&p.y<.01&&k<.5)rgb=mix(rgb,haze,.21*grain(p.xz*3.));
+ float fog=p.z>335.?smoothstep(38.,610.,distanceEye)*.91:smoothstep(32.,275.,distanceEye);
+ if(evening||morning){
+  float sunSheen=pow(max(0.,dot(reflect(ray,vec3(0.,1.,0.)),light)),76.);
+  if(k<.5)rgb+=vec3(.252,.137,.061)*sunSheen*(.18+grain(p.xz*32.));
+  rgb=rgb/(vec3(.93)+max(rgb-.69,vec3(0.))*.44);
+ }
+ color=vec4(mix(rgb,haze,fog)+glow*amber,1.);
 }`)
 const sceneLoc=n=>uniform(scene,n),vao=G.createVertexArray(),buffer=G.createBuffer()
 G.bindVertexArray(vao);G.bindBuffer(G.ARRAY_BUFFER,buffer)
@@ -208,9 +375,9 @@ let used=0,total=0
 const verts={push(x,y,z,u,v,r,g,b,m){
  triangle[used++]=x;triangle[used++]=y;triangle[used++]=z
  triangle[used++]=u;triangle[used++]=v;triangle[used++]=r
- triangle[used++]=g;triangle[used++]=b;triangle[used++]=m
+ triangle[used++]=g;triangle[used++]=b;triangle[used++]=m>=20?m-20:m
  if(used<27)return
- const k=m===5?999:Math.floor((triangle[2]+triangle[11]+triangle[20])/96)
+ const k=m===5?999:m>=20?998:Math.floor((triangle[2]+triangle[11]+triangle[20])/96)
  let parts=chunks.get(k)
  if(!parts)chunks.set(k,parts=[])
  let part=parts[parts.length-1]
@@ -220,7 +387,7 @@ const verts={push(x,y,z,u,v,r,g,b,m){
 const barriers=[],gates=[],posts=[],metal=[.22,.21,.19],cement=[.59,.55,.49]
 const shoulder=(a,b)=>smooth((a-4.18)/.21)*smooth((6.13-a)/.21)*smooth((Math.min(Math.abs(b+74),Math.abs(b-46),322-Math.abs(b))-3.6)/1.4)
 // Wheel tracks and local depressions estimated from the panorama road strips.
-const scars=[[-.8,-307,.61,1.3,.048],[.25,-282,.91,.72,.041],[1.2,-205,.49,1.06,.039],[-.65,-120,.56,.82,.038],[.6,-54,.8,1.52,.047],[-.68,-8,.81,.94,.062],[-.96,.1,.76,1.24,.058],[.77,51,.93,1.37,.054],[.11,53.35,.8,1.61,.062],[-.27,60.9,1.07,1.83,.069],[-.88,121,.68,1.1,.05],[-.64,124.4,1.01,1.26,.049],[.53,154.6,.59,1.08,.044],[.21,187,.79,1.37,.052],[-.49,281,.63,.94,.043]]
+const scars=[[-1.42,-259,.39,.69,.038],[1.44,-188,.48,.96,.057],[-.17,-137,.74,.85,.042],[1.36,-108,.46,.81,.049],[-1.59,-77,.48,.7,.045],[1.47,44,.55,.72,.041],[1.47,95,.47,1.03,.047],[-1.39,226,.54,.8,.046],[.8,295,.76,.88,.042],[-.8,-307,.61,1.3,.048],[.25,-282,.91,.72,.041],[1.2,-205,.49,1.06,.039],[-.65,-120,.56,.82,.038],[.6,-54,.8,1.52,.047],[-.68,-8,.81,.94,.062],[-.96,.1,.76,1.24,.058],[.77,51,.93,1.37,.054],[.11,53.35,.8,1.61,.062],[-.27,60.9,1.07,1.83,.069],[-.88,121,.68,1.1,.05],[-.64,124.4,1.01,1.26,.049],[.53,154.6,.59,1.08,.044],[.21,187,.79,1.37,.052],[-.49,281,.63,.94,.043]]
 function rut(a,b){
  if(Math.abs(a)>3.15)return 0
  let y=-.021*Math.exp(-(((Math.abs(a)-1.54)/.45)**2))*(1+.43*Math.cos(b*.34))
@@ -231,7 +398,8 @@ function rut(a,b){
  }
  return y
 }
-const level=(a,b)=>rut(a,b)+.043*shoulder(a,b)+.022*Math.exp(-a*a*.2)+.008*Math.cos(b*.57+a*.45)+.012*Math.sin(1.2*b+a)*smooth((Math.abs(a)-3)/2)
+const swell=b=>Math.abs(b+109.5)<2.1?0:.019*Math.sin(.82*b)+.012*Math.sin(2.35*b)+.019*Math.tanh(5*Math.sin(b*.69))-.026*Math.cos(.18*b)
+const level=(a,b)=>rut(a,b)+(.058+swell(b)+.014*(a-5.2)*Math.cos(b))*shoulder(a,b)+.022*Math.exp(-a*a*.2)+.008*Math.cos(b*.57+a*.45)+.012*Math.sin(1.2*b+a)*smooth((Math.abs(a)-3)/2)
 function face(points,col,kind=4,uv=[[0,0],[0,0],[0,0],[0,0]]){
  for(let i of points.length===3?[0,1,2]:[0,1,2,0,2,3])verts.push(...points[i],...uv[i],...col,kind)
 }
@@ -247,7 +415,7 @@ function wall(a,b,u,v,h,col,block=true){
 }
 function tex(l,t,r,b){return [[l,b],[r,b],[r,t],[l,t]]}
 const white=[1.17,1.17,1.17]
-const rows=[-155,-60,-14,-9,-7,-5,-3.18,-2.14,-1.53,-.94,0,.94,1.53,2.14,3.18,4.18,4.39,5.91,6.13,7,9,14,60,155]
+const rows=[-155,-60,-14,-9,-7,-5,-3.18,-2.14,-1.53,-.94,0,.94,1.53,2.14,3.18,4.18,4.39,5.12,5.91,6.13,7,9,14,60,155]
 for(let j=-408;j<414;){
  const fine=scars.some(([x,z,w,d])=>Math.abs(j-z)<d+.77),next=j+(fine?.176:.65)
  const row=fine?[...rows.slice(0,7),...Array.from({length:31},(_,i)=>(i-15)*.2),...rows.slice(14)]:rows
@@ -261,15 +429,21 @@ for(let j=-408;j<414;){
 // Blender triangles are packed as centimetres and linear material identifiers.
 function loadBuildings(encoded){
  const raw=atob(encoded),i16=i=>((raw.charCodeAt(i)|(raw.charCodeAt(i+1)<<8))<<16)>>16
- for(let i=0;i<raw.length;i+=10)verts.push(i16(i)/100,i16(i+2)/100,i16(i+4)/100,0,0,raw.charCodeAt(i+6)/255,raw.charCodeAt(i+7)/255,raw.charCodeAt(i+8)/255,raw.charCodeAt(i+9))
+ for(let i=0;i<raw.length;i+=10)verts.push(i16(i)/100,i16(i+2)/100,i16(i+4)/100+(raw.charCodeAt(i+9)>=20?368:0),0,0,raw.charCodeAt(i+6)/255,raw.charCodeAt(i+7)/255,raw.charCodeAt(i+8)/255,raw.charCodeAt(i+9))
 }
 loadBuildings('/*BUILDINGS*/')
 // Low kerb and verge, interrupted at the two side streets.
 for(let b=-317;b<315;b+=2.5){
  if(Math.abs(b+74)<4.8||Math.abs(b-46)<4.8)continue
  for(const a of [4.35,5.96]){
-  const y=.061+.009*Math.sin(b*1.14)+.006*Math.sin(b*.33)
-  box(a,-.048,b,.092,y+.048,2.482,cement.map(v=>v*(.82+.1*Math.cos(b))))
+  const x=a+.024*Math.sin(1.7*b+a),t=.025*Math.sin(b*2.7),d=1.228+.015*Math.sin(b*a)
+  const lip=(s,v)=>[x+t*v+s*.046,Math.max(.038,level(a<5?4.4:5.9,b+d*v)+.023+s*.008),b+d*v]
+  const top=[lip(-1,-1),lip(1,-1),lip(1,1),lip(-1,1)]
+  face(top,cement.map(v=>v*(.93+.14*Math.cos(b))))
+  for(let i=0;i<4;i++){
+   const u=top[i],v=top[(i+1)%4]
+   face([u,v,[v[0],-.092,v[2]],[u[0],-.092,u[2]]],cement.map(c=>c*.72))
+  }
  }
 }
 // At no. 18 the concrete insert crosses the path at a slight angle.
@@ -288,24 +462,24 @@ const garageList=/*GARAGES*/
 const survey=[
 [
  [-320,-303,'sheet','285641',1.82,-311,'split'],
- [-303,-281,'point','925d36',1.52,-291,'picket'],
+ [-303,-294.03,'sheet','482422',1.87],[-294.03,-281,'point','95603a',1.45,-291,'picket'],
  [-281,-257,'sheet','441e21',2.05,-264,'split'],
  [-257,-237.6,'wine','7a3a31',1.76,-247,'arch'],
- [-237.6,-215.2,'sheet','21572d',1.82,-222.7,'curve'],
+ [-237.6,-231,'sheet','7c382d',1.85],[-231,-226.8,'sheet','8e8782',1.93],[-226.8,-215.2,'sheet','1d5132',1.85,-222.7,'curve'],
  [-215.2,-183.5,'brick','ac5137',1.43,-200,'ribs'],
- [-183.5,-161,'aged','817059',1.33,-166,'split'],
- [-161,-138,'block','928c7b',1.71,-153,'steel'],
+ [-183.5,-178,'aged','705947',1.61],[-178,-170,'low','716554',.82],[-170,-161,'aged','807061',1.43,-166,'split'],
+ [-161,-155.23,'block','928c7b',1.71],[-140.89,-138,'aged','594634',1.47],
  [-138,-119.55,'aged','45312a',1.32],
  [-119.55,-116.6,'sheet','453129',1.84,-117.37,'oxide'],
- [-103.18,-99,'sheet','4b2b21',1.54,-101.86,'oxide'],[-99,-78.3,'point','594531',1.51,-97.23,'timber'],
+ [-103.18,-99,'sheet','4b2b21',1.54,-101.86,'oxide'],[-99,-91.13,'aged','4f342b',1.58,-97.23,'timber'],[-91.13,-78.3,'aged','594533',1.46],
  [-69.3,-53,'aged','573f32',1.51,-60,'split'],[-53,-39,'sheet','254748',1.74,-49,'steel'],
  [-39,-20,'point','663c2d',1.45,-33,'split'],
  [-20,-2,'rail','452924',1.22,-7,'iron'],
  [-2,11,'sheet','382c2a',1.94,5,'ribs'],[11,19,'edged','552634',1.82,15,'split'],
  [19,35.8,'edged','48222c',1.82,31,'split'],[35.8,41.8,'low','bfc4b7',.56],
- [50.3,82,'blue','3762a1',1.95,72,'steel'],
- [82,103,'low','57868b',.72,91,'picket'],
- [103,138,'sheet','999c9e',1.95,118,'slide'],
+ [50.3,76.4,'blue','395890',1.87,72,'steel'],[76.4,82,'low','9eaba2',.64],
+ [82,95.3,'low','537c89',.84,91,'picket'],[95.3,103,'low','79a1ac',.91],
+ [103,127.6,'sheet','7d848a',1.98,118,'slide'],[127.6,138,'aged','54392c',1.52],
  [138,161,'point','512c21',1.62,156,'picket'],
  [161,179,'rail','473531',1.23,164,'iron'],
  [179,202,'brick','9f4b39',1.57,193.5,'wicket'],
@@ -328,19 +502,20 @@ const survey=[
  [-24,-19.84,'aged','685241',1.43],[-10.07,-2,'rail','9ca49a',.84,-8,'iron'],
  [-2,12,'aged','716452',1.74,7,'split'],[12,20,'sheet','1f4239',2.14,16,'wicket'],
  [20,41.7,'sheet','235449',1.52,22.4,'wicket'],
- [50,79,'aged','807162',1.46,65,'picket'],
+ [41.7,46.6,'sheet','286053',1.97],[46.6,50,'point','63523a',1.49],
+ [50,61,'aged','605348',1.66],[61,79,'aged','796e5f',1.42,65,'picket'],
  [79,102,'sheet','8c8981',1.79,86,'split'],
  [102,125,'sheet','492826',1.79,113,'slide'],
  [125,145,'sheet','26458c',1.34,137,'split'],
- [145,163,'block','948d79',1.73,159,'steel'],
+ [145,153.6,'sheet','215531',1.49],[153.6,163,'aged','746c61',1.58,159,'steel'],
  [163,181,'sheet','264136',1.73,174,'split'],
  [181,208,'point','482822',1.67,198,'wicket'],
  [208,221,'base','3d83a2',1.42,212,'slide'],
- [221,242,'aged','72634e',1.68,231,'wicket'],
+ [221,229,'sheet','33838c',1.84],[229,242,'aged','5d5041',1.79,231,'wicket'],
  [242,258,'point','5b402c',1.5,253,'split'],
- [258,275,'point','755137',1.79,263,'picket'],
+ [258,268.65,'aged','655443',1.76,263,'picket'],[268.65,275,'sheet','462524',1.94],
  [275,289,'block','898074',1.74,283,'split'],
- [289,298,'sheet','357682',1.94,294,'wicket'],[298,313,'rail','453937',.38]
+ [289,298,'sheet','548f9d',1.52,294,'wicket'],[298,313,'rail','453937',.38]
 ]]
 const rgbHex=hex=>[0,2,4].map(q=>parseInt(hex.slice(q,q+2),16)/255)
 function blade(a,l,r,y,h,col,m=4){
@@ -360,11 +535,13 @@ function planks(a,l,r,h,c,mode){
   const q=l+(r-l)*(i+.5)/count,b=.415*(r-l)/count
   const variation=Math.sin(q*45.4),H=h+(mode==='aged'?.081*variation+.075*Math.sin(q*1.46):0)
   const tint=c.map(v=>v*(1+.147*variation))
-  blade(a,q-b,q+b,.03,H,tint,9)
+  const drift=mode==='aged'?.055*Math.sin(q*.83)+.021*variation:mode==='low'?.016*Math.cos(q*2.35):0
+  face([[a,.03,q-b],[a,.03,q+b],[a,H,q+b+drift],[a,H,q-b+drift]],tint,9)
   if(mode==='point')face([[a,H,q-b],[a,H+.089,q],[a,H,q+b]],tint)
   const back=a+.038*Math.sign(a)
-  for(const t of [q-b,q+b])face([[a,.03,t],[back,.03,t],[back,H,t],[a,H,t]],tint.map(v=>v*.68))
-  face([[a,H,q-b],[a,H,q+b],[back,H,q+b],[back,H,q-b]],tint)
+  for(const t of [q-b,q+b])face([[a,.03,t],[back,.03,t],[back,H,t+drift],[a,H,t+drift]],tint.map(v=>v*.68))
+  if(mode==='aged'&&i%3===0)for(let y of [h*.22,h*.78])bolt(a,y,q+drift*y/H,Math.sign(a),[.22,.19,.16],.012)
+  face([[a,H,q-b+drift],[a,H,q+b+drift],[back,H,q+b+drift],[back,H,q-b+drift]],tint)
  }
  for(let y of [h*.22,h*.78])box(a+Math.sign(a)*.058,y,(l+r)*.5,.094,.084,r-l,metal)
 }
@@ -420,6 +597,13 @@ function flatPanel(a,l,r,h,c,mode){
   blade(a,l,r,-.09,h,c,mode==='brick'?8:2)
   if(['white','base','blue'].includes(mode))box(a,0,m,.19,.246,r-l,cement)
   if(mode==='blue')planks(a-s*.31,l,r,.59,[.8,.82,.77],'point')
+  if(mode!=='brick'){
+   for(let z=l+.12;z<r-.09;z+=1.098){
+    const base=.042+.032*Math.sin(1.33*z)
+    blade(a-s*.008,z-.012,z+.012,base,h-.02,c.map(v=>v*.68))
+    for(let y of [.29,1.29])if(y<h-.07)bolt(a-s*.011,y,z,s,zinc,.012)
+   }
+  }
   box(a,h,m,mode==='brick'?.25:.072,.048,r-l,c.map(v=>v*.72))
  }
  let count=Math.ceil((r-l)/(mode==='brick'?4.1:3.24))
@@ -542,9 +726,25 @@ function gateLeaf({a,g,k,h,c,style,w}){
    const q=g+t*w*.25,d=w*.5-.024,top=H-.033+t*.016
    if(style==='slats')planks(a,q-d/2,q+d/2,top,c,'point')
    else if(style==='timber'){
-    for(let i=0;i<11;i++){
-     const l=q-d/2+i*d/11
-     blade(a,l,l+d/11-.009,.045,top,c.map(v=>v*(.8+.21*Math.sin(i*17))),9)
+    {
+     // diagonal boards clipped by the frame
+     const span=top-.081,bend=t*.85,step=d/13
+     for(let j=-13;j<27;j++){
+      const lo=j*step,hi=lo+step*.94
+      const poly=[[lo,0],[hi,0],[hi+bend,span],[lo+bend,span]]
+      let points=poly
+      for(const [cut,dir] of [[0,1],[d,-1]]){
+       let next=[]
+       for(let n=0;n<points.length;n++){
+        const [u,v]=points[n],[U,V]=points[(n+1)%points.length]
+        if((u-cut)*dir>=0)next.push([u,v])
+        if((u-cut)*(U-cut)<0)next.push([cut,v+(V-v)*(cut-u)/(U-u)])
+       }
+       points=next
+      }
+      const P=([u,v])=>[a,.053+v,q-d/2+u]
+      for(let n=2;n<points.length;n++)face([P(points[0]),P(points[n-1]),P(points[n])],c.map(v=>v*(1.09+.19*Math.sin(13*j))),9)
+     }
     }
    }else box(a,.042,q,.042,top-.042,d,brown.map(v=>v*(1+t*.035)))
    for(let b of [q-d/2,q+d/2])box(front,.045,b,.054,top-.036,.045,rim)
@@ -634,7 +834,7 @@ function gateLeaf({a,g,k,h,c,style,w}){
   for(let y of [.19,H-.31])roundPost(tip,q,y,.045,.147,metal)
  }
 }
-const spans=new Map([[-311,3.12],[-291,2.81],[-264,3.98],[-247,3.23],[-222.7,4.36],[-200,3.73],[-166,3.33],[-153,3.93],[-117.37,1.96],[-101.86,2.52],[-97.23,2.72],[-60,3.32],[-49,3.38],[-33,3.51],[-7,2.85],[5,3.57],[15,3.28],[31,3.96],[72,4.07],[91,2.71],[118,4.53],[156,3.31],[164,3.02],[193.5,4.02],[215,3.33],[232,3.97],[251,3.15],[277,4.44],[306,4.56],[-303,2.99],[-275,3.72],[-259,3.85],[-222,4.16],[-145,3.74],[-95,3.92],[-32,3.19],[-8,2.86],[7,3.71],[16,3.73],[22.4,3.01],[65,3.28],[86,3.91],[113,4.13],[137,3.11],[159,3.95],[174,3.62],[198,3.11],[212,4.03],[231,3.31],[253,3.63],[263,3.59],[283,3.39],[294,3.99]])
+const spans=new Map([[-311,3.12],[-291,2.81],[-264,3.98],[-247,3.23],[-222.7,4.36],[-200,3.73],[-166,3.33],[-117.37,1.96],[-101.86,2.52],[-97.23,2.72],[-60,3.32],[-49,3.38],[-33,3.51],[-7,2.85],[5,3.57],[15,3.28],[31,3.96],[72,4.07],[91,2.71],[118,4.53],[156,3.31],[164,3.02],[193.5,4.02],[215,3.33],[232,3.97],[251,3.15],[277,4.44],[306,4.56],[-303,2.99],[-275,3.72],[-259,3.85],[-222,4.16],[-145,3.74],[-95,3.92],[-32,3.19],[-8,2.86],[7,3.71],[16,3.73],[22.4,3.01],[65,3.28],[86,3.91],[113,4.13],[137,3.11],[159,3.95],[174,3.62],[198,3.11],[212,4.03],[231,3.31],[253,3.63],[263,3.59],[283,3.39],[294,3.99]])
 for(const [k,rows] of survey.entries()){
  const a=k?-10.4:8.1,s=k?-1:1
  for(const [l,r,mode,hex,h,g,style] of rows){
@@ -723,7 +923,7 @@ for(const [a,b,w,d,type] of [
  [31,-267,5.3,12,0],[19,-256,22,3.6,0],[17,-237.8,17,2.4,1],[28,-219,25,5.7,0],
  [18.1,-201,18,8.35,1],[26.5,-185,15,4,0],[33.5,-169,5,11,0],[29,-150,8,14,1],
  [14.9,-123,12,6,0],[36.83,-109.4,8.85,15.46,1],[29.21,-105,6.38,6.76,0],
- [20,-100.36,22,1.94,1],[16,-95.31,13,3,0],[34,-55,5.46,4.3,0],[28,-29,7,9,0],
+ [23.88,-100.36,13.8,1.94,1],[12.41,-96.86,8,2.72,0],[34,-55,5.46,4.3,0],[28,-29,7,9,0],
  [21,15,23,3.1,1],[26,37,14,4.6,1],[29,65,6,13.4,0],[19,118,20,7.63,0],
  [32,182,7,7,1],[21,215.28,24,3.29,1],[28,250,3.1,12,0],[25,282.7,29,4.2,0],
  [-26,-309,30,18.4,0],[-23,-263.2,23,14.18,0],[-22.4,-150.2,11,17,1],[-32,-116,6.1,20,0],
@@ -806,6 +1006,12 @@ for(const [x,z,h] of [
   face([[X-u,y-h*.29,Z-v],[X+u,y-h*.29,Z+v],[X+u,y+h*.29,Z+v],[X-u,y+h*.29,Z-v]],[i%2,.87+.19*Math.cos(i*1.33+x),0],6,tex(0,1,1,0))
  }
 }
+function luminaire(a,y,b){
+ box(a,y+.042,b,.82,.16,.39,iron)
+ const ring=(x,z,v)=>[a+x*.366,y+v,b+z*.168]
+ for(let t of [-1,1])face([ring(-1,t,.05),ring(1,t,.05),ring(1,t,-.068),ring(-1,t,-.068)],white,13)
+ face([ring(-1,-1,-.068),ring(-1,1,-.068),ring(1,1,-.068),ring(1,-1,-.068)],white,13)
+}
 for(let s of [1,-1]){
  let prev
  for(let b of (s>0?[-320,-291,-266,-235,-197,-168,-139,-113.25,-77,-48,-15,11,43,76,108,140,170,201,229,263,296,319]:[-314,-283,-246,-205,-172,-143,-108,-80,-43,-19.28,18,53,92,124,153,181,212,243,272,302])){
@@ -822,6 +1028,11 @@ for(let s of [1,-1]){
    box(a-s*.264,1.621,b,.011,.056,.125,[.28,.37,.38])
    box(a-s*.129,.02,b,.034,1.43,.033,metal)
   }
+  if(s>0){
+   box((a+4.37)*.5,6.98,b,a-4.37,.078,.079,metal)
+   face([[a,6.35,b],[a,6.45,b],[4.92,7.04,b],[4.92,6.94,b]],metal)
+   luminaire(4.37,6.86,b)
+  }
   box(a,7.88,b,1.55,.09,.1,metal)
   for(let off of [-.61,0,.61]){
    box(a+off,7.96,b,.1,.19,.1,metal)
@@ -836,8 +1047,15 @@ for(let s of [1,-1]){
 for(let b of [-1,1]){face([[-400,-40,b*400],[400,-40,b*400],[400,400,b*400],[-400,400,b*400]],white,5);face([[b*400,-40,-400],[b*400,-40,400],[b*400,400,400],[b*400,400,-400]],white,5)}
 face([[-400,400,-400],[400,400,-400],[400,400,400],[-400,400,400]],white,5)
 // Leaf clusters around visible trees and hedges.
-for(let [a,b,h] of [[10,-269,8],[10,-173,5],[9,-149,3],[10,-94,4],[9,-66,7],[10,9,8],[10,40,4],[10,105,6],[9,115,4],[10,235,5],[10,262,4],[-12,-147,4],[-12,-127,4],[-13.3,-112.2,6.65],[-13,-114.95,5.76],[-13.65,-124,5.1],[-12,-92,5],[-11.3,-102.1,5.4],[-13,-69,5],[-12,-37,4],[-13,-10.65,5.25],[-13,11,8],[-12,73,4],[-13,175,4],[-13,245,4],[-17,318,10],[16,317,10],[23,320,12],[-24,320,12]]){
- box(a,0,b,.24,h*.76,.24,[.29,.24,.18]);posts.push([a,b])
+for(let [a,b,h] of [[-18.6,342,10],[-24,340,9],[-8.41,349,12],[10.28,342,11],[14.12,347,10],[-10.08,-81.69,5.25],[-10.1,-84,3.8],[7.19,-271.1,6.18],[7.25,-269,7.11],[9.78,-269,8],[7.22,-174.36,2.52],[7.13,-171.79,2.73],[7.23,-45.68,3.54],[7.45,-51.41,3.13],[7.11,101.99,3.02],[7.19,266.21,3.12],[-9.18,169.1,3.22],[-9.08,229.9,3.13],[-9.13,8.36,3.98],[10,-173,5],[9.85,-156.48,2.77],[10.61,-81.36,5.1],[9,-66,7],[10,9,8],[10,40,4],[10,105,6],[9,115,4],[10,235,5],[10,262,4],[-12,-147,4],[-12,-127,4],[-13.3,-112.2,6.65],[-13,-114.95,5.76],[-13.65,-124,5.1],[-12,-92,5],[-11.3,-102.1,5.4],[-13,-69,5],[-12,-37,4],[-13,-10.65,5.25],[-13,11,8],[-12,73,4],[-13,175,4],[-13,245,4],[-17,318,10],[16,317,10],[23,320,12],[-24,320,12]]){
+ box(a,0,b,.18,h*.76,.18,[.29,.24,.18]);posts.push([a,b])
+ if(b===9||b===-269||b===73){
+  roundPost(a,b,.05,.156,h*.63,[.716,.683,.597])
+  for(let i=0;i<24;i++){
+   const Y=.17+i*h*.023
+   blade(a-.159*Math.sign(a),b-.07+.04*Math.sin(i),b+.056+.06*Math.sin(i),Y,Y+.019+.021*Math.cos(i*.77),iron)
+  }
+ }
  for(let j=0;j<7;j++){
   const u=h*.191*Math.sin(j*2.7),v=h*.214*Math.cos(j*2.7),y=h*(.26+.041*j)
   face([[a-.066,y,b-.05],[a+.066,y,b+.05],[a+u,y+.215*h,b+v]],[.245,.19,.15])
@@ -855,11 +1073,19 @@ for(let [a,b,h] of [[10,-269,8],[10,-173,5],[9,-149,3],[10,-94,4],[9,-66,7],[10,
  for(let z=-116.6;z< -103.23;z+=.156){
   if(z> -110.074&&z< -108.805)continue
   const tone=wood.map(t=>t*(1.38+.17*Math.sin(z*26))),h=1.79+.012*Math.sin(z*21)+.095*smooth((z+109)/5)
-  blade(8.0575,z-.066,z+.066,.025,h,tone,9)
-  blade(8.1225,z-.066,z+.066,.025,h,wood)
-  for(const t of [z-.066,z+.066])face([[8.0575,.025,t],[8.1225,.025,t],[8.1225,h,t],[8.0575,h,t]],wood)
-  face([[8.0575,h,z-.066],[8.1225,h,z-.066],[8.1225,h,z+.066],[8.0575,h,z+.066]],tone)
+  blade(8.0575,z-.061,z+.061,.025,h,tone,9)
+  blade(8.0895,z-.061,z+.061,.025,h,wood)
+  for(const t of [z-.061,z+.061])face([[8.0575,.025,t],[8.0895,.025,t],[8.0895,h,t],[8.0575,h,t]],wood)
+  face([[8.0575,h,z-.061],[8.0895,h,z-.061],[8.0895,h,z+.061],[8.0575,h,z+.061]],tone)
  }
+ // The low angled concrete piece by the utility pole.
+ const curbEnd=(a,z,y)=>[a,y,z]
+ const curb=[curbEnd(6.26,-115.52,.04),curbEnd(6.45,-115.64,.04),curbEnd(7.85,-114.6,.035),curbEnd(7.68,-114.45,.035)]
+ const top=curb.map(([x,y,z],i)=>[x,y+(i<2?.135:.264),z])
+ face(top,cement)
+ for(let i=0;i<4;i++)face([curb[i],curb[(i+1)%4],top[(i+1)%4],top[i]],[.44,.415,.37])
+ for(let j=0;j<4;j++)box(9.26,.012,-101.86+(j-1.5)*.696,2.17,.064,.677,[.57,.52,.45])
+ for(let q of [-116.53,-114.12,-112.2,-110.04,-108.84,-106.14,-103.27])box(8.169,.01,q,.105,1.79,.112,wood)
  for(let y of [.34,1.49])for(let [l,r] of [[-116.6,-110.04],[-108.84,-103.18]])box(8.17,y,(l+r)*.5,.06,.085,r-l,wood)
  for(let t of [-1,1]){
   const z=-109.44+t*.6
@@ -871,7 +1097,7 @@ for(let [a,b,h] of [[10,-269,8],[10,-173,5],[9,-149,3],[10,-94,4],[9,-66,7],[10,
  for(const [l,r] of [[-110.152,-110.056],[-108.82,-108.728]])blade(8.066,l,r,.028,1.802,wood,9)
  for(let j=0;j<9;j++){
   const z=-110.003+j*.125
-  box(8.062,.026,z+.061,.067,1.793,.122,wood.map(v=>v*(1.16+.095*Math.sin(j*39))))
+  box(8.062,.026,z+.061,.052,1.793,.122,wood.map(v=>v*(1.16+.095*Math.sin(j*39))))
  }
  box(8.114,.061,-109.44,.024,1.71,1.145,wood)
  box(8.01,1.787,-109.44,.095,.044,1.21,iron)
@@ -916,18 +1142,22 @@ function roundPost(a,b,y,r,h,c){
  }
  for(let i=-4;i<=4;i++)box(a+i*.062,y+.018,b,.018,.009,2*Math.sqrt(.09-(i*.062)**2),[.32,.29,.26])
 }}
-for(let [a,b] of [[-8.5,-74.7],[6.38,118.2]]){
- const blue=[.13,.37,.45]
+for(let [a,b] of [[-8.51,-82.31],[6.96,100.6]]){
+ const dir=a<0?-1:1
+ const blue=a<0?[.275,.206,.154]:[.18,.34,.362]
+ box(a,-.08,b,1.67,.158,2.1,[.474,.442,.404])
+ box(a,.078,b-.54,1.65,.006,.02,metal)
  posts.push([a,b])
  roundPost(a,b,-.13,.47,.23,cement);roundPost(a,b,.1,.18,.18,metal)
- roundPost(a,b,.24,.108,.97,blue);roundPost(a,b,1.19,.15,.13,blue)
+ roundPost(a,b,.24,.079,.97,blue);roundPost(a,b,1.19,.15,.13,blue)
  for(let y of [.24,.84,1.17])roundPost(a,b,y,.128,.045,metal)
  for(let i=0;i<6;i++)roundPost(a+.147*Math.sin(i*PI/3),b+.147*Math.cos(i*PI/3),.28,.017,.024,zinc)
- roundPost(a-.35,b,.773,.063,.029,zinc)
- box(a-.19,.9,b,.41,.095,.105,blue);roundPost(a-.35,b,.79,.055,.15,metal)
- box(a-.16,1.32,b,.54,.055,.06,metal);box(a-.4,1.32,b,.18,.06,.085,blue)
+ roundPost(a-dir*.35,b,.773,.063,.029,zinc)
+ box(a-dir*.19,.9,b,.41,.095,.105,blue);roundPost(a-dir*.35,b,.79,.055,.15,metal)
+ box(a-dir*.16,1.32,b,.54,.055,.06,metal);box(a-dir*.4,1.32,b,.18,.06,.085,blue)
+ roundPost(a-dir*.35,b,.66,.041,.117,metal)
 }
-for(let [a,b,h] of [[7.64,-115.3,.91],[7.38,238.7,1.92],[7.44,240.3,2.1],[7.48,242,1.86],[7.4,243.5,1.89],[7.36,245,2.13],[7.45,-174,1.76],[7.42,-171.3,1.99],[-9.65,176.8,2],[-9.58,178.5,1.81],[7.24,-107,1.86],[7.31,-105.8,1.32],[7.24,-104.5,1.26],[7.33,-103.77,.94],[7.15,-131,1.38],[7,-228,1.52],[7.1,-226,1.24],[7.25,-223.9,1.2],[7.15,-220,1.52],[7.29,189.16,1.04],[7.24,190.24,1.13],[-9.65,186,.81],[-9.3,190,.73],[7.14,234.94,1.15],[7.2,236,1.7],[7.2,237.8,1.63],[7,-172,1.61],[-9,-101,1.59],[-9,-97,1.32],[7,-155,1.4],[7,38,1.3],[7,117,1.56],[-9,201,1.72],[7,261,1.69]]){
+for(let [a,b,h] of [[7.64,-115.3,.91],[7.38,238.7,1.92],[7.44,240.3,2.1],[7.48,242,1.86],[7.4,243.5,1.89],[7.36,245,2.13],[7.45,-174,1.76],[7.42,-171.3,1.99],[-9.65,176.8,2],[-9.58,178.5,1.81],[7.24,-106.98,1.69],[7.31,-105.93,1.08],[7.24,-104.65,.91],[7.33,-103.77,.77],[7.15,-131,1.38],[7,-228,1.52],[7.1,-226,1.24],[7.25,-223.9,1.2],[7.15,-220,1.52],[7.29,189.16,1.04],[7.24,190.24,1.13],[-9.65,186,.81],[-9.3,190,.73],[7.14,234.94,1.15],[7.2,236,1.7],[7.2,237.8,1.63],[7,-172,1.61],[-9,-101,1.59],[-9,-97,1.32],[7,-155,1.4],[7,38,1.3],[7,117,1.56],[-9,201,1.72],[7,261,1.69]]){
  for(let i=0;i<19;i++){
   const x=a+.37*Math.sin(i*1.7+b),z=b+.56*Math.cos(i*2.7+b),y=h*(.25+i*.024+.13*Math.sin(i*6.8+b)),r=h*(.4+.081*Math.sin(i+b)),dx=r*Math.sin(i),dz=r*Math.cos(i)
   face([[x-dx,y-r,z-dz],[x+dx,y-r,z+dz],[x+dx,y+r,z+dz],[x-dx,y+r,z-dz]],[0,.87+i*.018,0],6,tex(0,1,1,0))
@@ -991,7 +1221,7 @@ let bounds=[]
 // Verge tufts grouped along the shoulders, with gaps at driveways.
 for(let i=0;i<2150;i++){
  const b=-318+628*((i*.618034)%1),side=i%2?-1:1
- if(side>0&&Math.abs(b+109.44)<.81||side<0&&Math.abs(b+15.2)<4.4)continue
+ if(side>0&&Math.abs(b+143.46)<1.9||side>0&&Math.abs(b+109.44)<.81||side<0&&Math.abs(b+15.2)<4.4)continue
  if(garageList.some(([k,q,w])=>(k?-1:1)===side&&Math.abs(q-b)<w*.61)||gates.some(o=>Math.sign(o.a)===side&&Math.abs(o.g-b)<2.06)||Math.abs(b+74)<4||Math.abs(b-46)<4||side<0&&Math.abs(b+110)<11)continue
  if(portals.some(([k,q])=>side===(k?-1:1)&&Math.abs(b-q)<.74))continue
  const a=side*(side>0?6.28+.86*(1+Math.sin(i*3.88)):6.84+1.66*(1+Math.sin(i*2.17)))
@@ -1000,6 +1230,10 @@ for(let i=0;i<2150;i++){
   face([[X,-.02,B-.059],[X+.031,-.02,B+.072],[X+.17*Math.sin(i),H,B+.13*Math.cos(j)]],[.32+.073*Math.cos(j),.421+.061*Math.cos(i),.129])
  }
 }
+// Recessed masonry and garage frontage at 22, no fence over the door.
+barriers.push([8.31,-155.23,8.31,-140.89])
+approach(0,-143.46,3.34,'gravel')
+for(const z of [-155.23,-140.89])wall(8.1,z,8.86,z,1.62,metal)
 // The cross streets use the same metre grid. Elevations behind the first row
 // are silhouettes inferred from the limited approach views.
 {
@@ -1062,7 +1296,7 @@ for(let i=0;i<2150;i++){
   [-52,37,-1,11,3.66,9,'695341','687774','gable'],[-49,56,1,10.32,3.4,9,'904b36','6a4940','barn']
  ])facade(...spec)
  sign(13,-318.3,4.9,2.42,.54,3,242)
- for(const [a,b,z,h,clr] of [[-60,-3.9,-330,1.85,'532622'],[3.8,59,-330,1.9,'492d29'],[17,59,-319,1.81,'305648'],[-63,-22,-319,2,'867252'],[10,46,41.8,1.82,'572733'],[10,43,50.34,1.73,'3355a4'],[-44,-10,50,1.72,'735143'],[10,47,-78.38,1.57,'503626'],[-51,-10,-78.5,1.67,'662525'],[-45,-10,-69.4,1.8,'3f4938']]){
+ for(const [a,b,z,h,clr] of [[-60,-3.9,-330,1.85,'532622'],[3.8,59,-330,1.9,'492d29'],[17,59,-319,1.81,'305648'],[-63,-22,-319,2,'867252'],[10,46,41.8,1.82,'572733'],[10,43,50.34,1.73,'3355a4'],[10,47,-78.38,1.57,'503626'],[-51,-10,-78.5,1.67,'662525'],[-45,-10,-69.4,1.8,'3f4938']]){
   across((a+b)/2,z,b-a,0,h,rgbHex(clr),9)
   for(let X=a;X<b;X+=3.28)box(X,0,z,.124,h+.07,.142,metal)
  }
@@ -1111,11 +1345,38 @@ for(let i=0;i<2150;i++){
  }
  // Red and yellow shop, turquoise kiosk and stop shelter opposite Yunosti.
  facade(-12,339,1,10.15,3.35,6.5,'cf972f','a23923','flat')
- for(let y of [.15,.52,2.61,3.05])box(-12,y,338.67,10.2,.09,.38,red)
- for(let j=0;j<12;j++)box(-16.76+j*.862,2.64+(j%2)*.36,338.59,.43,.33,.079,yellow)
- for(let x of [-15,-9])box(x,.91,338.59,1.88,1.57,.14,pale)
- box(-12,2.35,338.19,2.48,.121,1.36,red)
- sign(-12,338.51,10.13,3.42,.74,258,634)
+
+ for(let i=0;i<24;i++)for(let j=0;j<7;j++){
+  const c=j<1||j>3?(i+j)%2?red:rgbHex('c64319'):yellow
+  box(-17.075+(i+.5)*10.15/24,j*.484,338.67,.418,.477,.12,c)
+  if(i<15)for(let t of [-1,1])box(-12+t*5.113,j*.484,338.84+i*.46,.094,.477,.45,c)
+ }
+ box(-12,3.39,342,10.38,.79,6.96,pale)
+ sign(-12,338.499,10.13,3.42,.74,258,634)
+ face([[-6.799,3.42,338.52],[-6.799,3.42,345.47],[-6.799,4.16,345.47],[-6.799,4.16,338.52]],white,1,tex(1021,289,893,319))
+ for(let x of [-12.16,-8.44]){
+  box(x,.71,338.53,1.25,1.83,.21,pale)
+  across(x,338.41,1.08,.82,2.34,metal,10)
+  box(x,2.38,338.36,1.38,.22,.33,ash)
+  if(x<-11)for(let i=0;i<22;i++)box(x,.82+i*.071,338.37,1.11,.067,.05,pale)
+ }
+ box(-10.31,.04,338.05,1.94,.17,1.51,ash)
+ box(-10.31,.21,338.28,1.54,2.28,.6,pale)
+ across(-10.31,337.965,1.29,.34,2.34,metal,10)
+ for(let y of [.58,1.02,2.26])box(-10.31,y,337.91,1.4,.077,.089,pale)
+ box(-10.78,1.02,337.84,.059,.43,.09,metal)
+ box(-10.31,2.55,337.98,2.46,.141,1.57,pale)
+ facade(.6,346,1,17.4,6.69,11,'dcc893','884930','gable')
+ for(let j=-5;j<=5;j++){
+  box(.6+j*1.16,3.69,345.92,1.16,2.52,.17,pale)
+  across(.6+j*1.16,345.82,1.05,3.82,6.08,metal,10)
+  box(.6+j*1.16,5.4,345.79,1.08,.08,.08,pale)
+ }
+ box(1.1,3.17,342.76,13.4,.32,6.9,ash)
+ box(-2.87,.02,341.6,4.68,3.22,4.26,pale)
+ for(let x=-.22;x<7.8;x+=1.48)box(x,.02,339.48,.117,3.21,.122,metal)
+ for(let x=-27;x<31;x+=.21)box(x,.03,346.23,.043,2.18,.053,iron)
+ for(let y of [.36,1.92])box(2,y,346.23,58,.077,.07,iron)
  facade(17.2,339.7,1,8.48,3.1,7.36,'71b4bf','255668','flat')
  for(let a of [13.16,21.21])box(a,0,339.59,.22,3.17,.23,pale)
  sign(17.2,339.46,5.94,2.48,.47,650,883)
@@ -1135,6 +1396,7 @@ for(let i=0;i<2150;i++){
  }
  // Far bends and vegetation break up the horizon beyond the mapped blocks.
  for(const s of [-1,1])for(const axis of [-325,-74,46]){
+  if(axis===46&&s<0)continue
   for(let j=0;j<4;j++){
    const x=s*(71+j*18),side=j%2?1:-1,z=axis+side*(7.6+j*.68)
    facade(x,z,side,9.12+j*.89,3.37+.24*j,9.82,['ad734f','967354','734b3e','c8b38f'][j],['6b4d42','506654','4c5453','7a3d3c'][j],j%2?'gable':'barn')
@@ -1157,6 +1419,7 @@ for(let i=0;i<2150;i++){
   for(const Y of [5.67,6.14])blade(X,z,z+14,Y,Y+.029,metal)
  }
  for(const side of [-1,1])for(const j of [0,1]){
+  if(j&&side<0)continue
   const z=j?46:-74
   for(let i=0;i<26;i++){
    const X=side*(i<9?12+i*4.54:127+9*Math.sin(i)),Z=z+(i<9?(i%2?1:-1)*(5.44+.39*Math.cos(i)):21*Math.sin(i*4.13))
@@ -1187,11 +1450,16 @@ for(let i=0;i<2150;i++){
   const X=-99+i*19
   box(X,-.1,334.19,.175,8.1,.175,ash)
   box(X,7.79,332.77,.11,.124,3.02,metal)
-  box(X,7.72,331.1,.42,.19,.86,pale)
+  luminaire(X,7.64,331.1)
   if(i<10)for(let Z of [322,324,328,330])face([[X,6,Z],[X+19,6,Z],[X+19,6.026,Z],[X,6.026,Z]],metal)
  }
 }
 
+// Sign boards and the shop awning at the Yangel end.
+fascia(7.965,313.31,4.35,.67,2.02,2.02,384,439,6,507)
+for(let z of [311.25,315.37])box(8.012,.03,z,.085,2.04,.086,metal)
+fascia(-11.39,307.53,1.44,2.77,3.44,3.44,906,520,1016,571)
+box(-11.56,2.69,307.53,.28,.84,1.53,iron)
 for(const gate of gates)gateLeaf(gate)
 G.bindBuffer(G.ARRAY_BUFFER,buffer)
 G.bufferData(G.ARRAY_BUFFER,total*4,G.STATIC_DRAW)
@@ -1206,7 +1474,7 @@ for(const [k,parts] of chunks){
 }
 chunks.clear()
 function streetFree(A,B){
- const junction=(Math.abs(B+325)<3.87&&Math.abs(A)<46)||(Math.abs(B-326)<9.15&&Math.abs(A)<49)||(Math.abs(A)<37&&Math.min(Math.abs(B+74),Math.abs(B-46))<3.51)||(B< -325&&B> -353&&Math.abs(A)<3.55)
+ const junction=(Math.abs(B+325)<3.87&&Math.abs(A)<46)||(Math.abs(B-326)<9.15&&Math.abs(A)<49)||(Math.abs(A)<37&&Math.min(Math.abs(B+74),A<0?500:Math.abs(B-46))<3.51)||(B< -325&&B> -353&&Math.abs(A)<3.55)
  if(!junction&&(B< -325||B>326||A< (B> -19.84&&B< -10.07?-10.62:(B< -108.36&&B> -127.64)?-15.15:-10.13)||A>7.83||footprint(A,B)))return false
  if(posts.some(([a,b])=>Math.hypot(a-A,b-B)<.39))return false
  if(gates.some(o=>Math.abs(A-o.a)<.34&&Math.abs(B-o.g)<o.w/2+.025))return false
@@ -1243,11 +1511,13 @@ layout(location=0) in vec3 pos;
 layout(location=1) in vec2 uv;
 layout(location=3) in float kind;
 uniform float centerZ;
+uniform vec2 climate;
+vec2 sunSlope(){return climate.y==1.?vec2(.52,2.95):climate.y==3.?vec2(.63,-2.16):vec2(.82,.78);}
 out vec2 st;
 out float k;
 void main(){
  st=uv;k=kind;
- vec2 ground=pos.xz+pos.y*vec2(.82,.78)-vec2(0.,centerZ);
+ vec2 ground=pos.xz+pos.y*sunSlope()-vec2(0.,centerZ);
  gl_Position=vec4(ground/32.,1.-pos.y*.125,1.);
 }`,`
 in vec2 st;
@@ -1266,16 +1536,17 @@ G.bindFramebuffer(G.FRAMEBUFFER,sunFbo)
 G.framebufferTexture2D(G.FRAMEBUFFER,G.DEPTH_ATTACHMENT,G.TEXTURE_2D,sunDepth,0)
 G.drawBuffers([G.NONE]);G.readBuffer(G.NONE)
 G.bindFramebuffer(G.FRAMEBUFFER,null)
-let sunZ=Infinity
+let sunZ=Infinity,sunHour=-1
 function updateLighting(){
  const target=Math.round(z/8)*8
- if(sunZ===target)return
+ if(sunZ===target&&hour===sunHour)return
+ sunHour=hour
  sunZ=target
  G.bindFramebuffer(G.FRAMEBUFFER,sunFbo);G.viewport(0,0,2048,2048)
  G.clear(G.DEPTH_BUFFER_BIT);G.enable(G.DEPTH_TEST)
- G.useProgram(sunlight);G.uniform1f(uniform(sunlight,'centerZ'),sunZ)
+ G.useProgram(sunlight);G.uniform2f(uniform(sunlight,"climate"),season,hour);G.uniform1f(uniform(sunlight,'centerZ'),sunZ)
  G.bindVertexArray(vao)
- for(const [k,start,count] of bounds)if(Math.abs(k*32+16-sunZ)<72)G.drawArrays(G.TRIANGLES,start,count)
+ for(const [k,start,count] of bounds)if((k===998&&sunZ>292)||Math.abs(k*32+16-sunZ)<(hour===1?101:86))G.drawArrays(G.TRIANGLES,start,count)
  G.bindFramebuffer(G.FRAMEBUFFER,null);G.viewport(0,0,canvas.width,canvas.height)
 }
 
@@ -1288,14 +1559,14 @@ function streetDraw(){
  G.bindFramebuffer(G.FRAMEBUFFER,null);G.clearColor(.71,.79,.85,1);G.clear(G.COLOR_BUFFER_BIT|G.DEPTH_BUFFER_BIT)
  G.enable(G.DEPTH_TEST);G.depthFunc(G.LEQUAL);G.useProgram(scene);G.bindVertexArray(vao)
  bind(0,atlas);bind(1,aerial3);bind(2,asphalt);bind(3,shadows);bind(4,sunDepth)
- G.uniform1i(sceneLoc("sun"),4);G.uniform1f(sceneLoc("centerZ"),sunZ)
+ G.uniform2f(sceneLoc("climate"),season,hour);G.uniform1i(sceneLoc("sun"),4);G.uniform1f(sceneLoc("centerZ"),sunZ)
  G.uniform1i(sceneLoc("asphalt"),2);G.uniform1i(sceneLoc("shadows"),3)
  G.uniform1i(sceneLoc('photos'),0);G.uniform1i(sceneLoc('sat'),1)
  G.uniform3f(sceneLoc('eye'),x,raised?22:1.69+level(x,z),z)
  G.uniform4f(sceneLoc('rot'),Math.cos(yaw),Math.sin(yaw),Math.cos(viewPitch),Math.sin(viewPitch))
  G.uniform2f(sceneLoc('lens'),sy/ratio,sy)
  for(const [k,start,count] of bounds){
-  if(k===999 || Math.abs(k*32+16-z)<(compact?145:245))G.drawArrays(G.TRIANGLES,start,count)
+  if(k>=998 || (k>=10&&z>65) || Math.abs(k*32+16-z)<(compact?145:245))G.drawArrays(G.TRIANGLES,start,count)
  }
  G.bindVertexArray(null)
  const score=([,a,b])=>Math.abs((b-z)*Math.cos(yaw)-(a-x)*Math.sin(yaw))+.2*Math.hypot(a-x,b-z)+(((a-x)*Math.cos(yaw)+(b-z)*Math.sin(yaw))<0?75:0)
