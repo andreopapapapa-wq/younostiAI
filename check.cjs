@@ -29,6 +29,15 @@ for(const [k,q] of [...portals,...garageList,[0,-109.44]]){
  const a=k?-10.4:8.1
  if(streetFree(a,q)||!streetFree(a-Math.sign(a)*.5,q))throw Error('entry '+q)
 }
+for(const [k,q,w] of spansBySide){
+ const xEnd=k?-9.9:7.59
+ let hit
+ for(let b=q-w/2+.24;b<=q+w/2-.24;b+=.11)for(let a=k?-3.8:3.8;k?a>=xEnd:a<=xEnd;a+=k?-.11:.11){
+  if(!streetFree(a,b))hit=[q,a,b]
+ }
+ if(hit)throw Error('blocked '+hit)
+}
+
 atlas=asphalt=shadows=aerial3=true
 active=true
 for(let i=0;i<doors.length;i++){
@@ -68,5 +77,11 @@ for(let i=patchStop+1;i<all.length;i++){jump(i);draw();if(!streetFree(x,z))throw
 if(!bounds.some(([k])=>k===998))throw Error('tower')
 onkeydown({target:{},code:'KeyT'});onkeydown({target:{},code:'KeyY'})
 if(hour!==0||season!==0)throw Error('desktop climate shortcuts')
+for(const [k,q,w] of spansBySide){
+ if(k===1&&fenceStuds.some(z=>Math.abs(z-q)<w/2+.065))throw Error('stud at '+q)
+ if(posts.some(([a,b])=>(a<0?1:0)===k&&Math.abs(a)<(k?10.4:8.1)&&Math.abs(b-q)<w/2+.39))throw Error('post at entrance '+q)
+}
+for(const [a,b,r,h] of collars)if(h>.4&&streetFree(a,b))throw Error('service cover')
+console.log('checked approaches',spansBySide.length)
 console.log('48 spawns, photo transition, walk and stop OK')
 `)()
