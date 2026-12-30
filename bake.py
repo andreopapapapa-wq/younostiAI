@@ -73,7 +73,7 @@ if "--lite" in sys.argv[3:]:
         with Image.open(path) as im:
             im.thumbnail((2048,2048),Image.Resampling.LANCZOS)
             im.save(path,quality=89)
-code=(root/'street.js').read_text().replace('/*GARAGES*/',Path('frontages.json').read_text()).replace('/*BUILDINGS*/',base64.b64encode(packed).decode())
+code=(root/'street.js').read_text().replace('/*PLAYERS*/',(root/'players.js').read_text()).replace('/*GARAGES*/',Path('frontages.json').read_text()).replace('/*BUILDINGS*/',base64.b64encode(packed).decode())
 if "--lite" in sys.argv[3:]:
     code=code.replace("2048,2048","1024,1024").replace(".54/2048.",".54/1024.")
 if offline:

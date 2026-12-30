@@ -53,4 +53,26 @@ if(doors.length!==48||!doors.some(d=>d[0]==='16Б'))throw Error('16Б')
 for(const [a,b,w,d,h] of scars)if(rut(a,b)>-.8*h)throw Error('road wear')
 if(!gates.some(g=>g.g===-101.86))throw Error('18 gate')
 console.log('48 spawns, walk and stop OK')
+for(let i=patchStop+1;i<all.length;i++){jump(i);if(!streetFree(x,z))throw Error('site')}
+jump(0)
+const press=code=>onkeydown({code,target:{tagName:'BODY'}})
+press('KeyP')
+if(!split)throw Error('split')
+let before=mate.x
+keys.ArrowUp=1;frame(85);keys.ArrowUp=0
+if(mate.x<=before)throw Error('player 2')
+press('KeyL');press('KeyG')
+for(let i=0;i<120;i++)updatePlayers(1/60,100+i*16)
+for(const a of [hero,mate]){
+ if(!a.down||a.joints[2][1]>.6||!a.joints.flat().every(Number.isFinite))throw Error('fall')
+ for(const [l,r,lo,hi=lo] of a.links){
+  let d=Math.hypot(...sub3(a.joints[l],a.joints[r]))
+  if(d<lo-.05||d>hi+.05)throw Error('joint '+l+' '+r+' '+d)
+ }
+}
+draw();press('KeyL');press('KeyG')
+if(hero.down||mate.down||!streetFree(x,z))throw Error('recovery')
+press('KeyT');press('KeyP');press('KeyC')
+if(split||third)throw Error('camera')
+console.log('Two players, fall, recovery and 4 extra sites OK')
 `)()

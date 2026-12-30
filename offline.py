@@ -15,10 +15,30 @@ def materials(dest,atlas,packed):
     slab=np.array(field(610,185,[33,32,31]))
     atlas.paste(Image.fromarray(np.clip(slab.astype(int)+[126,122,115],0,255).astype('uint8')),(408,324))
     d=ImageDraw.Draw(atlas)
-    for box,label,size,bg in [((0,514,738,700),'ШИНЫ',92,'#234055'),((745,514,901,668),'',54,'#333738'),((0,715,322,833),'МАГАЗИН',52,'#833832'),((330,715,840,899),'',42,'#625f55')]:
-        x,y,X,Y=box
-        d.rectangle(box,fill=bg,outline='#c7bfa7',width=7)
-        d.text(((x+X)/2,(y+Y)/2),label,anchor='mm',font=ImageFont.truetype('DejaVuSans-Bold.ttf',size),fill='#fdf2d2')
+    # Hand-set lettering read on the 2024 street view. No panorama pixels.
+    def lettering(x,y,label,size):
+        d.text((x,y),label,anchor='mm',font=ImageFont.truetype('DejaVuSans-Bold.ttf',size),fill='#e8e7d8')
+    for y in range(514,701):
+        v=(y-514)/186
+        d.line((0,y,738,y),fill=(int(34+50*v),int(69+39*v),int(38+37*v)))
+    lettering(368,589,'МАГАЗИН',39)
+    lettering(377,642,'Автошин и Дисков',40)
+    lettering(94,669,'Green Tire',26)
+    for r,c in [(57,'#252823'),(44,'#c7c9bd'),(36,'#49504b'),(11,'#cccec5')]:
+        d.ellipse((91-r,588-r,91+r,588+r),fill=c)
+    for t in np.arange(0,6.28,2*np.pi/7):
+        d.line((91,588,91+37*np.cos(t),588+37*np.sin(t)),fill='#c7c9bd',width=7)
+    d.rectangle((746,514,901,668),fill='#234e2d')
+    for y,label,size in [(539,'МАГАЗИН',17),(566,'Green Tire',22),(598,'Режим работы',15),(627,'9:00 – 21:00',16)]:
+        lettering(822,y,label,size)
+    # Invert the canopy taper so the lettering baseline stays horizontal.
+    src=np.array(atlas)[518:696,5:735]
+    v,u=np.mgrid[0:178,0:730]
+    t=u/729
+    y=np.rint(177-(177-v)*(1.55-1.17*t)/1.04).astype(int)
+    patch=src[y.clip(0,177),u]
+    patch[y<0]=[34,69,38]
+    atlas.paste(Image.fromarray(patch),(5,518))
     grass=field(2880,512,[100,113,64])
     grass.save(dest/'92.jpeg',quality=84)
     plan=Image.new('RGB',(4320,768),'#a6b690')

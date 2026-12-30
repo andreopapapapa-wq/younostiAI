@@ -812,6 +812,7 @@ yardRoofs=[
  (37.8,9.3,6,4.85,2.37,'7c7b76','lean'),
  (21.5,17.74,3.6,17.41,2.57,'4c7654','lean'),(31.3,36.4,6.5,4.48,2.31,'988e78','lean'),
  (39,58.4,10.56,4.74,2.24,'b1a99c','lean'),(37.4,69.46,9.28,5.28,2.51,'857768','lean'),
+ (35,110,10.6,6.1,2.7,'8b989e','ridge'),
  (38.5,89.51,8.68,5.76,2.47,'8d8a85','ridge'),(37.46,115.9,9.82,5.16,2.35,'989784','lean'),
  (33.48,144,3.3,12.32,2.5,'71736a','lean'),(38.7,155,7.15,5.13,2.3,'bfb59c','lean'),
  (38.7,168.25,15.21,4.23,2.45,'777577','lean'),(35.64,191.2,14.7,5.39,2.58,'7b716a','lean'),
@@ -971,7 +972,7 @@ for n,X,Z,poly in doors+[('Каркас у Янгеля',17.6,299.5,[(12.4,294.3
    face([(left,-d-.31,h),(right,-d-.31,h),pt(right,-d-.31),pt(left,-d-.31)],'green')
   elif style!='open':
    block(dx,-d/2,.01,w,d,h,paint,8 if style=='block' else 9)
-  if style!='green':
+  if style!='green' and n!='13Б':
    for a in [left,right]:
     block(a,-d-.04,0,.139,.18,h+.082,'old' if style!='green' else 'green')
     face([(a,-d,h),(a,0,h),(a,0,h+.66)],paint,9)
@@ -981,6 +982,17 @@ for n,X,Z,poly in doors+[('Каркас у Янгеля',17.6,299.5,[(12.4,294.3
    for j in [-1,1]:
     block(dx+j*1.14,-d-.09,.06,2.21,.1,2.46,'6a5b4b')
     for l in [.74,1.89]:block(dx+j*1.14,-d-.158,l,2.06,.08,.94,'98896e')
+ if n=='13Б':
+  # Sloping timber infill above the grey double doors, viewed from the street.
+  for j in range(32):
+   a=3.72+j*.165
+   block(a,-2.324,2.4,.155,.066,.83+.235*(a-3.72),'79624d' if j%3 else '695440',9)
+  for j in [-1,1]:
+   block(6.39+j*1.17,-2.373,.05,2.32,.09,2.37,'858682')
+   for y in [.28,2.17]:block(6.39+j*2.28,-2.441,y,.31,.043,.052,'494844')
+   block(6.39+j*.1,-2.462,.97,.039,.065,.205,'514943')
+  face([(3.52,-2.65,3.24),(9.24,-2.65,4.59),(9.24,.15,4.59),(3.52,.15,3.24)],'coal',3)
+  rod((3.52,-2.65,3.24),(9.24,-2.65,4.59),.051,'tin')
  if n=='21':
   # Second section of the construction frontage: log returns, glazing and scaffold.
   X=35.1;w=31.6
@@ -998,6 +1010,17 @@ for n,X,Z,poly in doors+[('Каркас у Янгеля',17.6,299.5,[(12.4,294.3
    block(a,-.9,.05,.101,.1,7.72,'pine')
    if j%2==0:rod((a,-1.36,.1),(a+1.71,-.92,3.41),.047,'pine')
   for v in [2.78,4.45,6.34]:block(X,-.85,v,w,.59,.081,'old')
+ if n=='35':
+  # Shallow light roof on the 21A side of the workshop.
+  block(-21.8,5.6,.02,12.4,10.6,3.21,'a29885',8)
+  block(-21.8,5.6,3.23,12.88,11.07,.19,'9d9990',3)
+  for u in (-24.8,-19.2):
+   block(u,.26,.04,4.7,.16,2.71,'746e68',2)
+ if n=='21':
+  # Low outline in the lot labelled 19, east of 21.
+  for j in [-1,1]:
+   block(-37.1+j*8,10.4,.01,.34,10.8,.47,'concrete')
+   block(-37.1,10.4+j*5.4,.01,16.3,.34,.47,'concrete')
  if n=='35':
   # Barrel roof and ribs on the adjoining workshop.
   X=13.85;rad=5.21

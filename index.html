@@ -64,9 +64,12 @@ for(let [n,X,Z] of doors){
  const angle=Math.atan2(Z-p.z,X)
  all.push([p.z,0,'К дому № '+n,n==='18'?0:angle])
 }
+// Yandex hybrid map, approximate street stations in metres.
+const sites=[['14А',35,110],['19',-23,-153],['21А',-19,-256],['2А',-29,310]]
 const ends=all.length
 all.push([314,0,'Переход у Янгеля',1.779],[-321,0,'Перекрёсток Мичурина',-.88],[-74,0,'Боковая улица у № 16',0],[46,0,'Перекрёсток у гаражей',Math.PI])
 const patchStop=all.push([-109.46,2.52,'Тротуар у № 18'])-1
+for(const [n,a,b] of sites)all.push([b,-Math.sign(a)*2.5,'Участок № '+n,a>0?0:PI])
 let section
 all.forEach((v,i)=>{
  if(i===0||i===5||i===data.length){
@@ -185,7 +188,7 @@ function drawYard(){
  ctx.font='bold '+clamp(ppm*1.6,12,22)+'px system-ui'
  ctx.textAlign='center';ctx.textBaseline='middle'
  ctx.lineWidth=4;ctx.strokeStyle='#253b3e';ctx.fillStyle='#fffae9'
- for(const [number,a,b] of doors){
+ for(const [number,a,b] of [...doors,...sites]){
   const u=(b-left)*ppm,v=(top-a)*ppm
   if(u<0||v<0||u>w||v>h)continue
   ctx.strokeText(number,u,v);ctx.fillText(number,u,v)
@@ -211,6 +214,11 @@ function drawYard(){
 }
 
 /*MODEL*/
+if(!touch){
+ $('desktop').innerHTML='WASD — шаг, Shift — бег, мышь — обзор, C — камера, G — упасть или встать, B — свет и погода.<br>'+
+ (network?'Игра по сети · откройте одну ссылку на двух ПК. T — к другу.':'P — второй игрок на этом ПК. Стрелки — ход и поворот, правый Shift — бег, L — падение, T — позвать к себе.')+
+ '<br>E — план, V — '+(offline?'вид сверху':'фото')+', 1 — дом № 18, F — полный экран, Esc — меню.'
+}
 function draw(){
  if(raised)return streetDraw()
  if(yard)return drawYard()
@@ -246,6 +254,13 @@ function axis(){
 }
 $('axis').onclick=axis
 function jump(i){
+ if(!all[i])return
+ hero.down=false
+ goToPlace(i)
+ Object.assign(hero,{x,z,yaw,speed:0})
+ if(split)regroup()
+}
+function goToPlace(i){
  const p=all[i];if(!p)return
  if(i>=ends){
   if(yard)switchView()
@@ -304,6 +319,24 @@ onkeydown=e=>{
  if(e.target.tagName==='SELECT')return; if(!active){if(e.code==='Enter'||e.code==='Space'){e.preventDefault();play()}return}
  keys[e.code]=1
  if(e.code==='Escape')pause()
+ if(e.code==='KeyP'&&!network){
+  split=!split
+  if(split){if(yard)switchView();if(!solid)toggleMode();regroup()}
+  $('credits').textContent=split?'Синий · WASD / G    |    Рыжий · стрелки / L':'Юности IX'
+  dirty=true
+ }
+ if(e.code==='KeyB'){
+  weatherMode=(weatherMode+1)%3;sunZ=Infinity;dirty=true
+  $('label').textContent=['БРАТСК / ДЕНЬ','БРАТСК / ЗАКАТ','БРАТСК / ПОСЛЕ ДОЖДЯ'][weatherMode]
+ }
+ if(e.code==='KeyC'){third=!third;dirty=true}
+ if(e.code==='KeyG'&&solid&&!yard){fall(hero);x=hero.x;z=hero.z;dirty=true}
+ if(e.code==='KeyL'&&split&&solid&&!yard){fall(mate);dirty=true}
+ if(e.code==='KeyT'){
+  if(split)regroup()
+  if(remote)for(const d of [1.5,-1.5,1,-1])if(streetFree(mate.x,mate.z+d)){hero.down=false;x=mate.x;z=mate.z+d;yaw=mate.yaw;break}
+  dirty=true
+ }
  if(e.code==='KeyV')toggleMode()
  if(e.code==='KeyE')switchView()
  if(e.code==='KeyQ')changeLayer()
@@ -319,7 +352,7 @@ function frame(now){
  const dt=clamp((now-last)/1000,0,.065);last=now
  if(active){
   let key=k=>keys[k]||0,dx=key('ArrowRight')-key('ArrowLeft'),dy=key('ArrowDown')-key('ArrowUp')
-  if(dx||dy)look(dx*dt*640,dy*dt*530)
+  if(!split&&(dx||dy))look(dx*dt*640,dy*dt*530)
   const f=key('KeyW')-key('KeyS')-sy,r=key('KeyD')-key('KeyA')+sx,rate=(rush||keys.ShiftLeft?5.4:1.75)/Math.max(1,Math.hypot(f,r))
   if(!solid&&!yard&&(f||r))toggleMode()
   let gain=1-Math.exp(-dt*27)
@@ -332,6 +365,10 @@ function frame(now){
    if(free(x,Z))z=Z
    dirty=true
   }
+ }
+ if(active){
+  updatePlayers(dt,now)
+  if(!compact&&solid&&(!yard||raised)&&now-clockTime*1000>=32){clockTime=now/1000;dirty=true}
  }
  if(dirty)draw()
  requestAnimationFrame(frame)
