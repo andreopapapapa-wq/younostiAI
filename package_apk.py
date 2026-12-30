@@ -9,14 +9,14 @@ def u(n): return struct.pack('<I',n)
 def long64(n): return struct.pack('<Q',n)
 def read(b,i): return struct.unpack_from('<I',b,i)[0]
 def lp(b): return u(len(b))+b
-def manifest(data):
+def manifest(data,lite):
     assert read(data,16)==40 and read(data,28)==188
     pool=bytearray(data[:196])
     for i in range(40):
         start=196+read(data,36+4*i)
         n=struct.unpack_from('<H',data,start)[0]
         text=data[start+2:start+2+2*n].decode('utf-16le')
-        text={'ru.yunosti.bratsk.prism':'ru.yunosti.bratsk.walkv3','.Walk':'ru.yunosti.bratsk.prism.Walk','Юности 360':'Юности 3D III'}.get(text,text)
+        text={'ru.yunosti.bratsk.prism':'ru.yunosti.bratsk.walkv4lite' if lite else 'ru.yunosti.bratsk.walkv4','.Walk':'ru.yunosti.bratsk.prism.Walk','Юности 360':'Юности IV 32' if lite else 'Юности 3D IV'}.get(text,text)
         struct.pack_into('<I',pool,36+4*i,len(pool)-196)
         pool.extend(struct.pack('<H',len(text))+text.encode('utf-16le')+bytes(2))
     pool.extend(bytes(-len(pool)%4))
@@ -55,7 +55,7 @@ def build(source,web,target):
         for path in src.namelist()+['assets/93.jpeg','assets/94.jpeg','assets/95.jpeg']:
             if path.startswith('META-INF/'):continue
             data=(Path(web)/Path(path).name).read_bytes() if path.startswith('assets/') else src.read(path)
-            if path=='AndroidManifest.xml':data=manifest(data)
+            if path=='AndroidManifest.xml':data=manifest(data,'const compact=true' in (Path(web)/'index.html').read_text())
             info=zipfile.ZipInfo(path)
             pad=(-(buf.tell()+30+len(path)))%4
             if pad:info.extra=struct.pack('<HH',0xcafe,pad)+bytes(pad)
