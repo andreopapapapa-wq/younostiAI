@@ -118,7 +118,7 @@ let currentPhoto=null,photoTex=null
 function bind(unit,t){G.activeTexture(G.TEXTURE0+unit);G.bindTexture(G.TEXTURE_2D,t)}
 // Orthophoto strips are aligned with the street, six pixels per metre.
 const layers=[["Google", "90.jpeg"], ["Esri", "91.jpeg"], ["Яндекс", "92.jpeg"]], overhead=$('overhead'), ctx=overhead.getContext('2d')
-let yard=false, layer=2, streetZoom=1, mapZoom=1
+let yard=false,raised=false,elevation=-.788, layer=2, streetZoom=1, mapZoom=1
 const aerial=layers.map(([label,src])=>{
  const photo=new Image()
  photo.onload=()=>dirty=true
@@ -146,7 +146,8 @@ function switchView(){
   if(!streetFree(x,z)){yaw=x<0?PI:0;x=Math.sign(x)*5;pitch=-.09}
  }
  velX=velZ=0
- overhead.hidden=!yard;$('mode').hidden=yard
+ raised=false;overhead.hidden=!yard
+ $('mode').textContent=yard?'Дворы 3D':solid?'Фото':'3D'
  $('yard').textContent=yard?'На улицу':'Дворы'
  $('source').hidden=!yard
  $('label').textContent=yard?'БРАТСК　 /　 СПУТНИК':solid?'БРАТСК / 3D':'БРАТСК　 /　 360°'
@@ -193,6 +194,7 @@ function drawYard(){
 
 /*MODEL*/
 function draw(){
+ if(raised)return streetDraw()
  if(yard)return drawYard()
  if(solid)return streetDraw()
  const near=data.reduce((a,b)=>Math.hypot(a.x-x,a.z-z)<Math.hypot(b.x-x,b.z-z)?a:b)
@@ -253,7 +255,7 @@ function play(){
 }
 const points=new Map()
 let stick=null
-function look(dx,dy){yaw+=dx*.0026/zoom;if(!yard)pitch-=dy*.0016/zoom;dirty=true}
+function look(dx,dy){yaw+=dx*.0026/zoom;if(raised)elevation=clamp(elevation-dy*.0016/zoom,-1.49,-.28);else if(!yard)pitch-=dy*.0016/zoom;dirty=true}
 function stickMove(e){
  const r=$('joy').getBoundingClientRect(),a=e.clientX-r.left-r.width/2,b=e.clientY-r.top-r.height/2,k=Math.max(40,Math.hypot(a,b))
  sx=a/k;sy=b/k;$('nub').style.transform='translate('+sx*36+'px,'+sy*36+'px)'
@@ -292,7 +294,7 @@ onkeydown=e=>{
  if(e.code==='Digit2')jump(1+cycle++%4)
  if(e.code==='KeyH')document.body.classList.toggle('clean')
  if(e.code==='KeyF')document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen?.()
- if(e.code==='KeyR'){zoom=1;pitch=.008;dirty=true}
+ if(e.code==='KeyR'){zoom=1;elevation=-.788;pitch=.008;dirty=true}
 }
 onkeyup=e=>keys[e.code]=0
 function frame(now){
