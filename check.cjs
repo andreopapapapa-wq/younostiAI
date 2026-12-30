@@ -35,7 +35,15 @@ for(let i=ends;i<patchStop;i++){
 }
 jump(patchStop);draw()
 if(!streetFree(x,z)||Math.abs(z+109.46)>.01||pitch>=0)throw Error('sidewalk')
-switchView();jump(patchStop)
+switchView();toggleMode()
+if(!raised||!yard)throw Error('yard camera')
+for(let i=0;i<doors.length;i++){
+ jump(i+data.length);draw()
+ if(!raised||!streetFree(x,z))throw Error('overview '+i)
+}
+toggleMode()
+if(raised||!yard)throw Error('satellite return')
+jump(patchStop)
 if(yard||!solid)throw Error('map')
 jump(0);toggleMode();draw();keys.KeyW=1;frame(20)
 if(!solid||x<=-3.3)throw Error('mode or movement')
