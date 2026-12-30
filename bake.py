@@ -35,5 +35,14 @@ for i,(number,*_) in enumerate(houses):
 atlas.save(dest/'93.jpeg',quality=94,subsampling=0)
 packed=Path("houses.bin").read_bytes()
 ground.bake(dest,packed)
+if "--lite" in sys.argv[3:]:
+    html=html.replace("const compact=false","const compact=true")
+    for path in dest.glob("*.jpeg"):
+        if path.stem=="93":continue
+        with Image.open(path) as im:
+            im.thumbnail((2048,2048),Image.Resampling.LANCZOS)
+            im.save(path,quality=89)
 code=(root/'street.js').read_text().replace('/*GARAGES*/',Path('frontages.json').read_text()).replace('/*BUILDINGS*/',base64.b64encode(packed).decode())
+if "--lite" in sys.argv[3:]:
+    code=code.replace("2048,2048","1024,1024").replace(".54/2048.",".54/1024.")
 (dest/'index.html').write_text(html.replace('/*MODEL*/',code))
