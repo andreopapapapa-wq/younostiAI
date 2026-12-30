@@ -32,15 +32,15 @@ p{line-height:1.47;margin:10px 0 19px;text-shadow:0 1px 4px #000}
 @media(max-width:800px){#axis,#speed,#source,#yard,#where,#back{min-width:0;padding:8px 6px;font-size:12px}#buttons{gap:4px;max-width:calc(100vw - 175px);flex-wrap:wrap;justify-content:end}#place{max-width:155px}#where{width:64px}}
 #buttons{flex-wrap:wrap;justify-content:flex-end}
 @media(max-width:980px){#buttons{max-width:calc(100vw - 202px);gap:4px}#buttons>*{font-size:12px;padding:8px;min-width:0}#where{max-width:86px}#place{padding:7px}#title{font-size:15px}}
-</style>
+option{color:white;background:#193332}#season,#hour{background:#613d28db}select{max-width:148px}#where{max-width:122px} @media(min-width:981px) and (max-width:1300px){#buttons>*{padding:10px;font-size:13px}}</style>
 <canvas id="view"></canvas><canvas id="overhead" hidden></canvas>
 <div id="hud"><div id="place"><small id="label">БРАТСК　 /　 3D</small><div id="title"></div><div id="pin"></div></div>
-<div id="buttons"><button id="mode">Фото</button><button id="source" hidden>Google ⇄</button><button id="yard">Дворы</button><button id="axis">Вдоль улицы</button><button id="speed">Бег</button><select id="where" aria-label="Перейти к месту"><option value="">Место</option></select><button id="back">Пауза</button></div>
+<div id="buttons"><button id="mode">Фото</button><button id="source" hidden>Google ⇄</button><button id="yard">Дворы</button><button id="axis">Вдоль улицы</button><button id="speed">Бег</button><select id="season" aria-label="Время года"><option>Лето</option><option>Осень</option><option>Зима</option><option>Весна</option></select><select id="hour" aria-label="Время суток"><option>День</option><option>Вечер</option><option>Ночь</option><option>Утро</option></select><select id="where" aria-label="Перейти к месту"><option value="">Место</option></select><button id="back">Пауза</button></div>
 <div id="credits">Панорамы © Яндекс</div></div>
 <div id="route"><span>Мичурина</span><div id="progress"><div id="point"></div></div><span>Янгеля</span></div>
 <div id="joy"><div id="nub"></div></div>
 <div id="pause"><div id="intro"><small>БРАТСК　 /　 3D-ПРОГУЛКА</small><h1>Улица Юности</h1>
-<p id="desktop">WASD — шаг, мышь — обзор, Shift — бег, колесо — приближение.<br>V — фото с ближайшей точки, шаг возвращает в 3D, E — дворы сверху, Q — сменить спутник.<br>1 — дом № 18, 2 — перекрёстки, 3 — вдоль улицы, H — скрыть меню, Esc — пауза.</p>
+<p id="desktop">WASD — шаг, Shift — бег, зажми мышь для обзора. M — свободный обзор мышью.<br>V — фото с ближайшей точки, шаг возвращает в 3D, E — дворы сверху, Q — сменить спутник.<br>1 — дом № 18, T — время суток, Y — сезон, H — скрыть меню, Esc — пауза.</p>
 <p id="mobile">Двигайся джойстиком слева. Проведи пальцем справа, чтобы осмотреться. Два пальца — зум. «Фото» — панорама с ближайшей точки. Шаг возвращает в 3D. «Дворы» — вид сверху, ⇄ меняет снимок.</p>
 <button id="enter" disabled>Открываю улицу…</button></div></div>
 <div id="turn">Поверни телефон горизонтально</div>
@@ -63,8 +63,9 @@ for(let [n,X,Z] of doors){
  all.push([p.z,0,'К дому № '+n,n==='18'?0:angle])
 }
 const ends=all.length
-all.push([314,0,'Переход у Янгеля',1.779],[-321,0,'Перекрёсток Мичурина',-.88],[-74,0,'Боковая улица у № 16',0],[46,0,'Перекрёсток у гаражей',Math.PI])
+all.push([314,0,'Переход у Янгеля',1.779],[-321,0,'Перекрёсток Мичурина',-.88],[-74,0,'Боковая улица у № 16',0],[46,0,'Примыкание у гаражей',Math.PI])
 const patchStop=all.push([-109.46,2.52,'Тротуар у № 18'])-1
+all.push([149,0,'Телевышка',Math.PI/2,.34],[327,-12,'Социальный магазин',Math.PI/2,.051],[-82.31,-4.2,'Колонка под деревом',Math.PI,-.185])
 let section
 all.forEach((v,i)=>{
  if(i===0||i===5||i===data.length){
@@ -113,7 +114,8 @@ function resize(){
  dirty=true
 }
 resize();onresize=resize
-function fetchImage(url){return new Promise((ok,no)=>{const a=new Image;a.onload=()=>ok(a);a.onerror=no;a.src=url})}
+const asset=name=>name
+function fetchImage(url){return new Promise((ok,no)=>{const a=new Image;a.onload=()=>ok(a);a.onerror=no;a.src=asset(url)})}
 let currentPhoto=null,photoTex=null
 function bind(unit,t){G.activeTexture(G.TEXTURE0+unit);G.bindTexture(G.TEXTURE_2D,t)}
 // Orthophoto strips are aligned with the street, six pixels per metre.
@@ -123,7 +125,7 @@ const aerial=layers.map(([label,src])=>{
  const photo=new Image()
  photo.onload=()=>dirty=true
  photo.onerror=()=>fail('Не загрузился снимок '+label)
- if(!compact||src===layers[2][1])photo.src=src
+ if(!compact||src===layers[2][1])photo.src=asset(src)
  return photo
 })
 function footprint(X,Z){
@@ -163,7 +165,7 @@ $('yard').onclick=switchView
 $('source').onclick=changeLayer
 function drawYard(){
  const im=aerial[layer], name=layers[layer][0]
- if(!im.src)im.src=layers[layer][1]
+ if(!im.src)im.src=asset(layers[layer][1])
  if(!im.naturalWidth)return
  const w=canvas.width,h=canvas.height
  if(overhead.width!==w||overhead.height!==h){overhead.width=w;overhead.height=h}
@@ -192,6 +194,16 @@ function drawYard(){
  dirty=false
 }
 
+let season=0,hour=0
+function climate(a,b){
+ season=a;hour=b
+ $('season').selectedIndex=a;$('hour').selectedIndex=b
+ if(yard&&!raised)switchView()
+ if(!solid&&!raised)toggleMode()
+ dirty=true
+}
+$('season').onchange=e=>{climate(e.target.selectedIndex,hour);e.target.blur()}
+$('hour').onchange=e=>{climate(season,e.target.selectedIndex);e.target.blur()}
 /*MODEL*/
 function draw(){
  if(raised)return streetDraw()
@@ -232,7 +244,7 @@ function jump(i){
  if(i>=ends){
   if(yard)switchView()
   if(!solid)toggleMode()
-  x=p[1];z=p[0];yaw=p[3]??0;pitch=i===patchStop?-.42:.021;zoom=1;velX=velZ=0;dirty=true;return
+  x=p[1];z=p[0];yaw=p[3]??0;pitch=i===patchStop?-.42:(p[4]??.021);zoom=1;velX=velZ=0;dirty=true;return
  }
  if(solid&&!yard&&(i===0||doors[i-data.length]?.[0]==="18")){x=-3.3;z=-110;yaw=0;pitch=.135;zoom=1;velX=velZ=0;dirty=true;return}
  if(i>=data.length && !solid && !yard)toggleMode()
@@ -251,7 +263,7 @@ function pause(){
 function play(){
  if(!ready)return
  active=true;document.body.classList.add('play');dirty=true
- if(!touch)try{canvas.requestPointerLock?.()?.catch(()=>{})}catch{}
+
 }
 const points=new Map()
 let stick=null
@@ -278,7 +290,7 @@ canvas.onwheel=e=>{e.preventDefault();zoom=clamp(zoom*Math.exp(-e.deltaY*.0011),
 $('where').onchange=e=>{if(e.target.value!=='')jump(+e.target.value);e.target.value='';e.target.blur()}
 $('speed').onclick=()=>{rush=!rush;$('speed').classList.toggle('on',rush);$('speed').textContent=rush?'Шаг':'Бег'}
 $('enter').onclick=play;$('back').onclick=pause
-document.onpointerlockchange=()=>{if(!document.pointerLockElement&&active)pause()}
+document.onpointerlockchange=()=>{if(!document.pointerLockElement)reset()}
 document.onvisibilitychange=()=>{if(document.hidden&&active)pause()}
 onblur=()=>reset()
 onkeydown=e=>{
@@ -286,6 +298,12 @@ onkeydown=e=>{
  if(e.target.tagName==='SELECT')return; if(!active){if(e.code==='Enter'||e.code==='Space'){e.preventDefault();play()}return}
  keys[e.code]=1
  if(e.code==='Escape')pause()
+ if(e.code==='KeyM'){
+  if(document.pointerLockElement)document.exitPointerLock()
+  else try{canvas.requestPointerLock?.()?.catch(()=>{})}catch{}
+ }
+ if(e.code==='KeyT')climate(season,(hour+1)%4)
+ if(e.code==='KeyY')climate((season+1)%4,hour)
  if(e.code==='KeyV')toggleMode()
  if(e.code==='KeyE')switchView()
  if(e.code==='KeyQ')changeLayer()
