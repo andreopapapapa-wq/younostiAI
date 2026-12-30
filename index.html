@@ -63,9 +63,9 @@ for(let [n,X,Z] of doors){
  all.push([p.z,0,'К дому № '+n,n==='18'?0:angle])
 }
 const ends=all.length
-all.push([314,0,'Переход у Янгеля',1.779],[-321,0,'Перекрёсток Мичурина',-.88],[-74,0,'Боковая улица у № 16',0],[46,0,'Примыкание у гаражей',Math.PI])
+all.push([315.7,-17.8,'Переход у Янгеля',1.732],[-321,0,'Перекрёсток Мичурина',-.88],[-74,0,'Боковая улица у № 16',0],[46,0,'Примыкание у гаражей',Math.PI])
 const patchStop=all.push([-109.46,2.52,'Тротуар у № 18'])-1
-all.push([149,0,'Телевышка',Math.PI/2,.34],[327,-12,'Социальный магазин',Math.PI/2,.051],[-82.31,-4.2,'Колонка под деревом',Math.PI,-.185])
+all.push([149,0,'Телевышка',Math.PI/2,.34],[330,-4,'Социальный магазин',2.29,.055],[315,-7.7,'Пункт выдачи у Янгеля',3.97,.104],[-127.34,-9.6,'Вход в магазин № 17',Math.PI,.083],[-82.31,-4.2,'Колонка под деревом',Math.PI,-.185])
 let section
 all.forEach((v,i)=>{
  if(i===0||i===5||i===data.length){
@@ -249,7 +249,7 @@ function jump(i){
  if(solid&&!yard&&(i===0||doors[i-data.length]?.[0]==="18")){x=-3.3;z=-110;yaw=0;pitch=.135;zoom=1;velX=velZ=0;dirty=true;return}
  if(i>=data.length && !solid && !yard)toggleMode()
  if((solid||yard)&&i>=data.length){
-  if(doors[i-data.length][0]==='17'){x=0;z=-110;yaw=PI;pitch=.045;zoom=1;velX=velZ=0;dirty=true;return}
+  if(doors[i-data.length][0]==='17'){x=-5;z=-124;yaw=PI+.233;pitch=.069;zoom=1;velX=velZ=0;dirty=true;return}
   const [,X,Z]=doors[i-data.length]
   x=-Math.sign(X)*2.5;z=Z;pitch=.116;zoom=1;yaw=X>0?0:PI;velX=velZ=0;dirty=true;return
  }
