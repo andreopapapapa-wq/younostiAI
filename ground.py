@@ -41,7 +41,8 @@ def bake(dest,packed,nodes):
             if max(b for a,b in q)<0 or min(b for a,b in q)>4096:continue
             if min(a for a,b in q)>=(j+1)*600 or max(a for a,b in q)<j*600:continue
             draw.polygon([(max(j*600,min(j*600+599,a)),b) for a,b in q],fill=c)
-    a=np.frombuffer(packed,dtype=[('v','<i2',3),('t','u1',4)])['v'].reshape(-1,3,3)/100
+    records=np.frombuffer(packed,dtype=[('v','<i2',3),('t','u1',4)])
+    a=records['v'][records['t'][:,3]<20].reshape(-1,3,3)/100
     for tri in a:
         if np.max(tri[:,1])>2.6:paint([(x-y*.89,z+y*.61) for x,y,z in tri],169)
     paint([(11,-117),(4.8,-109),(7,-98),(11,-101)],169)
@@ -50,7 +51,7 @@ def bake(dest,packed,nodes):
     for z in [-320,-291,-266,-235,-197,-168,-139,-113.25,-77,-48,-15,11,43,76,108,140,170,201,229,263,296,319]:
         x=6.65+.28*math.sin(z)
         paint([(x,z-.14),(x,z+.14),(x-7.3,z+5.13),(x-7.3,z+4.85)],161)
-    for x,z,h in [(10,-269,8),(10,-173,5),(9,-149,3),(10,-94,4),(9,-66,7),(10,9,8),(10,40,4),(10,105,6),(9,115,4),(10,235,5),(10,262,4)]:
+    for x,z,h in [(10,-269,8),(10,-173,5),(9.85,-156.48,2.77),(10.61,-81.36,5.1),(9,-66,7),(10,9,8),(10,40,4),(10,105,6),(9,115,4),(10,235,5),(10,262,4)]:
         for i in range(52):
             u=x-.7*h+r.uniform(-.22,.22)*h;v=z+.5*h+r.uniform(-.29,.29)*h
             paint([(u+math.cos(t)*.12*h,v+math.sin(t)*.12*h) for t in range(7)],r.randint(130,183))
