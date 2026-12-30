@@ -39,6 +39,10 @@ for(const [k,q,w] of spansBySide){
  if(hit)throw Error('blocked '+hit)
 }
 
+for(const [a,b,u,v] of [[-4,-127.34,-13.49,-127.34],[-12.55,316,-12.55,309.92],[-10.48,335,-10.48,336.75]]){
+ for(let j=0;j<=96;j++)if(!streetFree(a+(u-a)*j/96,b+(v-b)*j/96))throw Error("shop approach "+b+" "+j)
+}
+for(const [a,b] of [[-14,-127.34],[-13,308],[-10.48,337.5]])if(streetFree(a,b))throw Error("shop wall "+b)
 atlas=asphalt=shadows=aerial3=true
 active=true
 for(let i=0;i<doors.length;i++){
