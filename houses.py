@@ -28,19 +28,20 @@ models={
 '13Б':('barn',3.7,6.65,'old','brown','ggd','','shedR'),
 '14Б':('cross',3.65,5.9,'teal','wine','wwd','','chim'),
 '14':('gable',3.45,7.4,'taupe','coal','wdw','t','bay'),
-'15Д':('gable',3.4,6.2,'white','tin','wdw','v','trim'),
-'15Е':('gable',3.35,6.3,'sage','green','www','s','shedR'),
+'15Д':('gable',3.35,6.3,'sage','green','www','s','plain'),
+'15Е':('gable',3.17,5.47,'sand','brown','dw','','plain'),
 '15Г':('gable',4.35,7.4,'brick','coal','Wdw','t','shop'),
 '15В':('gable',3.25,6.2,'sky','blue','wdw','w','trim'),
 '15Б':('barn',3.3,6.95,'yellow','green','wdw','ww','shedR'),
 '15А':('gable',3.6,7.5,'old','coal','wddw','t','balC'),
 '15':('cross',3.0,5.3,'log','brown','wdw','','shedL'),
 '16Г':('gable',3.65,6.6,'brick','brown','wwW','s','garageL'),
-'16Д':('cross',3.61,6.42,'amber','brown','dww','','shedL'),
+'16Д':('gable',3.36,6.51,'amber','brown','ww','','plain'),
 '16':('gable',3.22,6.38,'log','rust','www','v','trim'),
 '16А':('barn',3.25,6.8,'log','tin','www','w','white'),
 '16Е':('barn',3.2,7.15,'brownwood','coal','wWd','t','white'),
-'16В':('gable',3.6,6.9,'old','green','wdw','w','porch'),
+'16В':('barn',3.32,6.53,'brownwood','wine','www','ww','plain'),
+'16Б':('gable',3.18,7.23,'log','tin','Www','w','balC'),
 '17':('flat',3.95,4.25,'masonry','tin','WdW','', 'store'),
 '20':('barn',3.12,6.61,'old','green','ww','','chim'),
 '21':('flat',7.1,7.46,'steel','coal','WWWWWW','WWWWWW','frame'),
@@ -65,8 +66,8 @@ profiles={
  '13А':(-.04,.57,'cream','c88e54'),'13Б':(.06,.22,'old','675748'),'14':(.02,.41,'old','bcb09d'),
  '14Б':(-.05,.36,'trim','36868e'),'15':(.04,.39,'old','584235'),'15А':(-.06,.65,'old','5b5146'),
  '15Б':(.03,.54,'green','e5c454'),'15В':(.07,.38,'white','627993'),'15Г':(-.05,.43,'trim','8f4637'),
- '15Д':(-.08,.32,'steel','d9d4c8'),'15Е':(.02,.56,'white','bdc7be'),
- '16':(.01,.47,'old','60483b'),'16А':(.046,.37,'old','604438'),'16В':(-.04,.49,'white','6b5340'),
+ '15Д':(.02,.56,'white','bdc7be'),'15Е':(-.05,.32,'white','d9d4c8'),
+ '16':(.01,.47,'old','60483b'),'16А':(.046,.37,'old','604438'),'16В':(-.04,.49,'white','6b5340'),'16Б':(-.035,.42,'old','47352c'),
  '16Г':(-.03,.36,'trim','ac5137'),'16Д':(.03,.36,'cream','bf8657'),'16Е':(-.04,.31,'old','543629'),
  '20':(.05,.46,'old','8b7b63'),'22':(-.04,.38,'trim','b59677'),'24':(.02,.24,'tin','7594a6'),
  '26':(-.02,.33,'white','337d70'),'28':(.005,.38,'old','805339'),'30':(-.05,.56,'white','e2e0d9'),
@@ -152,7 +153,7 @@ elevations={
  '14':[(.005,1.02,2.12,3.94,'t')],
  '13А':[(-.022,1.91,1.96,3.92,'pairT')],
  '13':[(.067,1.47,1.99,3.59,'pairT')],
- '15Е':[(0,1.52,.62,4.03,'w')],
+ '15Д':[(0,1.52,.62,4.03,'w')],
  '15Б':[(-.124,1.26,1.45,3.87,'fixed'),(.091,1.62,1.45,3.87,'pair')],
  '16Г':[(.01,1.52,.54,4.72,'w')],
  '16А':[(.034,1.3,1.28,3.89,'w')],
@@ -215,7 +216,14 @@ def storefront():
    for q in range(16):block(v+q*.18,-.116,1,.022,.03,2.47,'dark')
    for q in range(10):block(v+1.4,-.127,1+q*.25,2.8,.028,.022,'dark')
   if j==2:
-   block(v+1.04,-.83,3.04,3.14,1.78,.17,'steel')
+   def arch(i,Y):
+    angle=math.pi*i/16
+    return (v+1.04+1.57*math.cos(angle),Y,3.04+.72*math.sin(angle))
+   for i in range(16):
+    face([arch(i,-1.72),arch(i+1,-1.72),arch(i+1,0),arch(i,0)],'74695b')
+    for Y in [-1.72,-.85,0]:rod(arch(i,Y),arch(i+1,Y),.031,'dark')
+    if i%4==0:rod(arch(i,0),arch(i,-1.72),.024,'dark')
+   block(v+1.04,-1.72,3,3.16,.06,.055,'dark')
    for sx in (v-.39,v+2.42):
     pipe([(sx,-1.49,.02),(sx,-1.49,3.05)],.057,'steel')
     pipe([(sx,-2.64,.04),(sx,-2.64,.88),(sx,-.32,1.12)],.038,'steel')
@@ -586,9 +594,10 @@ def make():
  # Separate measured frontage from the main roof span. Joined garages
  # must not subtract a full wing again from a narrow house.
  aw=min(5.15,width*.34) if wing else 0
- aw={'1':1.26,'1А':2.85,'2':6.2,'5':1.65,'8':7.62,'9':0,'10':2.36,'13':2.35,'13Б':7.86,'15Г':1.59,'15Е':2.38,'16Г':3.88,'16Д':1.68,'36А':0}.get(n,aw)
+ aw={'1':1.26,'1А':2.85,'2':6.2,'5':1.65,'8':7.62,'9':0,'10':2.36,'13':2.35,'13Б':7.86,'15Г':1.59,'15Е':0,'16Г':3.88,'16Д':0,'36А':0}.get(n,aw)
  sign=-1 if ext.endswith('L') else 1
  w=width-aw;x=-sign*aw/2;d=depth
+ if n=='16Б':w=10.6;x=-1.38
  if n in ['30','22','26','28','34','14Б','15А','16А','1Б','7','11','24','32','35']:
   w,x={'30':(10.27,-1.92),'22':(11.9,-1.29),'26':(12.28,.46),'28':(10.51,.59),'34':(10.27,-1.02),'14Б':(11.97,.2),'15А':(10.34,.74),'16А':(9.36,.41),'1Б':(11.62,.42),'7':(9.71,-.06),'11':(9.45,-.4),'24':(10.4,-.54),'32':(10.1,.13),'35':(16.7,-.4)}[n]
  base='white' if n=='34' else {'brick':'brick','white':'white','redwing':'brick','sky':'sky'}.get(ext,clad)
@@ -657,6 +666,7 @@ def make():
   for j in range(max(2,round(d/4))):
    y=2.1+j*3.7
    if y>d-.7:continue
+   if n=='16Б' and a==1 and y<9:continue
    if j==0 and (n,a) in [('16Г',-1),('34',1)]:continue
    if wing and n not in garages and a==sign and y<d*.74:continue
    glazing(side,y,1.09,1.48,1.5,'w',trim,a)
@@ -667,7 +677,7 @@ def make():
   roof(ax,front,aw,d*.74,3.16,4.48,'gable' if ext.startswith('garage') else 'cross',rc,clad)
   row('g' if ext.startswith('garage') else 'Wd' if ext=='shop' else 'ww',ax,aw,front,.12)
  if ext.startswith('bal'):
-  a=x+({'balL':-.285,'balR':.27,'balC':0}[ext])*w
+  a=0 if n=='16Б' else x+({'balL':-.285,'balR':.27,'balC':0}[ext])*w
   b=min(3.1,w*.35)
   block(a,-.75,3.19,b,1.6,.18,'log')
   block(a,-1.47,4.28,b,.115,.118,'old')
@@ -701,7 +711,7 @@ def make():
    block(a,-.63,0,.107,.107,h+.13,'pine')
    if j%2==0:rod((a,-1.34,.1),(a+1,-.62,3.65),.058,'pine')
   for z in [1.12,3.3,5.68,6.81]:block(x,-.64,z,w,.17,.112,'pine')
- if n in ['11','22','30','36','15А','16','28','15Д','3','14Б','24','9','16А','6','20','32','1Б']:
+ if n in ['11','22','30','36','15А','16','28','15Е','3','14Б','24','9','16А','6','20','32','1Б']:
   stove(x+w*(.14 if n in ['11','24','32','9'] else -.14),d*.48,h-.17,'brick' if n in ['9','11','22','36','15Д','6','16А'] else 'flue')
  if n in ['30','32']:
   # Projecting cross dormer, recessed window, return walls over the brick storey.
@@ -733,7 +743,7 @@ def make():
 # Parcel edges are independent of changes in street fence material.
 # z at frontage, z at rear, height, finish. Back lines are approximate.
 lotEdges={
- 1:[(-319,-319,1.8,'green'),(-312,-311.9,1.72,'old'),(-300.28,-299.8,1.84,'brown'),(-281,-279,1.73,'pine'),(-257,-258,1.97,'wine'),(-236.65,-236.6,1.8,'brick'),(-215.2,-214,1.9,'green'),(-183.5,-182,1.52,'old'),(-161,-160,1.71,'concrete'),(-138,-138.9,1.87,'old'),(-119,-118.4,1.91,'brown'),(-99,-98,1.64,'log'),(-78.3,-78.3,1.65,'old'),(-69.3,-69.3,1.66,'old'),(-39,-42.2,1.67,'steel'),(-20,-20.4,1.83,'brown'),(-2,-2.5,1.61,'old'),(41.8,41.8,1.76,'wine'),(50.3,50.3,1.74,'blue'),(78.4,79,1.66,'pine'),(103,104,1.43,'old'),(138,138.9,1.72,'steel'),(160,159.8,1.34,'log'),(179,177,1.87,'brick'),(202,202.4,1.76,'brick'),(217.87,218.15,1.8,'wine'),(242,241,1.89,'green'),(261.85,262,1.77,'log'),(287,286.1,1.93,'white'),(318,318,1.86,'tin')],
+ 1:[(-319,-319,1.8,'green'),(-312,-311.9,1.72,'old'),(-300.28,-299.8,1.84,'brown'),(-281,-279,1.73,'pine'),(-257,-258,1.97,'wine'),(-236.65,-236.6,1.8,'brick'),(-215.2,-214,1.9,'green'),(-183.5,-182,1.52,'old'),(-161,-160,1.71,'concrete'),(-138,-138.9,1.87,'old'),(-119,-118.4,1.91,'brown'),(-99,-98,1.64,'log'),(-78.3,-78.3,1.65,'old'),(-69.3,-69.3,1.66,'old'),(-39,-42.2,1.67,'steel'),(-20,-20.4,1.83,'brown'),(-2,-2.5,1.61,'old'),(19.77,19.74,1.78,'wine'),(41.8,41.8,1.76,'wine'),(50.3,50.3,1.74,'blue'),(78.4,79,1.66,'pine'),(103,104,1.43,'old'),(138,138.9,1.72,'steel'),(160,159.8,1.34,'log'),(179,177,1.87,'brick'),(202,202.4,1.76,'brick'),(217.87,218.15,1.8,'wine'),(242,241,1.89,'green'),(261.85,262,1.77,'log'),(287,286.1,1.93,'white'),(318,318,1.86,'tin')],
  -1:[(-319,-319,1.85,'concrete'),(-287.51,-287.51,1.79,'log'),(-254,-255,1.87,'steel'),(-208,-208,1.68,'old'),(-172,-171,1.72,'tin'),(-134,-133,1.8,'wine'),(-103,-103,1.91,'brown'),(-78.4,-78.4,1.75,'wine'),(-69.4,-69.4,1.79,'old'),(-44,-44.3,1.47,'brick'),(-24,-23,1.87,'log'),(-2,-2.4,1.48,'old'),(12.7,15,1.86,'green'),(41.7,41.7,1.67,'green'),(50,50,1.62,'old'),(79,78,1.76,'old'),(102.82,103.26,1.87,'steel'),(119.4,120.8,1.77,'brown'),(145,144.1,1.48,'blue'),(163,162.6,1.69,'old'),(181,182,1.7,'green'),(204.55,204,1.66,'brick'),(221,220,1.53,'blue'),(242,242.6,1.76,'old'),(258,257,1.78,'brown'),(275,273.9,1.82,'log'),(288.2,287.9,1.74,'steel'),(313,313,1.31,'green')]
 }
 for side,edges in lotEdges.items():
@@ -746,13 +756,17 @@ def divider(z0,z1,h,matName):
  global Z,offset
  Z=z0;offset=8.1 if s==1 else 10.4
  length=43-offset
- def axis(t):return s*(z1-z0)*t/length
+ def axis(t):
+  return s*(z1-z0)*t/length + (.076 if matName in ['old','log','pine'] else .022)*math.sin(t*.6+z0)*math.sin(math.pi*t/length)
  cnt=math.ceil(length/(2.52 if matName in ['old','pine','log'] else 3.13))
  timber=matName in ['old','pine','log']
  stone=matName in ['brick','white','concrete']
  paint={'white':'cfcabe','steel':'797572','brown':'573932','wine':'602630','green':'365242','blue':'315283'}.get(matName,matName)
  for i in range(cnt+1):
-  t=length*i/cnt;a=axis(t);b=h+.045
+  t=length*i/cnt;a=axis(t)
+  h0=h
+  h+=.065*math.sin(z0+i*.83) if timber else .022*math.cos(z0+i*.73)
+  b=h+.045
   w=.237 if stone else .096
   block(a,t,-.03,w,w,b,paint if stone or timber else 'steel')
   block(a,t,b-.026,w+.04,w+.04,.047,'tin' if stone else 'dark')
@@ -765,7 +779,7 @@ def divider(z0,z1,h,matName):
    rod((a,t,h),(A,T,h),.054,'tin')
   elif timber:
    for y in [.29,h-.26]:rod((a,t,y),(A,T,y),.038,'log')
-   if t<9:
+   if t<14:
     for j in range(16):
      l=t+(T-t)*j/16;r=l+(T-t)*.056
      H=h+.041*math.sin(4.1*j+z0) if matName=='old' else h
@@ -777,6 +791,7 @@ def divider(z0,z1,h,matName):
    for y in [.26,h-.29]:
     face([(a+.026,t,y),(A+.026,T,y),(A+.026,T,y+.05),(a+.026,t,y+.05)],'steel')
 
+  h=h0
 # Roof centres in the same grid as 92.jpeg (6 px/m). Use secondary strips
 # only where an outline is unclear. Roof pitches and doors are estimates.
 yardRoofs=[
@@ -791,7 +806,7 @@ yardRoofs=[
  (34,-88.1,7.51,4.08,2.24,'77594e','lean'),(34.15,-61.44,6.49,4.86,2.34,'944d49','ridge'),
  (29.81,-47.18,5.19,7.04,2.49,'746764','lean'),(38.1,-38.9,4,5.11,2.16,'7d7462','lean'),
  (37.9,-16.43,6.65,5,2.49,'467e61','ridge'),(37,-5.7,6.25,4.83,2.41,'4b8064','ridge'),
- (37.8,9.3,6,4.85,2.37,'7c7b76','lean'),(21,27.2,14.4,13.1,3.02,'ccc6b6','hip'),
+ (37.8,9.3,6,4.85,2.37,'7c7b76','lean'),
  (21.5,17.74,3.6,17.41,2.57,'4c7654','lean'),(31.3,36.4,6.5,4.48,2.31,'988e78','lean'),
  (39,58.4,10.56,4.74,2.24,'b1a99c','lean'),(37.4,69.46,9.28,5.28,2.51,'857768','lean'),
  (38.5,89.51,8.68,5.76,2.47,'8d8a85','ridge'),(37.46,115.9,9.82,5.16,2.35,'989784','lean'),
@@ -872,6 +887,18 @@ for n,X,Z,poly in doors+[('Каркас у Янгеля',17.6,299.5,[(12.4,294.3
  elif n=="17":storefront()
  elif n=="18":mansard()
  else:make()
+ if n=='16Б':
+  # Low asymmetric right volume and enclosed gable balcony.
+  block(5.52,4.37,.1,3.22,8.74,2.84,'817668',8)
+  face([(3.81,-.32,4.18),(7.52,-.32,3.04),(7.52,9,3.04),(3.81,9,4.18)],'tin',3)
+  face([(3.91,0,2.94),(7.14,0,2.94),(7.14,0,3.05),(3.91,0,4.11)],'old',9)
+  glazing(5.72,0,1.19,1.35,1.25,'w','trim')
+  for a in [-1.46,1.46]:block(a,-.81,3.37,.085,1.48,.93,'log',9)
+  for j in range(3):glazing(-.85+.85*j,-1.47,4.39,.82,.71,'fixed','old')
+  for j in range(7):block(-1.287+j*.429,-1.491,4.27,.042,.069,.86,'old')
+ if n=='15Е':
+  block(0,-.045,2.67,width,.091,.5,'white',7)
+  for t in [-.98,.12]:block(t,-.129,2.38,.14,.123,.14,'tin')
  if n=='30':
   # Small red projecting porch between the arch and the raw garage.
   block(3.43,-.29,.04,2.52,2.12,2.18,'9c4337',9)
@@ -918,22 +945,32 @@ for n,X,Z,poly in doors+[('Каркас у Янгеля',17.6,299.5,[(12.4,294.3
   # Projecting lean-tos, with independent eaves, walls and posts.
   dx,w,d,h,style={
    '22':(2.6,6.43,.78,3.02,'block'),'24':(2.92,4.14,2.65,3.04,'plank'),
-   '16Д':(-1.72,5.63,1.56,2.84,'doors'),'15Г':(-.91,5.34,4.16,3.01,'green'),
+   '16Д':(-5.41,4.92,1.9,2.76,'open'),'15Г':(1.47,6.64,6.38,2.68,'green'),
    '15А':(3.92,4.75,2.35,2.77,'plank'),'16':(-3.06,5.09,2.07,2.69,'open'),
    '13Б':(6.39,5.41,2.26,3.19,'plank'),'11':(4.29,3.37,2.81,2.54,'open')}[n]
   left=dx-w/2;right=dx+w/2
   paint={'block':'918675','plank':'776353','doors':'573b2c','green':'21503d','open':'654432'}[style]
-  if style!='open':
-   block(dx,-d/2,.01,w,d,h,paint,8 if style=='block' else 9)
-  for a in [left,right]:
-   block(a,-d-.04,0,.139,.18,h+.082,'old' if style!='green' else 'green')
-   face([(a,-d,h),(a,0,h),(a,0,h+.66)],paint,9)
-  face([(left-.2,-d-.36,h),(right+.2,-d-.36,h),(right+.2,.21,h+.78),(left-.2,.21,h+.78)],'green' if style=='green' else 'tin',3)
-  block(dx,-d-.35,h-.1,w+.41,.18,.16,'green' if style=='green' else 'dark')
   if style=='green':
-   block(dx,-d-.37,h-.49,w+.42,.21,.53,'29533e')
-   reveal(dx,-d,.09,1.51,2.36,'d','green')
-   for j in [-1,1]:reveal(dx+1.83*j,-d,.8,1.14,1.4,'w','green')
+   for a in [left+.49,right-.49]:
+    block(a,-d/2,.014,.98,d,h,'913e2b',8)
+   for j in [-1,1]:
+    block(dx+j*1.17,-d-.03,.01,2.32,.132,h,'214720',2)
+    for z in [.21,1.23,2.43]:block(dx+j*1.17,-d-.103,z,2.28,.052,.054,'203f20')
+    block(dx+j*.114,-d-.165,1.11,.042,.08,.28,'tin')
+   def pt(a,Y):return (a,Y,h+.38+1.17*(right-a)/w)
+   face([pt(left-.2,-d-.36),pt(right+.2,-d-.36),pt(right+.2,.21),pt(left-.2,.21)],'coal',3)
+   rod(pt(left-.2,-d-.36),pt(right+.2,-d-.36),.065,'dark')
+   for a in [left,right]:
+    face([(a,-d,h),(a,0,h),pt(a,0),pt(a,-d)],'green',9)
+   face([(left,-d-.31,h),(right,-d-.31,h),pt(right,-d-.31),pt(left,-d-.31)],'green')
+  elif style!='open':
+   block(dx,-d/2,.01,w,d,h,paint,8 if style=='block' else 9)
+  if style!='green':
+   for a in [left,right]:
+    block(a,-d-.04,0,.139,.18,h+.082,'old' if style!='green' else 'green')
+    face([(a,-d,h),(a,0,h),(a,0,h+.66)],paint,9)
+   face([(left-.2,-d-.36,h),(right+.2,-d-.36,h),(right+.2,.21,h+.78),(left-.2,.21,h+.78)],'green' if style=='green' else 'tin',3)
+   block(dx,-d-.35,h-.1,w+.41,.18,.16,'green' if style=='green' else 'dark')
   if style=='doors':
    for j in [-1,1]:
     block(dx+j*1.14,-d-.09,.06,2.21,.1,2.46,'6a5b4b')
@@ -1010,4 +1047,4 @@ for screen in bpy.data.screens:
    view.shading.color_type='MATERIAL';view.shading.show_cavity=True
    view.region_3d.view_location=(0,-110,2)
    view.region_3d.view_distance=55
-bpy.ops.wm.save_as_mainfile(filepath=str(Path('Yunosti-v7.blend').resolve()),compress=True)
+bpy.ops.wm.save_as_mainfile(filepath=str(Path('Yunosti-v8.blend').resolve()),compress=True)
