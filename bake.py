@@ -32,6 +32,16 @@ for i,(number,*_) in enumerate(houses):
     draw.rectangle((u,v,u+127,v+47),fill='#1d4676',outline='#e3e3da',width=3)
     draw.text((u+33,v+24),'ЮНОСТИ',fill='white',font=small,anchor='mm')
     draw.text((u+94,v+22),number,fill='white',font=font,anchor='mm')
+# Rectify the sidewalk insert in panorama 9, following its curved edges.
+import numpy as np
+v,u=np.mgrid[0:184,0:608]/np.array([183,607])[:,None,None]
+px=(1-v)*(399+351*u)+v*(370+420*u)
+py=315+(1-v)*(253-20*u+24*u*(1-u))+v*(301-24*u+56*u*(1-u))
+patch=np.asarray(photo.convert('RGB'))[np.rint(py).astype(int),np.rint(px).astype(int)]
+atlas.paste(Image.fromarray(patch),(408,324))
+for l,r,label in [(0,245,"ПРОДУКТЫ"),(255,638,"СОЦИАЛЬНЫЙ   •   ПРОДУКТЫ"),(646,888,"ПАВИЛЬОН")]:
+    draw.rectangle((l,288,r,320),fill='#efe3c9')
+    draw.text(((l+r)//2,304),label,anchor="mm",fill='#913c27' if l<600 else '#247284',font=ImageFont.truetype("DejaVuSans-Bold.ttf",20))
 atlas.save(dest/'93.jpeg',quality=94,subsampling=0)
 packed=Path("houses.bin").read_bytes()
 ground.bake(dest,packed)
