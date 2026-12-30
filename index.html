@@ -1,0 +1,395 @@
+<!doctype html><html lang="ru"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<title>Юности • Братск — 3D</title>
+<style>
+*{box-sizing:border-box;touch-action:none;user-select:none;-webkit-tap-highlight-color:transparent}
+body{margin:0;overflow:hidden;background:#0d171a;color:#fff;font:15px system-ui,Arial,sans-serif}
+canvas{position:fixed;inset:0;width:100%;height:100%;cursor:grab}canvas:active{cursor:grabbing}
+button,select{font:inherit;font-weight:600;cursor:pointer;background:#132024cf;color:inherit;border:1px solid #ffffff36;border-radius:12px;padding:12px 15px;backdrop-filter:blur(16px)}
+select{max-width:185px}#axis{min-width:80px}#pin{font-size:11px;color:#fae3b7;margin-top:3px;letter-spacing:.03em}#buttons{max-width:calc(100vw - 245px)}@media(max-width:730px){#axis,#speed,#where,#back{font-size:12px;padding:8px}#where{width:80px}#place{max-width:175px}}button:hover{background:#324443}button:active{transform:translateY(1px)}
+#hud{position:fixed;inset:18px 22px;pointer-events:none}
+#place{background:#132024cb;padding:13px 17px;border-radius:14px;display:inline-block;backdrop-filter:blur(12px);border:1px solid #ffffff25}
+small{font-size:11px;letter-spacing:.18em;color:#e4d6aa;font-weight:650}
+#title{font-size:20px;font-weight:600;margin-top:3px}
+#buttons{position:absolute;top:0;right:0;display:flex;gap:7px;pointer-events:auto}
+#credits{position:absolute;right:0;bottom:0;font-size:12px;text-shadow:0 1px 5px #000;background:#07121999;padding:5px 9px;border-radius:7px}
+#speed.on,#enter{background:#f9dda4;border-color:#f9dda4;color:#142323}
+#pause{position:fixed;inset:0;display:flex;align-items:flex-end;padding:6vh 5vw;background:linear-gradient(0deg,#08171bed 0%,#07151642 47%,transparent 73%);pointer-events:none}
+#intro{max-width:740px;pointer-events:auto}h1{font-size:clamp(35px,5vw,76px);letter-spacing:-.05em;line-height:1.04;margin:11px 0}
+p{line-height:1.47;margin:10px 0 19px;text-shadow:0 1px 4px #000}
+#enter{min-width:190px;font-size:17px;padding:15px 25px}
+#enter:disabled{opacity:.6;cursor:progress}
+#joy{position:fixed;bottom:28px;left:34px;border-radius:100%;border:2px solid #fffc;width:114px;height:114px;background:#1a222655;display:none}
+#nub{border-radius:100%;width:44px;height:44px;background:white;margin:33px;box-shadow:0 3px 14px #0005}
+#mobile,#turn{display:none}body.play #pause,body:not(.play) #speed,body:not(.play) #back,body:not(.play) #place,body.clean #place,body.clean #buttons{display:none}
+#route{position:fixed;bottom:24px;left:50%;transform:translateX(-50%);width:min(42vw,520px);border-radius:18px;background:#0c1a208c;display:flex;align-items:center;padding:6px 14px;gap:12px;font-size:12px}
+#progress{height:5px;background:#fff6;flex:1;position:relative;border-radius:9px}
+#point{width:12px;height:12px;background:#ffdea4;border:2px solid #192323;position:absolute;top:-3px;border-radius:100%;transform:translateX(-50%)}
+#route[hidden],body:not(.play) #route,body.clean #route{display:none}
+@media(pointer:coarse){body.play #joy{display:block}#mobile{display:block}#desktop,#route{display:none}#hud{inset:12px 14px}button,select{padding:10px;font-size:13px}#title{font-size:15px}#place{padding:8px 11px}#credits{font-size:10px}#intro{max-width:72vw}p{font-size:13px;margin:6px 0 12px}#enter{padding:10px 22px;font-size:15px}h1{margin:5px 0}}
+@media(orientation:portrait){#turn{display:block;position:fixed;inset:0;z-index:8;background:#102021;display:grid;place-items:center;padding:15vw;text-align:center;font-size:22px}}
+#overhead{pointer-events:none}
+#source,#yard{background:#234f50eb}
+@media(max-width:800px){#axis,#speed,#source,#yard,#where,#back{min-width:0;padding:8px 6px;font-size:12px}#buttons{gap:4px;max-width:calc(100vw - 175px);flex-wrap:wrap;justify-content:end}#place{max-width:155px}#where{width:64px}}
+#buttons{flex-wrap:wrap;justify-content:flex-end}
+@media(max-width:980px){#buttons{max-width:calc(100vw - 202px);gap:4px}#buttons>*{font-size:12px;padding:8px;min-width:0}#where{max-width:86px}#place{padding:7px}#title{font-size:15px}}
+</style>
+<canvas id="view"></canvas><canvas id="overhead" hidden></canvas>
+<div id="hud"><div id="place"><small id="label">БРАТСК　 /　 3D</small><div id="title"></div><div id="pin"></div></div>
+<div id="buttons"><button id="mode">Фото</button><button id="source" hidden>Google ⇄</button><button id="yard">Дворы</button><button id="axis">Вдоль улицы</button><button id="speed">Бег</button><select id="where" aria-label="Перейти к месту"><option value="">Место</option></select><button id="back">Пауза</button></div>
+<div id="credits">Панорамы © Яндекс</div></div>
+<div id="route"><span>Мичурина</span><div id="progress"><div id="point"></div></div><span>Янгеля</span></div>
+<div id="joy"><div id="nub"></div></div>
+<div id="pause"><div id="intro"><small>БРАТСК　 /　 3D-ПРОГУЛКА</small><h1>Улица Юности</h1>
+<p id="desktop">WASD — шаг, мышь — обзор, Shift — бег, колесо — приближение.<br>V — фото / 3D, E — дворы сверху, Q — сменить спутник.<br>1 — дом № 18, 2 — перекрёстки, 3 — вдоль улицы, H — скрыть меню, Esc — пауза.</p>
+<p id="mobile">Двигайся джойстиком слева. Проведи пальцем справа, чтобы осмотреться. Два пальца — зум. «Фото» — панорамы. «Дворы» — вид сверху, ⇄ меняет снимок.</p>
+<button id="enter" disabled>Открываю улицу…</button></div></div>
+<div id="turn">Поверни телефон горизонтально</div>
+<script>
+'use strict'
+const $=id=>document.getElementById(id),canvas=$('view'),G=canvas.getContext('webgl2',{alpha:false,antialias:false,preserveDrawingBuffer:true,powerPreference:'high-performance'})
+const data=[{"z":-325,"x":0,"name":"Мичурина","jpg":"0.jpeg","depth":"0.png"},{"z":-325,"x":28,"name":"Мичурина · 28 м","jpg":"1.jpeg","depth":"1.png"},{"z":-325,"x":42,"name":"Мичурина · 42 м","jpg":"2.jpeg","depth":"2.png"},{"z":-297,"x":0,"name":"Юности · около № 34","jpg":"3.jpeg","depth":"3.png"},{"z":-269,"x":0,"name":"Юности · около № 32","jpg":"4.jpeg","depth":"4.png"},{"z":-227,"x":0,"name":"Юности · около № 28","jpg":"5.jpeg","depth":"5.png"},{"z":-199,"x":0,"name":"Юности · около № 21","jpg":"6.jpeg","depth":"6.png"},{"z":-171,"x":0,"name":"Юности · около № 24","jpg":"7.jpeg","depth":"7.png"},{"z":-143,"x":0,"name":"Юности · около № 22","jpg":"8.jpeg","depth":"8.png"},{"z":-110,"x":0,"name":"Юности, 18","jpg":"9.jpeg","depth":"9.png"},{"z":-74,"x":0,"name":"Возле дома № 16","jpg":"10.jpeg","depth":"10.png"},{"z":-46,"x":0,"name":"Юности · около № 16Е","jpg":"11.jpeg","depth":"11.png"},{"z":-18,"x":0,"name":"Юности · около № 15Г","jpg":"12.jpeg","depth":"12.png"},{"z":10,"x":0,"name":"Юности · около № 16В","jpg":"13.jpeg","depth":"13.png"},{"z":46,"x":0,"name":"Участок у № 16А","jpg":"14.jpeg","depth":"14.png"},{"z":74,"x":0,"name":"Юности · около № 15А","jpg":"15.jpeg","depth":"15.png"},{"z":116,"x":0,"name":"Юности · около № 13А","jpg":"16.jpeg","depth":"16.png"},{"z":144,"x":0,"name":"Юности · около № 11","jpg":"17.jpeg","depth":"17.png"},{"z":172,"x":0,"name":"Юности · около № 9","jpg":"18.jpeg","depth":"18.png"},{"z":200,"x":0,"name":"Юности · около № 7","jpg":"19.jpeg","depth":"19.png"},{"z":228,"x":0,"name":"Юности · около № 4","jpg":"20.jpeg","depth":"20.png"},{"z":270,"x":0,"name":"Юности · около № 2Б","jpg":"21.jpeg","depth":"21.png"},{"z":298,"x":0,"name":"Юности · около № 1Б","jpg":"22.jpeg","depth":"22.png"},{"z":312,"x":0,"name":"Юности · около № 1Б","jpg":"23.jpeg","depth":"23.png"},{"z":326,"x":-42,"name":"Янгеля · юг 42 м","jpg":"24.jpeg","depth":"24.png"},{"z":326,"x":-14,"name":"Янгеля · юг 14 м","jpg":"25.jpeg","depth":"25.png"},{"z":326,"x":0,"name":"Янгеля","jpg":"26.jpeg","depth":"26.png"},{"z":326,"x":28,"name":"Янгеля · север 28 м","jpg":"27.jpeg","depth":"27.png"}]
+const touch=matchMedia('(pointer:coarse)').matches
+function fail(t){$('enter').textContent=t;$('enter').disabled=true;document.body.classList.remove('play')}
+if(!G){fail('Нужен WebGL 2');throw Error('WebGL 2')}
+const PI=Math.PI,clamp=(n,a,b)=>Math.max(a,Math.min(n,b)),smooth=v=>(v=clamp(v,0,1),v*v*(3-2*v))
+const main=data.filter(o=>!o.x).sort((a,b)=>a.z-b.z),forks=[-325,-74,46,326].map(z=>data.filter(o=>o.z===z).sort((a,b)=>a.x-b.x)).filter(r=>r.length>1)
+const spots=[[-110,0,'Юности, 18'],[-325,0,'Мичурина'],[-74,0,'У дома 16'],[46,0,'У дома 16А'],[326,0,'Янгеля']]
+const doors=[["1", -19.85, 265.55, [[-26.2, 261.7], [-13.7, 261.5], [-13.5, 269.6], [-25.4, 269.6], [-26.2, 261.7]]], ["1Б", -19.85, 294.8, [[-26.4, 289.5], [-13.6, 289.7], [-13.3, 300.0], [-26.1, 300.1], [-26.4, 289.5]]], ["1А", -18.35, 281.35, [[-24.3, 276.6], [-13.3, 276.2], [-12.4, 285.8], [-23.8, 286.5], [-24.3, 276.6]]], ["2", 18.3, 252.7, [[11.0, 244.5], [25.2, 244.1], [25.6, 261.0], [11.4, 261.3], [11.0, 244.5]]], ["2Б", 18.1, 270.9, [[10.9, 262.9], [24.8, 262.7], [25.3, 269.1], [21.8, 269.1], [22.2, 278.9], [11.5, 279.1], [11.6, 272.4], [14.4, 271.6], [14.0, 266.4], [11.2, 267.2], [10.9, 262.9]]], ["3", -22.95, 234.0, [[-28.7, 230.1], [-16.9, 229.7], [-16.9, 238.3], [-29.0, 238.1], [-28.7, 230.1]]], ["4", 17.6, 234.0, [[12.2, 229.6], [23.0, 229.7], [23.0, 238.4], [12.3, 238.3], [12.2, 229.6]]], ["5", -21.55, 209.85, [[-25.8, 205.5], [-17.3, 205.5], [-17.3, 214.2], [-25.8, 214.2], [-25.8, 205.5]]], ["6", 18.2, 208.45, [[13.0, 204.7], [23.3, 204.6], [23.4, 212.1], [13.1, 212.3], [13.0, 204.7]]], ["7", -20.95, 193.1, [[-26.0, 187.5], [-16.1, 187.3], [-15.9, 198.7], [-25.8, 198.9], [-26.0, 187.5]]], ["8", 16.85, 190.05, [[10.5, 180.6], [23.1, 180.6], [23.2, 199.5], [10.5, 199.5], [10.5, 180.6]]], ["9", -21.3, 169.85, [[-26.5, 164.6], [-16.4, 164.3], [-16.1, 175.1], [-26.2, 175.4], [-26.5, 164.6]]], ["10", 19.3, 166.55, [[12.5, 160.7], [26.2, 160.8], [26.1, 172.4], [12.4, 172.3], [12.5, 160.7]]], ["11", -20.5, 153.05, [[-25.3, 148.0], [-15.9, 147.8], [-15.7, 158.2], [-25.2, 158.3], [-25.3, 148.0]]], ["12", 20.85, 153.65, [[14.4, 149.0], [27.5, 149.3], [27.3, 158.3], [14.2, 158.0], [14.4, 149.0]]], ["13А", -20.2, 109.9, [[-25.1, 104.2], [-15.2, 104.3], [-15.3, 115.6], [-25.2, 115.6], [-25.1, 104.2]]], ["13", -20.55, 130.75, [[-26.3, 124.7], [-15.1, 124.5], [-14.8, 136.7], [-26.0, 137.0], [-26.3, 124.7]]], ["13Б", -19.45, 92.3, [[-25.5, 82.3], [-13.2, 82.5], [-13.5, 102.3], [-25.7, 102.2], [-25.5, 82.3]]], ["14Б", 16.9, 87.95, [[11.8, 80.9], [22.0, 81.0], [21.9, 95.0], [11.8, 95.0], [11.8, 80.9]]], ["14", 17.95, 129.8, [[13.1, 124.8], [22.5, 124.5], [22.8, 134.8], [13.4, 135.1], [13.1, 124.8]]], ["15Д", -22.9, -35.45, [[-28.0, -40.8], [-18.0, -41.0], [-17.8, -30.1], [-27.8, -29.9], [-28.0, -40.8]]], ["15Е", -26.75, -58.5, [[-37.8, -64.4], [-15.7, -64.4], [-15.7, -52.6], [-37.8, -52.6], [-37.8, -64.4]]], ["15Г", -23.25, -13.75, [[-29.1, -18.7], [-17.6, -18.9], [-17.4, -8.8], [-28.9, -8.6], [-29.1, -18.7]]], ["15В", -22.65, 6.15, [[-28.2, 1.1], [-17.6, 0.6], [-17.1, 11.2], [-27.7, 11.7], [-28.2, 1.1]]], ["15Б", -23.55, 29.7, [[-29.5, 24.4], [-17.4, 24.8], [-17.7, 35.0], [-29.7, 34.6], [-29.5, 24.4]]], ["15А", -20.55, 66.4, [[-24.5, 59.9], [-16.7, 59.8], [-16.6, 72.9], [-24.4, 73.0], [-24.5, 59.9]]], ["15", -21.7, -89.0, [[-26.2, -93.4], [-17.3, -93.5], [-17.2, -84.7], [-26.1, -84.5], [-26.2, -93.4]]], ["16Г", 16.9, -11.6, [[10.2, -17.8], [23.3, -18.1], [23.6, -5.4], [10.4, -5.1], [10.2, -17.8]]], ["16Д", 16.65, -30.35, [[10.6, -36.0], [22.6, -36.2], [22.7, -24.7], [10.7, -24.5], [10.6, -36.0]]], ["16", 18.75, -88.25, [[11.9, -93.4], [25.4, -93.6], [25.6, -83.1], [12.1, -82.9], [11.9, -93.4]]], ["16А", 17.1, 62.05, [[9.5, 56.8], [24.6, 56.7], [24.7, 67.3], [9.6, 67.4], [9.5, 56.8]]], ["16Е", 17.9, -54.8, [[12.4, -60.1], [23.3, -60.2], [23.4, -49.5], [12.5, -49.4], [12.4, -60.1]]], ["16В", 17.9, 6.7, [[11.2, 1.0], [24.7, 1.1], [24.7, 12.4], [11.1, 12.3], [11.2, 1.0]]], ["17", -22.9, -117.7, [[-30.2, -129.5], [-15.7, -129.6], [-15.6, -105.9], [-30.1, -105.8], [-30.2, -129.5]]], ["18", 18.2, -109.6, [[11.5, -117.4], [25.6, -117.3], [25.6, -101.8], [10.8, -102.3], [11.5, -117.4]]], ["20", 19.25, -131.45, [[14.1, -136.7], [24.4, -137.0], [24.5, -126.2], [14.0, -125.9], [14.1, -136.7]]], ["21", -21.2, -189.35, [[-22.6, -205.8], [-13.0, -205.9], [-12.7, -172.9], [-29.5, -172.8], [-29.7, -191.6], [-22.5, -191.6], [-22.6, -205.8]]], ["22", 15.85, -148.05, [[9.0, -155.6], [22.7, -155.5], [22.7, -140.5], [9.0, -140.6], [9.0, -155.6]]], ["24", 19.85, -173.25, [[11.2, -178.5], [28.2, -179.0], [28.5, -168.0], [11.5, -167.5], [11.2, -178.5]]], ["28", 19.65, -229.8, [[12.8, -235.4], [26.1, -235.8], [26.5, -224.2], [13.1, -223.8], [12.8, -235.4]]], ["30", 17.25, -245.85, [[9.6, -253.4], [25.1, -253.3], [24.9, -238.3], [9.4, -238.5], [9.6, -253.4]]], ["32", 17.35, -266.85, [[8.9, -271.6], [25.3, -272.4], [25.8, -262.1], [9.4, -261.3], [8.9, -271.6]]], ["34", 18.0, -292.3, [[8.7, -298.5], [27.4, -298.3], [27.2, -286.1], [11.7, -286.3], [11.8, -293.6], [8.6, -293.6], [8.7, -298.5]]], ["35", -29.75, -279.0, [[-45.3, -286.7], [-13.9, -286.1], [-14.2, -271.3], [-45.6, -271.9], [-45.3, -286.7]]], ["36А", 25.65, -315.4, [[16.9, -318.1], [34.2, -318.6], [34.4, -312.6], [17.0, -312.2], [16.9, -318.1]]], ["36", 16.85, -306.15, [[11.2, -311.6], [23.0, -311.0], [22.5, -300.7], [10.7, -301.3], [11.2, -311.6]]]]
+const all=spots.concat(data.filter(p=>!spots.some(([z,x])=>p.x===x&&p.z===z)).map(p=>[p.z,p.x,p.name]))
+for(let [n,X,Z] of doors){
+ const p=main.reduce((a,b)=>Math.abs(a.z-Z)<Math.abs(b.z-Z)?a:b)
+ const angle=Math.atan2(Z-p.z,X)
+ all.push([p.z,0,'К дому № '+n,n==='18'?0:angle])
+}
+let section
+all.forEach((v,i)=>{
+ if(i===0||i===5||i===data.length){
+  section=document.createElement('optgroup')
+  section.label=i===0?'Быстрый переход':i===5?'Точки съёмки':'Дома на Юности'
+  $('where').append(section)
+ }
+ section.append(new Option(v[2],String(i)))
+})
+function shader(t,src){let h=G.createShader(t);G.shaderSource(h,'#version 300 es\nprecision highp float;\n'+src);G.compileShader(h);if(!G.getShaderParameter(h,G.COMPILE_STATUS))throw Error(G.getShaderInfoLog(h));return h}
+function program(v,f){let p=G.createProgram();G.attachShader(p,shader(G.VERTEX_SHADER,v));G.attachShader(p,shader(G.FRAGMENT_SHADER,f));G.linkProgram(p);if(!G.getProgramParameter(p,G.LINK_STATUS))throw Error(G.getProgramInfoLog(p));return p}
+const world=program(`
+layout(location=0) in vec2 uv;
+uniform sampler2D radial;
+uniform vec2 facing,tilt,offset,focal;
+out vec2 st;
+void main(){
+ float a=(uv.x-.125)*6.28318530718;
+ float slope=(336.-uv.y*768.)*.00153398079;
+ float sampled=textureLod(radial,uv,0.).r;
+ float horizon=textureLod(radial,vec2(uv.x,.426),0.).r;
+ float eaves=textureLod(radial,vec2(uv.x,.348),0.).r;
+ float mid=textureLod(radial,vec2(uv.x,.51),0.).r;
+ float fixedRadius=.45*horizon+.34*eaves+.21*mid;
+ float horizontal=.0;
+ for(int k=-3;k<=3;k++){
+  horizontal+=textureLod(radial,vec2(uv.x+float(k)*.0032,.438),0.).r;
+ }
+ fixedRadius=mix(fixedRadius,horizontal/7.,.69);
+ float ground=smoothstep(.16,.486,-slope);
+ float inverseRadius=mix(mix(fixedRadius,sampled,.19),sampled,ground);
+ // Preserve photograph proportions while normalizing the estimated source height.
+ const float eye=1.70;
+ float r=eye/2.58*4.25/max(.04,inverseRadius);
+ vec2 p=vec2(cos(a),sin(a))*r;
+ float lock=1.-smoothstep(.39,.507,max(slope,-slope*.76));
+ p-=offset*lock*(eye/2.58);
+ vec3 q=vec3(dot(p,vec2(-facing.y,facing.x)),slope*r,dot(p,facing));
+ vec2 yz=vec2(dot(q.yz,vec2(tilt.x,-tilt.y)),dot(q.yz,tilt.yx));
+ gl_Position=vec4(vec2(q.x,yz.x)*focal,yz.y*1.001-.16,yz.y);
+ st=uv;
+}`,`in vec2 st;uniform sampler2D photo;out vec4 color;void main(){color=texture(photo,st);}`)
+function uniform(p,n){return G.getUniformLocation(p,n)}
+const U=Object.fromEntries(['radial','photo','facing','tilt','offset','focal'].map(n=>[n,uniform(world,n)]))
+const quad=program(`out vec2 st;void main(){st=vec2((gl_VertexID<<1)&2,gl_VertexID&2);gl_Position=vec4(st*2.-1.,0.,1.);}`,`
+in vec2 st;uniform sampler2D first,second;uniform float amount;out vec4 color;
+void main(){vec3 a=texture(first,st).rgb;vec3 b=texture(second,st).rgb;
+color=vec4(sqrt(mix(a*a,b*b,amount)),1.);}`)
+const mixU=uniform(quad,'amount')
+G.useProgram(quad);G.uniform1i(uniform(quad,'first'),0);G.uniform1i(uniform(quad,'second'),1)
+G.useProgram(world);G.uniform1i(U.photo,0);G.uniform1i(U.radial,1)
+const mesh=G.createVertexArray();G.bindVertexArray(mesh)
+const W=touch?512:768,H=touch?96:144
+const uv=new Float32Array((W+1)*(H+1)*2),idx=new Uint32Array(W*H*6)
+for(let j=0,k=0;j<=H;j++)for(let i=0;i<=W;i++){
+ let n=j*(W+1)+i;uv[2*n]=i/W;uv[2*n+1]=j/H
+ if(i<W&&j<H){idx.set([n,n+W+1,n+1,n+1,n+W+1,n+W+2],k);k+=6}
+}
+G.bindBuffer(G.ARRAY_BUFFER,G.createBuffer());G.bufferData(G.ARRAY_BUFFER,uv,G.STATIC_DRAW)
+G.enableVertexAttribArray(0);G.vertexAttribPointer(0,2,G.FLOAT,false,0,0)
+G.bindBuffer(G.ELEMENT_ARRAY_BUFFER,G.createBuffer());G.bufferData(G.ELEMENT_ARRAY_BUFFER,idx,G.STATIC_DRAW);G.bindVertexArray(null)
+function texture(img,kind){
+ const t=G.createTexture();G.bindTexture(G.TEXTURE_2D,t)
+ G.texParameteri(G.TEXTURE_2D,G.TEXTURE_WRAP_S,img?G.REPEAT:G.CLAMP_TO_EDGE)
+ G.texParameteri(G.TEXTURE_2D,G.TEXTURE_WRAP_T,G.CLAMP_TO_EDGE)
+ G.texParameteri(G.TEXTURE_2D,G.TEXTURE_MIN_FILTER,kind==='rgb'?G.LINEAR_MIPMAP_LINEAR:G.LINEAR)
+ G.texParameteri(G.TEXTURE_2D,G.TEXTURE_MAG_FILTER,G.LINEAR)
+ if(img){
+  G.pixelStorei(G.UNPACK_COLORSPACE_CONVERSION_WEBGL,G.NONE)
+  G.texImage2D(G.TEXTURE_2D,0,G.RGBA,G.RGBA,G.UNSIGNED_BYTE,img)
+  if(kind==='rgb')G.generateMipmap(G.TEXTURE_2D)
+ }else G.texImage2D(G.TEXTURE_2D,0,G.RGBA,canvas.width,canvas.height,0,G.RGBA,G.UNSIGNED_BYTE,null)
+ return t
+}
+const targets=[]
+let x=-3.3,z=-110,yaw=0,pitch=.135,zoom=1,dirty=true,active=false,rush=false,keys={},sx=0,sy=0,velX=0,velZ=0,last=0,cycle=0,ready=false
+function resize(){
+ let scale=Math.min(touch?1.55:2,devicePixelRatio,(touch?1600:2880)/innerWidth)
+ canvas.width=Math.round(innerWidth*scale);canvas.height=Math.round(innerHeight*scale)
+ G.viewport(0,0,canvas.width,canvas.height)
+ for(let t of targets){G.deleteTexture(t.img);G.deleteRenderbuffer(t.d);G.deleteFramebuffer(t.f)}
+ targets.length=0
+ for(let i=0;i<2;i++){
+  const img=texture(),f=G.createFramebuffer(),d=G.createRenderbuffer()
+  G.bindFramebuffer(G.FRAMEBUFFER,f);G.framebufferTexture2D(G.FRAMEBUFFER,G.COLOR_ATTACHMENT0,G.TEXTURE_2D,img,0)
+  G.bindRenderbuffer(G.RENDERBUFFER,d);G.renderbufferStorage(G.RENDERBUFFER,G.DEPTH_COMPONENT16,canvas.width,canvas.height);G.framebufferRenderbuffer(G.FRAMEBUFFER,G.DEPTH_ATTACHMENT,G.RENDERBUFFER,d)
+  targets.push({img,f,d})
+ }
+ G.bindFramebuffer(G.FRAMEBUFFER,null);dirty=true
+}
+resize();onresize=resize
+function fetchImage(url){return new Promise((ok,no)=>{const a=new Image;a.onload=()=>ok(a);a.onerror=no;a.src=url})}
+const cache=new Map()
+function load(o){
+ if(!o||cache.has(o))return
+ const item={};cache.set(o,item)
+ Promise.all([fetchImage(o.jpg),fetchImage(o.depth)]).then(([a,b])=>{
+  if(cache.get(o)!==item)return
+  item.rgb=texture(a,'rgb');item.dep=texture(b,'depth');dirty=true
+ }).catch(()=>fail('Ошибка загрузки снимка'))
+}
+function bind(unit,t){G.activeTexture(G.TEXTURE0+unit);G.bindTexture(G.TEXTURE_2D,t)}
+function renderNode(o,i,approach){
+ const item=cache.get(o)
+ G.bindFramebuffer(G.FRAMEBUFFER,targets[i].f)
+ G.clear(G.COLOR_BUFFER_BIT|G.DEPTH_BUFFER_BIT)
+ bind(0,item.rgb);bind(1,item.dep)
+ let dx=x-o.x,dz=z-o.z,len=Math.hypot(dx,dz),scale=.064+.69*Math.tanh(len*.78)/Math.max(len,.001)
+ G.uniform2f(U.offset,dx*(scale+.045*approach),dz*scale)
+ G.drawElements(G.TRIANGLES,idx.length,G.UNSIGNED_INT,0)
+}
+function bracket(path,v,axis){
+ let k=path.findIndex(n=>n[axis]>=v)
+ if(k<0)k=path.length-1
+ const a=path[Math.max(0,k-1)],b=path[k]
+ return [a,b,a===b?0:clamp((v-a[axis])/(b[axis]-a[axis]),0,1),path[k-2],path[k+1]]
+}
+function sample(){
+ const side=forks.find(r=>Math.abs(z-r[0].z)<Math.abs(x)&&Math.abs(z-r[0].z)<3&&x>=r[0].x&&x<=r.at(-1).x)
+ return side?bracket(side,x,'x'):bracket(main,z,'z')
+}
+let idle=0,settle=0
+// Orthophoto strips are aligned with the street, six pixels per metre.
+const layers=[["Google", "90.jpeg"], ["Esri", "91.jpeg"], ["Яндекс", "92.jpeg"]], overhead=$('overhead'), ctx=overhead.getContext('2d')
+let yard=false, layer=2, streetZoom=1, mapZoom=1
+const aerial=layers.map(([label,src])=>{
+ const photo=new Image()
+ photo.onload=()=>dirty=true
+ photo.onerror=()=>fail('Не загрузился снимок '+label)
+ photo.src=src
+ return photo
+})
+function footprint(X,Z){
+ return doors.some(([,cx,cz,p])=>{
+  let inside=false
+  for(let i=1;i<p.length;i++){
+   const [a,b]=p[i-1],[c,d]=p[i]
+   if((a>X)!=(c>X)&&Z<b+(d-b)*(X-a)/(c-a))inside=!inside
+  }
+  return inside
+ })
+}
+function switchView(){
+ yard=!yard
+ if(yard&&!streetFree(x,z))x=Math.sign(x)*5
+ if(yard){
+  streetZoom=zoom;zoom=mapZoom
+ }else{
+  mapZoom=zoom;zoom=streetZoom
+  if(!free(x,z)){yaw=x<0?PI:0;x=Math.sign(x)*5;pitch=-.09}
+ }
+ velX=velZ=0
+ overhead.hidden=!yard;$('mode').hidden=yard
+ $('yard').textContent=yard?'На улицу':'Дворы'
+ $('source').hidden=!yard
+ $('label').textContent=yard?'БРАТСК　 /　 СПУТНИК':solid?'БРАТСК / 3D':'БРАТСК　 /　 360°'
+ $('credits').textContent='Панорамы © Яндекс'
+ dirty=true
+}
+function changeLayer(){
+ if(!yard)return
+ layer=(layer+1)%layers.length
+ dirty=true
+}
+$('yard').onclick=switchView
+$('source').onclick=changeLayer
+function drawYard(){
+ const im=aerial[layer], name=layers[layer][0]
+ if(!im.naturalWidth)return
+ const w=canvas.width,h=canvas.height
+ if(overhead.width!==w||overhead.height!==h){overhead.width=w;overhead.height=h}
+ const ppm=Math.max(w/103,h/60)*zoom
+ const left=clamp(z-w/ppm/2,-360,360-w/ppm)
+ const top=clamp(x+h/ppm/2,-64+h/ppm,64)
+ ctx.imageSmoothingQuality='high'
+ ctx.drawImage(im,(360+left)*6,(64-top)*6,w*6/ppm,h*6/ppm,0,0,w,h)
+ ctx.save()
+ ctx.translate((z-left)*ppm,(top-x)*ppm)
+ ctx.rotate(yaw)
+ const unit=clamp(h/540,.82,2)
+ ctx.scale(unit,unit)
+ ctx.fillStyle='#ffde99';ctx.strokeStyle='#152a30';ctx.lineWidth=2
+ ctx.shadowColor='#0009';ctx.shadowBlur=6
+ ctx.beginPath();ctx.moveTo(0,-16);ctx.lineTo(10,10);ctx.lineTo(0,6);ctx.lineTo(-10,10);ctx.closePath();ctx.fill();ctx.stroke()
+ ctx.restore()
+ const dist=([,a,b])=>Math.hypot(a-x,b-z)
+ const nearest=doors.reduce((a,b)=>dist(a)<dist(b)?a:b)
+ $('title').textContent='Рядом с № '+nearest[0]
+ $('pin').textContent=name+'　·　'+Math.round(Math.abs(x))+' м от оси улицы'
+ $('source').textContent=name+' ⇄'
+ $('credits').textContent='Снимок © '+name+'　·　Север на 4° левее вертикали'
+ $('point').style.left=((z+325)/651*100)+'%'
+ dirty=false
+}
+
+/*MODEL*/
+function draw(){
+ if(yard)return drawYard()
+ if(solid)return streetDraw()
+ let [a,b,v,l,r]=sample()
+ let gap=Math.hypot(a.x-b.x,a.z-b.z)
+ let m=smooth(.5+(v-.5)*gap/3.3)
+ if(gap===0)m=0
+ m=m+(Number(v>.5)-m)*smooth(settle)
+ const want=new Set([a,b,l,r].filter(Boolean))
+ if(v>.55){load(b);load(a)}else{load(a);load(b)}
+ for(let o of [a,b])if(o.x===0)for(let f of forks)if(f[0].z===o.z)for(let n of f)if(Math.abs(n.x)<=28)want.add(n)
+ for(let o of want)load(o)
+ for(const [o,t] of cache)if(!want.has(o)){if(t.rgb){G.deleteTexture(t.rgb);G.deleteTexture(t.dep)}cache.delete(o)}
+ if(!cache.get(a).rgb||!cache.get(b).rgb){
+  if(m===0&&cache.get(a).rgb)b=a
+  else if(m===1&&cache.get(b).rgb)a=b
+  else return
+ }
+ const approach=smooth((Math.abs(x)-1)/6.8)*smooth(Math.sign(x)*Math.cos(yaw))*Number(a.x===0&&b.x===0)
+ const aspect=canvas.width/canvas.height,ys=Math.min(.426,.97/aspect)/(zoom*(1+.68*approach))
+ let ang=Math.atan(ys)
+ pitch=clamp(pitch,ang-.493,.415-ang)
+ const tilt=clamp(pitch-.126*approach,ang-.493,.415-ang)
+ G.enable(G.DEPTH_TEST);G.depthFunc(G.LEQUAL);G.useProgram(world);G.bindVertexArray(mesh)
+ G.uniform2f(U.facing,Math.cos(yaw),Math.sin(yaw));G.uniform2f(U.tilt,Math.cos(tilt),Math.sin(tilt));G.uniform2f(U.focal,1/(ys*aspect),1/ys)
+ const solo=m<=.001||m>=.999
+ renderNode(m>=.999?b:a,0,approach);if(!solo)renderNode(b,1,approach)
+ G.bindVertexArray(null);G.bindFramebuffer(G.FRAMEBUFFER,null);G.disable(G.DEPTH_TEST);G.useProgram(quad)
+ bind(0,targets[0].img);bind(1,targets[solo?0:1].img);G.uniform1f(mixU,m);G.drawArrays(G.TRIANGLES,0,3)
+ $('title').textContent=(v>.5?b:a).name
+ const compass=['С','СВ','В','ЮВ','Ю','ЮЗ','З','СЗ'][(Math.round((yaw+.0698)*4/PI)%8+8)%8]
+ $('pin').textContent=compass+'　·　'+Math.round(z+325)+' м по улице'
+ $('point').style.left=((z+325)/651*100)+'%'
+ if(!ready){$('enter').disabled=false;$('enter').textContent='Начать прогулку';ready=true}
+ dirty=false
+}
+function free(X,Z){
+ if(yard)return streetFree(X,Z)
+ if(solid)return streetFree(X,Z)
+ if(Math.abs(X)>7.8)return false
+ if(Z>=main[0].z&&Z<=main.at(-1).z&&Math.abs(X)<=7.8)return true
+ return forks.some(f=>Math.abs(Z-f[0].z)<=2.9&&X>=f[0].x&&X<=f.at(-1).x)
+}
+function axis(){
+ yaw=z>318?1.5*PI:z< -318?PI*.5:Math.sin(yaw)>.86?1.5*PI:.5*PI
+ pitch=-.055;zoom=1;dirty=true
+}
+$('axis').onclick=axis
+function jump(i){
+ const p=all[i];if(!p)return
+ if(solid&&!yard&&(i===0||doors[i-data.length]?.[0]==="18")){x=-3.3;z=-110;yaw=0;pitch=.135;zoom=1;velX=velZ=0;dirty=true;return}
+ if((solid||yard)&&i>=data.length){
+  const [,X,Z]=doors[i-data.length]
+  x=Math.sign(X)*4.5;z=Z;pitch=.07;zoom=1;yaw=X>0?0:PI;velX=velZ=0;dirty=true;return
+ }
+ z=p[0];x=solid&&!yard?clamp(p[1],-6,6):p[1];pitch=.008;yaw=p[3]??(z===326?PI:0);zoom=1;velX=velZ=0;dirty=true
+}
+function reset(){keys={};sx=sy=velX=velZ=0;$('nub').style.transform='none';stick=null;points.clear()}
+function pause(){
+ active=false;reset();document.body.classList.remove('play','clean');$('enter').textContent='Продолжить'
+ if(document.pointerLockElement)document.exitPointerLock()
+}
+function play(){
+ if(!ready)return
+ active=true;document.body.classList.add('play');dirty=true
+ if(!touch)try{canvas.requestPointerLock?.()?.catch(()=>{})}catch{}
+}
+const points=new Map()
+let stick=null
+function look(dx,dy){yaw+=dx*.0026/zoom;if(!yard)pitch-=dy*.0016/zoom;dirty=true}
+function stickMove(e){
+ const r=$('joy').getBoundingClientRect(),a=e.clientX-r.left-r.width/2,b=e.clientY-r.top-r.height/2,k=Math.max(40,Math.hypot(a,b))
+ sx=a/k;sy=b/k;$('nub').style.transform='translate('+sx*36+'px,'+sy*36+'px)'
+}
+$('joy').onpointerdown=e=>{if(stick===null){stick=e.pointerId;$('joy').setPointerCapture(stick);stickMove(e)}}
+$('joy').onpointermove=e=>{if(stick===e.pointerId)stickMove(e)}
+$('joy').onlostpointercapture=$('joy').onpointerup=$('joy').onpointercancel=e=>{if(stick===e.pointerId){stick=null;sx=sy=0;$('nub').style.transform='none'}}
+canvas.onpointerdown=e=>{if(!active||document.pointerLockElement)return;canvas.setPointerCapture(e.pointerId);points.set(e.pointerId,[e.clientX,e.clientY])}
+canvas.onpointermove=e=>{
+ if(!active)return
+ if(document.pointerLockElement){look(e.movementX,e.movementY);return}
+ let t=points.get(e.pointerId);if(!t)return
+ let q=[e.clientX,e.clientY]
+ if(points.size===1){const a=e.pointerType==='touch'?-1.85:1;look((q[0]-t[0])*a,(q[1]-t[1])*a)}
+ else{let b=[...points.values()].find(p=>p!==t),dist=k=>Math.hypot(b[0]-k[0],b[1]-k[1]);zoom=clamp(zoom*dist(q)/Math.max(1,dist(t)),1,2.4);dirty=true}
+ points.set(e.pointerId,q)
+}
+canvas.onpointerup=canvas.onlostpointercapture=canvas.onpointercancel=e=>points.delete(e.pointerId)
+canvas.onwheel=e=>{e.preventDefault();zoom=clamp(zoom*Math.exp(-e.deltaY*.0011),1,2.4);dirty=true}
+$('where').onchange=e=>{if(e.target.value!=='')jump(+e.target.value);e.target.value='';e.target.blur()}
+$('speed').onclick=()=>{rush=!rush;$('speed').classList.toggle('on',rush);$('speed').textContent=rush?'Шаг':'Бег'}
+$('enter').onclick=play;$('back').onclick=pause
+document.onpointerlockchange=()=>{if(!document.pointerLockElement&&active)pause()}
+document.onvisibilitychange=()=>{if(document.hidden&&active)pause()}
+onblur=()=>reset()
+onkeydown=e=>{
+ if(e.repeat)return
+ if(e.target.tagName==='SELECT')return; if(!active){if(e.code==='Enter'||e.code==='Space'){e.preventDefault();play()}return}
+ keys[e.code]=1
+ if(e.code==='Escape')pause()
+ if(e.code==='KeyV')toggleMode()
+ if(e.code==='KeyE')switchView()
+ if(e.code==='KeyQ')changeLayer()
+ if(e.code==='Digit1')jump(0)
+ if(e.code==='Digit3')axis()
+ if(e.code==='Digit2')jump(1+cycle++%4)
+ if(e.code==='KeyH')document.body.classList.toggle('clean')
+ if(e.code==='KeyF')document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen?.()
+ if(e.code==='KeyR'){zoom=1;pitch=.008;dirty=true}
+}
+onkeyup=e=>keys[e.code]=0
+function frame(now){
+ const dt=clamp((now-last)/1000,0,.065);last=now
+ if(active){
+  let key=k=>keys[k]||0,dx=key('ArrowRight')-key('ArrowLeft'),dy=key('ArrowDown')-key('ArrowUp')
+  if(dx||dy)look(dx*dt*640,dy*dt*530)
+  const f=key('KeyW')-key('KeyS')-sy,r=key('KeyD')-key('KeyA')+sx,rate=(rush||keys.ShiftLeft?5.4:1.75)/Math.max(1,Math.hypot(f,r))
+  let gain=1-Math.exp(-dt*17)
+  velX+=((f*Math.cos(yaw)-r*Math.sin(yaw))*rate-velX)*gain
+  velZ+=((f*Math.sin(yaw)+r*Math.cos(yaw))*rate-velZ)*gain
+  if(Math.abs(velX)+Math.abs(velZ)>.002){
+   let X=x+velX*dt,Z=z+velZ*dt
+   if(free(X,z))x=X
+   if(free(x,Z))z=Z
+   dirty=true
+  }
+ }
+ if(Math.abs(velX)+Math.abs(velZ)>.01)idle=0;else idle+=dt
+ let next=clamp(settle+(idle>.28?dt*2.7:-dt*4.8),0,1)
+ if(next!==settle){dirty=true;settle=next}
+ if(dirty)draw()
+ requestAnimationFrame(frame)
+}
+canvas.onwebglcontextlost=e=>{e.preventDefault();fail('Перезапусти приложение')}
+requestAnimationFrame(frame)
+</script></html>
