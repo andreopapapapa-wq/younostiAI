@@ -2,7 +2,7 @@
 from PIL import Image,ImageDraw,ImageFilter
 import numpy as np
 import random,math
-def bake(dest,packed):
+def bake(dest,packed,nodes):
     rng=np.random.default_rng(42);r=random.Random(18)
     w,h=1024,4096
     def noise(s):
@@ -80,5 +80,28 @@ def bake(dest,packed):
         for z in [-296.4,-296.23,-296.14,-199.1,-110.9,-36.4,65,191]:
             x=r.uniform(4.53,5.63)
             d.ellipse([xy(x-.09,z-.088),xy(x+.13,z+.094)],fill=73)
+        # Register high-frequency luminance from the supplied road panoramas.
+        # Only the central carriageway is sampled, excluding the camera footprint.
+        pixels=np.array(tile,dtype='f')
+        weight=np.zeros((4096,128),'f')
+        detail=weight.copy()
+        for station in nodes:
+            if station['x']:continue
+            base=station['z']+328-strip*164
+            lo=max(0,int((base-14)*4096/164));hi=min(4096,int((base+14)*4096/164))
+            if lo>=hi:continue
+            img=np.asarray(Image.open(dest/station['jpg']).convert('L'))
+            z=np.arange(lo,hi)[:,None]*164/4096-base
+            x=(np.arange(128)[None,:]-64)*24/512
+            radius=np.maximum(.1,np.hypot(x,z))
+            u=np.rint(512+651.899*np.arctan2(z,x)).astype(int)%4096
+            v=np.minimum(767,np.rint(336+651.899*1.69/radius).astype(int))
+            scale=np.clip((radius-3.1)/1.8,0,1)*np.clip((14-radius)/5,0,1)*np.clip((2.83-abs(x))/.48,0,1)
+            surface=img[v,u].astype('f')
+            trend=np.asarray(Image.fromarray(surface.astype('uint8')).filter(ImageFilter.GaussianBlur(12)))
+            detail[lo:hi]+=scale*np.clip((surface-trend)*1.32,-49,48)
+            weight[lo:hi]+=scale
+        pixels[:,192:320]+=detail/np.maximum(weight,1)
+        tile=Image.fromarray(np.clip(pixels,0,255).astype('uint8'))
         wear.paste(tile,(512*strip,0))
     Image.merge("RGB",(shade,wear,wear)).save(dest/'95.jpeg',quality=95,subsampling=0)
