@@ -131,7 +131,7 @@ void main(){
    vec3 path=texture(asphalt,vec2(.5+sin(p.z*.71)*.098,p.x*.012)).rgb;
    vec3 lawn=texture(asphalt,vec2(.835+.055*sin(p.z*.3),p.x*.009)).rgb;
    rgb=mix(path,lawn,smoothstep(7.23,7.88,lane));
-   if(p.z<321.)rgb=mix(base,rgb,smoothstep(316.,319.,p.z));
+   if(p.z<321.)rgb=mix(base,rgb,smoothstep(318.9,320.8,p.z));
    if(p.z>333.&&p.z<345.&&abs(p.x)<24.)rgb=path*1.14;
   }
   if(p.z< -318.||abs(p.x)>8.1&&min(abs(p.z+74.),abs(p.z-46.))<7.){
