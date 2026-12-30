@@ -1,4 +1,6 @@
 """Generate local materials and a plan when the original APK is absent."""
+import ast
+from pathlib import Path
 import numpy as np
 from PIL import Image,ImageDraw,ImageFont
 
@@ -45,10 +47,19 @@ def materials(dest,atlas,packed):
     d=ImageDraw.Draw(plan)
     def pt(x,z):return (round(6*(360+z)),round(6*(64-x)))
     for z in (-325,-74,46,326):
-        d.line([pt(-64,z),pt(64,z)],'#e5decc',112 if z==326 else 54)
+        d.line([pt(0 if z==46 else -64,z),pt(64,z)],'#e5decc',112 if z==326 else 54)
     d.line([pt(0,-360),pt(0,326)],'#d7c8ac',98)
     d.line([pt(0,-360),pt(0,326)],'#faf5e8',38)
     d.line([pt(5.2,-320),pt(5.2,316)],'#fff9e6',9)
+    # Reuse the frontage station intervals from the street mesh.
+    source=Path(__file__).with_name('street.js').read_text()
+    survey=ast.literal_eval(source.split('const survey=',1)[1].split('const rgbHex',1)[0].strip())
+    for x,rows in zip((8.1,-10.4),survey):
+        for l,r,mode,shade,*_ in rows:
+            spans=[(l,-297.88),(-294.03,r)] if x>0 and l==-303 else [(l,r)]
+            for u,v in spans:
+                d.line([pt(x,u),pt(x,v)],'#'+shade,2)
+    d.line([pt(8.1,-116.6),pt(8.1,-103.18)],'#523624',2)
     tris=np.frombuffer(packed,dtype=[('v','<i2',3),('t','u1',4)])['v'].reshape(-1,3,3)/100
     for tri in tris[np.argsort(tris[:,:,1].mean(axis=1))]:
         a,b,c=[pt(x,z) for x,h,z in tri]

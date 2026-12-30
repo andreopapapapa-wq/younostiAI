@@ -67,7 +67,7 @@ for(let [n,X,Z] of doors){
 // Yandex hybrid map, approximate street stations in metres.
 const sites=[['14А',35,110],['19',-23,-153],['21А',-19,-256],['2А',-29,310]]
 const ends=all.length
-all.push([314,0,'Переход у Янгеля',1.779],[-321,0,'Перекрёсток Мичурина',-.88],[-74,0,'Боковая улица у № 16',0],[46,0,'Перекрёсток у гаражей',Math.PI])
+all.push([314,0,'Переход у Янгеля',1.779],[-321,0,'Перекрёсток Мичурина',-.88],[-74,0,'Боковая улица у № 16',0],[46,0,'Проезд у № 16А',0])
 const patchStop=all.push([-109.46,2.52,'Тротуар у № 18'])-1
 for(const [n,a,b] of sites)all.push([b,-Math.sign(a)*2.5,'Участок № '+n,a>0?0:PI])
 let section
@@ -133,7 +133,7 @@ const aerial=layers.map(([label,src])=>{
 })
 if(offline){
  $('mode').textContent='Сверху'
- $('credits').textContent='3D-реконструкция · Юности IX'
+ $('credits').textContent='3D-реконструкция · Юности X'
  $('desktop').innerHTML='WASD — шаг, мышь или стрелки — обзор, Shift — бег.<br>V — обзор дворов в 3D, E — план с номерами домов.<br>1 — дом № 18, 2 — перекрёстки, 3 — вдоль улицы, Esc — пауза.'
  $('mobile').textContent='Левый джойстик — шаг. Проведи пальцем справа, чтобы осмотреться. «Сверху» открывает объёмный вид дворов, «Дворы» — план улицы.'
 }
@@ -162,7 +162,7 @@ function switchView(){
  $('yard').textContent=yard?'На улицу':'Дворы'
  $('source').hidden=offline||!yard
  $('label').textContent=yard?(offline?'БРАТСК / ПЛАН':'БРАТСК　 /　 СПУТНИК'):solid?'БРАТСК / 3D':'БРАТСК　 /　 360°'
- $('credits').textContent=offline?'3D-реконструкция · Юности IX':'Панорамы © Яндекс'
+ $('credits').textContent=offline?'3D-реконструкция · Юности X':'Панорамы © Яндекс'
  dirty=true
 }
 function changeLayer(){
@@ -208,14 +208,14 @@ function drawYard(){
  $('title').textContent='Рядом с № '+nearest[0]
  $('pin').textContent=name+'　·　'+Math.round(Math.abs(x))+' м от оси улицы'
  $('source').textContent=name+' ⇄'
- $('credits').textContent=offline?'План по модели · Юности IX':'Снимок © '+name+'　·　Север на 4° левее вертикали'
+ $('credits').textContent=offline?'План по модели · Юности X':'Снимок © '+name+'　·　Север на 4° левее вертикали'
  $('point').style.left=((z+325)/651*100)+'%'
  dirty=false
 }
 
 /*MODEL*/
 if(!touch){
- $('desktop').innerHTML='WASD — шаг, Shift — бег, мышь — обзор, C — камера, G — упасть или встать, B — свет и погода.<br>'+
+ $('desktop').innerHTML='WASD — шаг, Shift — бег, мышь — обзор, G — упасть или встать, B — свет и погода.<br>'+
  (network?'Игра по сети · откройте одну ссылку на двух ПК. T — к другу.':'P — второй игрок на этом ПК. Стрелки — ход и поворот, правый Shift — бег, L — падение, T — позвать к себе.')+
  '<br>E — план, V — '+(offline?'вид сверху':'фото')+', 1 — дом № 18, F — полный экран, Esc — меню.'
 }
@@ -322,14 +322,13 @@ onkeydown=e=>{
  if(e.code==='KeyP'&&!network){
   split=!split
   if(split){if(yard)switchView();if(!solid)toggleMode();regroup()}
-  $('credits').textContent=split?'Синий · WASD / G    |    Рыжий · стрелки / L':'Юности IX'
+  $('credits').textContent=split?'Синий · WASD / G    |    Рыжий · стрелки / L':'Юности X'
   dirty=true
  }
  if(e.code==='KeyB'){
   weatherMode=(weatherMode+1)%3;sunZ=Infinity;dirty=true
   $('label').textContent=['БРАТСК / ДЕНЬ','БРАТСК / ЗАКАТ','БРАТСК / ПОСЛЕ ДОЖДЯ'][weatherMode]
  }
- if(e.code==='KeyC'){third=!third;dirty=true}
  if(e.code==='KeyG'&&solid&&!yard){fall(hero);x=hero.x;z=hero.z;dirty=true}
  if(e.code==='KeyL'&&split&&solid&&!yard){fall(mate);dirty=true}
  if(e.code==='KeyT'){

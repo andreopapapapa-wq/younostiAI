@@ -5,7 +5,7 @@ const unit3=a=>a.map(v=>v/(Math.hypot(...a)||1))
 const actor=(X,Z)=>({x:X,z:Z,yaw:0,phase:0,speed:0,down:false,joints:[],prev:[],time:0})
 const hero=actor(x,z),mate=actor(x,z+1.5)
 const network=typeof location!=='undefined'&&location.pathname.startsWith('/walk/')&&location.protocol==='http:'
-let split=false,third=!touch,remote=false,slot=0,peer=null
+let split=false,remote=false,slot=0,peer=null
 function pose(a){
  const c=Math.cos(a.yaw),s=Math.sin(a.yaw),t=a.phase,w=Math.min(a.speed/1.6,1)
  const floor=level(a.x,a.z),bob=.035*w*Math.cos(2*t)
@@ -124,15 +124,10 @@ function person(a,blue){
  G.bufferData(G.ARRAY_BUFFER,new Float32Array(mesh),G.DYNAMIC_DRAW)
  G.drawArrays(G.TRIANGLES,0,mesh.length/9)
 }
-function cameraFor(a,follow){
- const p=a.down?a.joints[0]:[a.x,level(a.x,a.z),a.z]
- if(!follow)return [a.x,level(a.x,a.z)+1.69,a.z]
- let d=0
- for(let r=.1;r<=3.81;r+=.1){
-  if(!streetFree(p[0]-r*Math.cos(a.yaw),p[2]-r*Math.sin(a.yaw)))break
-  d=r
- }
- return [p[0]-d*Math.cos(a.yaw),p[1]+(a.down?1.5:2.08),p[2]-d*Math.sin(a.yaw)]
+function cameraFor(a){
+ if(!a.down)return [a.x,level(a.x,a.z)+1.69,a.z]
+ const [u,h,v]=a.joints[2]
+ return [u,Math.max(h,level(u,v)+.17),v]
 }
 function regroup(){
  mate.x=x;mate.z=z;mate.yaw=yaw

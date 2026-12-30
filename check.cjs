@@ -27,11 +27,14 @@ for(let i=0;i<doors.length;i++){
  jump(i+data.length);draw()
  if(!streetFree(x,z))throw Error('invalid spawn '+i)
 }
+for(const [k,rows] of survey.entries())for(const [l,r] of rows){
+ for(let q=l;q<r;q+=.1)if(streetFree(k?-10.4:8.1,q))throw Error('fence gap '+k+' '+q)
+}
 for(let i=ends;i<patchStop;i++){
  jump(i);draw()
  if(!streetFree(x,z))throw Error('viewpoint')
  const roadZ=[326,-325,-74,46][i-ends]
- for(let j=-32;j<=32;j++)if(!streetFree(j,roadZ))throw Error('junction '+j+' '+z)
+ for(let j=-32;j<=32;j++)if(streetFree(j,roadZ)!==(roadZ!==46||j>=-10))throw Error('junction '+j+' '+z)
 }
 jump(patchStop);draw()
 if(!streetFree(x,z)||Math.abs(z+109.46)>.01||pitch>=0)throw Error('sidewalk')
@@ -64,6 +67,8 @@ if(mate.x<=before)throw Error('player 2')
 press('KeyL');press('KeyG')
 for(let i=0;i<120;i++)updatePlayers(1/60,100+i*16)
 for(const a of [hero,mate]){
+ const eye=cameraFor(a)
+ if(eye[0]!==a.joints[2][0]||eye[2]!==a.joints[2][2]||eye[1]>.61)throw Error('head camera')
  if(!a.down||a.joints[2][1]>.6||!a.joints.flat().every(Number.isFinite))throw Error('fall')
  for(const [l,r,lo,hi=lo] of a.links){
   let d=Math.hypot(...sub3(a.joints[l],a.joints[r]))
@@ -72,7 +77,7 @@ for(const a of [hero,mate]){
 }
 draw();press('KeyL');press('KeyG')
 if(hero.down||mate.down||!streetFree(x,z))throw Error('recovery')
-press('KeyT');press('KeyP');press('KeyC')
-if(split||third)throw Error('camera')
+press('KeyT');press('KeyP')
+if(split||[hero,mate].some(a=>cameraFor(a)[0]!==a.x||cameraFor(a)[2]!==a.z))throw Error('camera')
 console.log('Two players, fall, recovery and 4 extra sites OK')
 `)()

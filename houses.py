@@ -37,14 +37,14 @@ models={
 '15В':('gable',3.25,6.2,'sky','blue','wdw','w','trim'),
 '15Б':('barn',3.3,6.95,'yellow','green','wdw','ww','shedR'),
 '15А':('gable',3.6,7.5,'old','coal','wddw','t','balC'),
-'15':('cross',3.0,5.3,'log','brown','wdw','','shedL'),
-'16Г':('gable',3.65,6.6,'brick','brown','wwW','s','garageL'),
-'16Д':('gable',3.36,6.51,'amber','brown','ww','','plain'),
-'16':('gable',3.22,6.38,'log','rust','www','v','trim'),
+'15':('gable',3.13,5.56,'a1a7a4','704a43','wdw','','plain'),
+'16Г':('gable',3.51,6.31,'8e402f','544039','wwW','s','garageL'),
+'16Д':('gable',3.23,5.84,'896042','534541','ww','','plain'),
+'16':('gable',3.31,6.51,'493329','514849','www','','trim'),
 '16А':('barn',3.25,6.8,'log','tin','www','w','white'),
 '16Е':('barn',3.2,7.15,'brownwood','coal','wWd','t','white'),
 '16В':('barn',3.32,6.53,'brownwood','wine','www','ww','plain'),
-'16Б':('gable',3.18,7.23,'log','tin','Www','w','balC'),
+'16Б':('barn',3.18,6.94,'4a3128','655750','Www','w','balC'),
 '17':('flat',3.95,4.25,'masonry','tin','WdW','', 'store'),
 '20':('barn',3.12,6.61,'old','green','ww','','chim'),
 '21':('flat',7.1,7.46,'steel','coal','WWWWWW','WWWWWW','frame'),
@@ -89,9 +89,13 @@ def mat(c,k):
 def face(points,c,k=4):
  idx=len(verts);verts.extend(points);faces.append(tuple(range(idx,idx+len(points))))
  parts.append(mat(c,k))
+lots={1:[],-1:[]}
 def block(x,y,z,w,d,h,c,k=4):
  if min(w,d,h)<.001:return
  p=[(x+i*w/2,y+j*d/2,z) for i,j in [(-1,-1),(1,-1),(1,1),(-1,1)]]
+ if min(w,d)>1.05 and z<.75 and z+h>1.82 and not n.startswith('Раздел '):
+  corners=[transform(*v) for v in p] if transform else p
+  lots[s].append([(offset+b,Z+s*a,0) for a,b,_ in corners])
  q=[(a,b,z+h) for a,b,_ in p]
  face(q,c,k);face(p[::-1],c,k)
  for i in range(4):face([p[i-1],p[i],q[i],q[i-1]],c,k)
@@ -451,7 +455,8 @@ garages={
  '15Е':[(-54.6,4.56,'flat','d3c8b7','2b2729','split')],
  '13Б':[(98.8,4.6,'slope','old','8b918e','wicket')],
  '9':[(166.15,3.98,'flat','old','787e77','split')],
- '15Б':[(38.76,5.08,'flat','cream','287465','split'),(33.50,5.44,'flat','cream','306959','wicket'),(27.5,6.56,'flat','cream','246653','split')]}
+ '15Б':[(31.6,3.8,'flat','b5a796','416b53','split'),(37.8,8.6,'flat','b5a796','214e3c','split'),(45.1,6,'flat','b5a796','2e6552','split'),(50.5,4.8,'flat','b5a796','285948','split')]}
+frontages=[]
 def garage(z,w,style,wallc,gate,kind):
  # Setbacks, clear opening, wall height and door height differ by bay.
  setback,opening,e,H,shift={
@@ -463,13 +468,16 @@ def garage(z,w,style,wallc,gate,kind):
  '13Б':(.16,3.71,2.62,2.14,.11),'9':(.19,3.15,2.75,2.18,-.02),
  '15Б':(.07,3.24,2.73,2.3,.04),'16Е':(.31,3.63,2.81,2.37,0)
  }[n]
+ if n=='15Б':
+  opening,e,H,shift,setback={31.6:(3.08,2.38,2.12,0,.23),37.8:(3.64,2.94,2.59,1.01,.08),45.1:(3.48,2.94,2.8,-.25,.08),50.5:(3.08,2.94,2.65,0,.08)}[z]
+ frontages.append([int(s<0),z,w,n,setback])
  y=(8.1 if s>0 else 10.4)+setback-offset
  x=s*(z-Z);d=min(6.6,max(2.4,-y+2.6))
+ lots[s].append([(offset+y+v,z+u,0) for v,u in [(0,-w/2),(0,w/2),(d,w/2),(d,-w/2)]])
  if n=='4' and style=='raw':opening=3.41;H=2.44;e=2.84
- if n=='15Б' and z==27.5:
-  opening=2.81;shift=.58
-  block(x-1.96,y-.05,.06,.99,.14,1.94,'275543')
-  block(x-1.66,y-.145,1.05,.18,.091,.053,'tin')
+ if n=='15Б' and z==37.8:
+  block(x+3.03,y-.05,1.08,.57,.085,.89,'215143')
+  block(x+3.04,y-.105,1.46,.57,.031,.034,'steel')
  trim='555251' if style!='gable' else 'afaaa0'
  wc=8 if wallc in ['brick','8f826e','514e48'] else 9 if wallc=='old' else 7
  centre=x+shift;L=centre-opening/2;R=centre+opening/2
@@ -532,7 +540,12 @@ def garage(z,w,style,wallc,gate,kind):
  else:
   block(x,y+d*.5,e,w+.31,d+.47,.14,'green' if n=='15Б' else 'tin',3)
   if n=='15Б':
-   block(x,y-.05,e,w,.22,.77,'green',9);block(x,y-.095,e+.79,w+.05,.25,.07,'wheat')
+   block(x,y-.05,e,w,.19,1.04,'203f32')
+   for j in range(round(w/.13)):
+    u=x-w/2+.065+j*.13
+    block(u,y-.158,e,.119,.052,1.04,'244936' if j%4 else '264531')
+   for h0 in (e,e+1.01):block(x,y-.164,h0,w,.11,.092,'826337')
+   block(x,y+d*.5,e+1.104,w,d+.42,.091,'coal',3)
   if style=='raw' and n=='30':
    for i in range(7):
     block(x-w*.5+.115+i*.29,y+.12,e+.11,.27,.25,.15,'8e8477',8)
@@ -604,7 +617,7 @@ def make():
  if n in ['30','22','26','28','34','14Б','15А','16А','1Б','7','11','24','32','35']:
   w,x={'30':(10.27,-1.92),'22':(11.9,-1.29),'26':(12.28,.46),'28':(10.51,.59),'34':(10.27,-1.02),'14Б':(11.97,.2),'15А':(10.34,.74),'16А':(9.36,.41),'1Б':(11.62,.42),'7':(9.71,-.06),'11':(9.45,-.4),'24':(10.4,-.54),'32':(10.1,.13),'35':(16.7,-.4)}[n]
  base='white' if n=='34' else {'brick':'brick','white':'white','redwing':'brick','sky':'sky'}.get(ext,clad)
- k=8 if base in ['brick','masonry'] else 9 if base in ['old','pine','log'] else 7
+ k=8 if base in ['brick','masonry'] or n=='16Г' else 9 if base in ['old','pine','log'] or n in ('16','16Б') else 7
  block(x,d/2,-.12,w+.12,d+.12,.54,'concrete')
  block(x,d/2,.42,w,d,e-.42,base,k)
  roof(x,0,w,d,e,h,typ,rc,clad)
@@ -612,7 +625,36 @@ def make():
  if n=='26':
   for a,t,W in [(-.363,'w',1.43),(-.094,'w',1.45),(.106,'d',.94),(.244,'w',1.31),(.426,'d',.92)]:
    window(x+a*w,0,.33 if t=='d' else 1.07,W,2.38 if t=='d' else 1.64,t,'trim')
+ elif n=='16Г':
+  for j,W in [(-.329,1.02),(-.109,.99),(.203,2.52)]:
+   glazing(x+w*j,0,1.07,W,1.63,'w' if W<2 else 'W','e0dcd2')
+   block(x+w*j,-.046,2.76,W+.31,.11,.14,'74362b',8)
+  for a in [-.44,-.218,-.006,.418]:block(x+w*a,-.048,.37,.14,.12,2.73,'88402e',8)
+  block(x,-.041,3.04,w,.131,.112,'71312a')
  else:row(lower,x,w,0,.32)
+ if n=='16':
+  # Recessed loft opening, chamfered timber surround and narrow balustrade.
+  glazing(x,0,3.58,1.73,1.63,'fixed','51453b')
+  block(x,-.024,3.59,1.64,.048,1.55,'211e1a')
+  block(x,-.297,3.47,2.01,.71,.12,'504537')
+  for j in range(10):block(x-.86+j*.191,-.602,3.55,.043,.053,.71,'86735d')
+  for y in (3.59,4.27):block(x,-.603,y,1.89,.089,.059,'735d48')
+  for sign0 in [-1,1]:
+   u=x+sign0*.93
+   block(u,-.064,3.53,.125,.11,1.4,'918572')
+   rod((u,-.069,4.93),(x+sign0*.64,-.069,5.27),.083,'918572')
+   rod((u,-.6,4.29),(u,0,4.29),.033,'776451')
+  block(x,-.072,5.24,1.37,.115,.118,'938775')
+  for j in range(-18,19):
+   u=j*.243
+   if abs(u)<1.07:continue
+   top=h-.16-abs(u)*2*(h-e)/w
+   if top>e:rod((x+u,-.06,e),(x+u+.15,-.06,top),.026,'756857')
+  # White dish mounted between side porch and window.
+  for j in range(20):
+   def edge(t):return (x-3.23+.251*math.cos(t),-.39+.14*math.cos(t),1.87+.34*math.sin(t))
+   face([(x-3.23,-.33,1.87),edge(j*math.pi/10),edge((j+1)*math.pi/10)],'cecabe')
+  rod((x-3.23,-.33,1.87),(x-3.23,0,1.51),.031,'steel')
  if n not in ['35','13Б']:
   for a in [-.24,.24]:rear_glass(x+a*w,d,1.12,1.33,1.35)
  if upper and ext!='dormer' and n!='34':
@@ -746,8 +788,8 @@ def make():
 # Parcel edges are independent of changes in street fence material.
 # z at frontage, z at rear, height, finish. Back lines are approximate.
 lotEdges={
- 1:[(-319,-319,1.8,'green'),(-312,-311.9,1.72,'old'),(-300.28,-299.8,1.84,'brown'),(-281,-279,1.73,'pine'),(-257,-258,1.97,'wine'),(-236.65,-236.6,1.8,'brick'),(-215.2,-214,1.9,'green'),(-183.5,-182,1.52,'old'),(-161,-160,1.71,'concrete'),(-138,-138.9,1.87,'old'),(-119,-118.4,1.91,'brown'),(-99,-98,1.64,'log'),(-78.3,-78.3,1.65,'old'),(-69.3,-69.3,1.66,'old'),(-39,-42.2,1.67,'steel'),(-20,-20.4,1.83,'brown'),(-2,-2.5,1.61,'old'),(19.77,19.74,1.78,'wine'),(41.8,41.8,1.76,'wine'),(50.3,50.3,1.74,'blue'),(78.4,79,1.66,'pine'),(103,104,1.43,'old'),(138,138.9,1.72,'steel'),(160,159.8,1.34,'log'),(179,177,1.87,'brick'),(202,202.4,1.76,'brick'),(217.87,218.15,1.8,'wine'),(242,241,1.89,'green'),(261.85,262,1.77,'log'),(287,286.1,1.93,'white'),(318,318,1.86,'tin')],
- -1:[(-319,-319,1.85,'concrete'),(-287.51,-287.51,1.79,'log'),(-254,-255,1.87,'steel'),(-208,-208,1.68,'old'),(-172,-171,1.72,'tin'),(-134,-133,1.8,'wine'),(-103,-103,1.91,'brown'),(-78.4,-78.4,1.75,'wine'),(-69.4,-69.4,1.79,'old'),(-44,-44.3,1.47,'brick'),(-24,-23,1.87,'log'),(-2,-2.4,1.48,'old'),(12.7,15,1.86,'green'),(41.7,41.7,1.67,'green'),(50,50,1.62,'old'),(79,78,1.76,'old'),(102.82,103.26,1.87,'steel'),(119.4,120.8,1.77,'brown'),(145,144.1,1.48,'blue'),(163,162.6,1.69,'old'),(181,182,1.7,'green'),(204.55,204,1.66,'brick'),(221,220,1.53,'blue'),(242,242.6,1.76,'old'),(258,257,1.78,'brown'),(275,273.9,1.82,'log'),(288.2,287.9,1.74,'steel'),(313,313,1.31,'green')]
+ 1:[(-319,-319,1.8,'green'),(-312,-311.9,1.72,'old'),(-300.28,-299.8,1.84,'brown'),(-281,-279,1.73,'pine'),(-257,-258,1.97,'wine'),(-236.65,-236.6,1.8,'brick'),(-215.2,-214,1.9,'green'),(-183.5,-182,1.52,'old'),(-161,-160,1.71,'concrete'),(-138,-138.9,1.87,'old'),(-119.55,-118.4,1.91,'brown'),(-99,-98,1.64,'log'),(-78.3,-78.3,1.65,'old'),(-69.3,-69.3,1.66,'old'),(-39,-42.2,1.67,'steel'),(-20,-20.4,1.83,'brown'),(-2,-2.5,1.61,'old'),(19.77,19.74,1.78,'wine'),(41.8,41.8,1.76,'wine'),(50.3,50.3,1.74,'blue'),(78.4,79,1.66,'pine'),(103,104,1.43,'old'),(138,138.9,1.72,'steel'),(160,159.8,1.34,'log'),(179,177,1.87,'brick'),(202,202.4,1.76,'brick'),(217.87,218.15,1.8,'wine'),(242,241,1.89,'green'),(261.85,262,1.77,'log'),(287,286.1,1.93,'white'),(318,318,1.86,'tin')],
+ -1:[(-319,-319,1.85,'concrete'),(-287.51,-287.51,1.79,'log'),(-251,-250,1.87,'steel'),(-208,-208,1.68,'old'),(-172,-171,1.72,'tin'),(-134,-133,1.8,'wine'),(-103,-103,1.91,'brown'),(-78.4,-78.4,1.75,'wine'),(-69.4,-69.4,1.79,'old'),(-44,-44.3,1.47,'brick'),(-24,-23,1.87,'log'),(-2,-2.4,1.48,'old'),(12,14,1.86,'green'),(53,53,1.62,'old'),(79,78,1.76,'old'),(102.82,103.26,1.87,'steel'),(119.4,120.8,1.77,'brown'),(145,144.1,1.48,'blue'),(163,162.6,1.69,'old'),(181,182,1.7,'green'),(204.55,204,1.66,'brick'),(221,220,1.53,'blue'),(242,242.6,1.76,'old'),(258,257,1.78,'brown'),(275,273.9,1.82,'log'),(288.2,287.9,1.74,'steel'),(313,313,1.31,'green')]
 }
 for side,edges in lotEdges.items():
  for name,X,Z,p in doors:
@@ -755,6 +797,23 @@ for side,edges in lotEdges.items():
   # Each address must occupy its own interval, including on the rear line.
   for end in (0,1):
    assert any(a[end]<Z<b[end] for a,b in zip(edges,edges[1:])),name
+def trim_divider(z0,z1,length):
+ # Intersect the divider with solid building footprints. Trim rails, panels and posts together.
+ cuts=[]
+ for footprint in lots[s]:
+  section=[(x-offset,z-z0-(z1-z0)*(x-offset)/length,0) for x,z,_ in footprint]
+  cross=clip(clip(section,1,-.002,1),1,.002,-1)
+  if cross:
+   left=min(p[0] for p in cross);right=max(p[0] for p in cross)
+   if right-left>.025:cuts.append((left+.01,right-.01))
+ if not cuts:return
+ old=[([verts[i] for i in f],m) for f,m in zip(faces,parts)]
+ faces.clear();verts.clear();parts.clear()
+ for poly,m in old:
+  pieces=[poly]
+  for l,r in cuts:
+   pieces=[part for pp in pieces for part in (clip(pp,1,l,-1),clip(pp,1,r,1)) if len(part)>=3]
+  for pp in pieces:face(pp,m['color'],m['kind'])
 def divider(z0,z1,h,matName):
  global Z,offset
  Z=z0;offset=8.1 if s==1 else 10.4
@@ -795,6 +854,7 @@ def divider(z0,z1,h,matName):
     face([(a+.026,t,y),(A+.026,T,y),(A+.026,T,y+.05),(a+.026,t,y+.05)],'steel')
 
   h=h0
+ trim_divider(z0,z1,length)
 # Roof centres in the same grid as 92.jpeg (6 px/m). Use secondary strips
 # only where an outline is unclear. Roof pitches and doors are estimates.
 yardRoofs=[
@@ -860,8 +920,8 @@ def yardbuilding(w,d,e,roofc,shape):
   glazing(w*.5,d*.45,1.07,1.5,1.46,'w','trim',1)
   glazing(-w*.5,d*.5,1.07,1.5,1.46,'w','trim',-1)
 
-for n,X,Z,poly in doors+[('Каркас у Янгеля',17.6,299.5,[(12.4,294.3),(24.9,304.7)])]+[('Раздел '+str(t)+' / '+str(item[0]),t,item[0],[(0,0),(1,1)]) for t in lotEdges for item in lotEdges[t]]+[
- ('Двор '+str(i),a,b,[(abs(a)-d/2,b-w/2),(abs(a)+d/2,b+w/2)]) for i,(a,b,w,d,*_) in enumerate(yardRoofs)]:
+for n,X,Z,poly in doors+[('Каркас у Янгеля',17.6,299.5,[(12.4,294.3),(24.9,304.7)])]+[
+ ('Двор '+str(i),a,b,[(abs(a)-d/2,b-w/2),(abs(a)+d/2,b+w/2)]) for i,(a,b,w,d,*_) in enumerate(yardRoofs)]+[('Раздел '+str(t)+' / '+str(item[0]),t,item[0],[(0,0),(1,1)]) for t in lotEdges for item in lotEdges[t]]:
 
  s=1 if X>0 else -1
  offset=min(abs(a) for a,b in poly);depth=max(abs(a) for a,b in poly)-offset
@@ -875,7 +935,7 @@ for n,X,Z,poly in doors+[('Каркас у Янгеля',17.6,299.5,[(12.4,294.3
   edges=lotEdges[s]
   idx=next(i for i,item in enumerate(edges) if item[0]==Z)
   divider(*edges[idx])
-  if idx+1<len(edges) and not (-79<Z<-75 or 40<Z<45):
+  if idx+1<len(edges) and not (-79<Z<-75 or (s>0 and 40<Z<45)):
    # Rear run between actual divider ends, independent of the front openings.
    start,end=edges[idx][1],edges[idx+1][1]
    a=s*(start-Z);b=s*(end-Z);y=43-offset
@@ -1070,7 +1130,7 @@ for n,X,Z,poly in doors+[('Каркас у Янгеля',17.6,299.5,[(12.4,294.3
 assert len(models)==len(doors)-1
 print('Recessed glazing:',glassCount)
 Path('houses.bin').write_bytes(out)
-Path('frontages.json').write_text(json.dumps([[1 if X<0 else 0,z,w,n] for n,X,Z,p in doors for z,w,*_ in garages.get(n,[])],ensure_ascii=False))
+Path('frontages.json').write_text(json.dumps(frontages,ensure_ascii=False))
 for screen in bpy.data.screens:
  for area in screen.areas:
   if area.type=='VIEW_3D':
@@ -1078,4 +1138,4 @@ for screen in bpy.data.screens:
    view.shading.color_type='MATERIAL';view.shading.show_cavity=True
    view.region_3d.view_location=(0,-110,2)
    view.region_3d.view_distance=55
-bpy.ops.wm.save_as_mainfile(filepath=str(Path('Yunosti-IX.blend').resolve()),compress=True)
+bpy.ops.wm.save_as_mainfile(filepath=str(Path('Yunosti-X.blend').resolve()),compress=True)
