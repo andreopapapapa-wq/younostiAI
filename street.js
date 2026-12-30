@@ -167,7 +167,7 @@ void main(){
   }
   rgb*=.74+.26*smoothstep(.35,2.9,p.y);
  }else if(k<.5){
-  vec2 uv=vec2((p.x+10.67)*48./1024.,p.z*48./4096.);
+  vec2 uv=vec2((st.x+10.67)*48./1024.,p.z*48./4096.);
   vec3 base=texture(asphalt,uv).rgb;
   float roadEdge=abs(p.x);
   float sideRoad=min(abs(p.z+74.),p.x>0.?abs(p.z-46.):500.);
@@ -213,7 +213,19 @@ void main(){
   float verge=smoothstep(2.84,3.38,roadEdge)*(1.-smoothstep(3.96,4.35,roadEdge));
   rgb*=mix(vec3(1.),vec3(.95,.86,.81),verge*(.7+.3*sin(p.z*.066)));
   if(distanceEye<17.)rgb*=.86+.18*grain(p.xz*87.)+.1*grain(p.xz*31.);
-  if(p.x>4.36&&p.x<5.96)rgb*=.89+.08*grain(p.xz*2.7);
+  if(st.x>4.35&&st.x<5.96&&sideRoad>3.55&&abs(p.z)<318.){
+   float edge=min(st.x-4.35,5.96-st.x);
+   rgb*=vec3(.87,.833,.79)*(.96+.091*grain(p.xz*2.7));
+   rgb*=.73+.27*smoothstep(.03,.095,edge);
+   float repair=min(length((p.xz-vec2(5.14,-11.78))/vec2(.26,.41)),length((p.xz-vec2(5.2,8.35))/vec2(.48,1.1)));
+   rgb=mix(rgb,vec3(.638,.57,.472)*(.72+.42*grain(p.xz*88.)),1.-smoothstep(.93,1.,repair+.16*grain(p.xz*18.)));
+  }
+  if(roadEdge<2.96){
+   float worn=smoothstep(.012,.053,-p.y+.006*grain(p.xz*33.));
+   float grit=grain(p.xz*65.);
+   rgb=mix(rgb,vec3(.546,.47,.38)*(.59+.77*grit),worn);
+   rgb*=1.-.33*exp(-abs(p.y+.017)*180.);
+  }
   rgb*=1.-.27*smoothstep(6.6,8.35,roadEdge)*(1.-smoothstep(8.35,10.,roadEdge));
   if(abs(p.z+109.42)<.65 && p.x>5.85 && p.x<8.1)rgb*=vec3(1.12,.87,.79);
  }else if(k<2.5){
@@ -291,20 +303,84 @@ const verts={push(x,y,z,u,v,r,g,b,m){
  part.arr.set(triangle,part.n);part.n+=27;total+=27;used=0
 }}
 const barriers=[],gates=[],posts=[],metal=[.22,.21,.19],cement=[.59,.55,.49]
-const shoulder=(a,b)=>smooth((a-4.18)/.21)*smooth((6.13-a)/.21)*smooth((Math.min(Math.abs(b+74),Math.abs(b-46),322-Math.abs(b))-3.6)/1.4)
 // Wheel tracks and local depressions estimated from the panorama road strips.
-const scars=[[-.8,-307,.61,1.3,.048],[.25,-282,.91,.72,.041],[1.2,-205,.49,1.06,.039],[-.65,-120,.56,.82,.038],[.6,-54,.8,1.52,.047],[-.68,-8,.81,.94,.062],[-.96,.1,.76,1.24,.058],[.77,51,.93,1.37,.054],[.11,53.35,.8,1.61,.062],[-.27,60.9,1.07,1.83,.069],[-.88,121,.68,1.1,.05],[-.64,124.4,1.01,1.26,.049],[.53,154.6,.59,1.08,.044],[.21,187,.79,1.37,.052],[-.49,281,.63,.94,.043]]
+const scars=[
+ [-.94,-79.2,.19,.28,.036],[-.44,-79.08,.245,.31,.043],[.07,-79.12,.24,.25,.034],
+ [-.75,-75.87,.35,.27,.055],[.42,-47.6,.176,.47,.036],[.14,-45.33,.16,.28,.038],
+ [-.21,-39.2,.21,.23,.033],[.09,-36.3,.19,.44,.038],[.24,-34.8,.167,.32,.034],
+ [1.97,124.4,.31,.36,.065],[1.26,121.95,.36,.47,.044],[-1.68,125.94,.18,.63,.039],
+ [-1.34,124.78,.36,.52,.039],[.04,118.3,.22,.48,.034],
+ [-.8,-307,.61,1.3,.048],[.25,-282,.91,.72,.041],[1.2,-205,.49,1.06,.039],[-.65,-120,.56,.82,.038],[.6,-54,.8,1.52,.047],[-.68,-8,.81,.94,.062],[-.96,.1,.76,1.24,.058],[.77,51,.93,1.37,.054],[.11,53.35,.8,1.61,.062],[-.27,60.9,1.07,1.83,.069],[-.88,121,.29,.51,.035],[-.64,124.4,.285,.44,.041],[.53,154.6,.59,1.08,.044],[.21,187,.79,1.37,.052],[-.49,281,.63,.94,.043]]
 function rut(a,b){
  if(Math.abs(a)>3.15)return 0
  let y=-.021*Math.exp(-(((Math.abs(a)-1.54)/.45)**2))*(1+.43*Math.cos(b*.34))
  for(const [x,z,w,d,h] of scars){
   if(Math.abs(z-b)>d)continue
-  let q=((x-a)/w)**2+((z-b)/d)**2+.049*Math.sin(a*19+b*7)
-  if(q<1)y-=h*(1-smooth((q-.14)/.86))
+  let q=((x-a)/w)**2+((z-b)/d)**2+.123*Math.sin(a*19+b*7)+.095*Math.cos(a*11-b*17)
+  if(q<1)y-=h*(1-smooth((q-.28)/.72))
  }
  return y
 }
-const level=(a,b)=>rut(a,b)+.043*shoulder(a,b)+.022*Math.exp(-a*a*.2)+.008*Math.cos(b*.57+a*.45)+.012*Math.sin(1.2*b+a)*smooth((Math.abs(a)-3)/2)
+// Station along Yunosti, lateral shift, rise, widening on street side.
+// Approximate cross sections. Heights in metres, interpolated between observations.
+const walkSections=[
+ [-320,0,0,0],[-317,0,.07,0],[-292,.04,.067,0],[-263,-.05,.035,.06],
+ [-235,.05,.083,0],[-201,0,.066,.03],[-194,.05,.085,0],[-177,.02,.042,0],
+ [-156,-.02,.054,.04],[-125,.03,.067,0],[-113,0,.045,0],[-108,0,.052,0],
+ [-97,-.035,.051,0],[-85,.02,.073,.02],[-80,.02,.055,.04],[-78.35,0,0,0],
+ [-69.4,0,0,0],[-67.8,-.25,.072,.44],[-65.1,-.28,.074,.47],[-62.6,-.13,.061,.17],
+ [-61,.02,.058,0],[-51,.02,.025,0],[-32,-.05,.044,.04],[-19,0,.05,0],
+ [-13,0,.042,0],[6,.02,.045,0],[22,.055,.035,0],[38.8,0,.064,0],
+ [41.65,0,.079,0],[41.95,0,0,0],[50.18,0,0,0],[50.58,.075,.09,.07],
+ [53,.06,.076,.04],[66,.08,.028,0],[79,.045,.023,0],[94,-.01,.047,.03],
+ [111,.03,.037,0],[128,-.04,.061,.04],[140,.02,.057,0],[163,0,.028,0],
+ [192,.05,.084,0],[218,.02,.05,.06],[245,-.04,.069,0],[284,.05,.058,0],
+ [309,.01,.091,.03],[317,0,0,0]
+]
+function walkSection(z){
+ let lo=0,hi=walkSections.length-1
+ while(hi-lo>1){let m=(lo+hi)>>1;if(walkSections[m][0]<z)lo=m;else hi=m}
+ const a=walkSections[lo],b=walkSections[hi],t=clamp((z-a[0])/(b[0]-a[0]),0,1)
+ const shift=a[1]+(b[1]-a[1])*t,w=a[3]+(b[3]-a[3])*t
+ return [4.35+shift-w,5.96+shift,a[2]+(b[2]-a[2])*t]
+}
+const serviceCovers=[[3.89,-196.5,.345,.034],[-6.56,67.1,.327,.019],[-6.94,117.8,.35,.027]]
+const pump=[-8.16,-85.55]
+const spurs=[[-81.32,-79.82,2.77],[39.24,40.86,2.81]]
+const insert18=(x,z)=>x>=4.4&&x<=5.91&&z>=-111.08-.04*(x-4.4)/1.51&&z<=-107.98+.07*(x-4.4)/1.51
+function surface(x,z,S=walkSection(z)){
+ const [l,r,h]=S
+ const ax=Math.abs(x)
+ const track=.008*Math.cos(z*.57+x*.45)+.012*Math.sin(1.2*z+x)*smooth((ax-3)/2)
+ let y=rut(x,z)+.024*Math.exp(-x*x*.23)+track
+ if(ax<3.25)y+=.013*Math.sin(z*.89+x*.25)*smooth((3.25-ax)/.67)
+ if(x>2.65&&x<6.45&&h>0){
+  const k=smooth((x-l+.068)/.136)*smooth((r+.068-x)/.136)
+  const slab=h+.013*(x-l)+.0035*Math.sin(z*1.72)+.002*Math.cos(z*4.5)
+  y+=(slab-y)*k
+ }
+ return y
+}
+// Walking, falling and static meshes use the same height references.
+function level(x,z){
+ let y=surface(x,z)
+ const [l,r,h]=walkSection(z)
+ if(h>0&&Math.min(Math.abs(x-l),Math.abs(x-r))<.058)y=Math.max(y,surface(x<5?l+.068:r-.068,z)+.011+.005*Math.cos(z*1.87))
+ if(insert18(x,z))y=Math.max(y,.077+.006*(x-4.4)/1.51)
+ for(const q of [-173.8,-171.3,-168.8,-198.3,-296.6,-294.1])if(Math.abs(z-q)<1.235&&Math.abs(x-5.15)<.748)y=Math.max(y,.077)
+ if(Math.abs(x-pump[0])<=1.05&&Math.abs(z-pump[1])<=1.23)y=Math.max(y,.079)
+ for(const [a,b,r,h] of serviceCovers)if(Math.hypot(x-a,z-b)<r+.053)y=surface(a,b)+h
+ for(const [u,v,x0] of spurs)if(z>=u&&z<=v&&x>=x0&&x<=4.36)y=Math.max(y,.022+.028*(x-x0)/(4.36-x0))
+ if(Math.hypot((x-7.57)/.79,(z+109.44)/.76)<1&&x<8.1)y=.123+.035*(x-7.57)
+ if(x>=-9.78&&x<=-5.45&&z> -81.15&&z< -76.82){
+  const r=Math.hypot(x+9.78,z+81.15)
+  if(r>=2.7&&r<=4.33)y=.073
+ }
+ if(x< -9.78&&x>=-32&&z>=-78.45&&z<=-76.82)y=.073
+ if(x>6.04&&x<8.1&&z>-18.12&&z<-12.68)y=Math.max(y,.06)
+ if(x>=6.02&&x<=8.07&&z>108&&z<117.15)y=Math.max(y,.051)
+ return y
+}
 let fenceShape=null
 function face(points,col,kind=4,uv=[[0,0],[0,0],[0,0],[0,0]]){
  if(fenceShape)points=points.map(fenceShape)
@@ -322,16 +398,42 @@ function wall(a,b,u,v,h,col,block=true){
 }
 function tex(l,t,r,b){return [[l,b],[r,b],[r,t],[l,t]]}
 const white=[1.17,1.17,1.17]
-const rows=[-155,-60,-14,-9,-7,-5,-3.18,-2.14,-1.53,-.94,0,.94,1.53,2.14,3.18,4.18,4.39,5.91,6.13,7,9,14,60,155]
-for(let j=-408;j<414;){
- const fine=scars.some(([x,z,w,d])=>Math.abs(j-z)<d+.77),next=j+(fine?.176:.65)
- const row=fine?[...rows.slice(0,7),...Array.from({length:31},(_,i)=>(i-15)*.2),...rows.slice(14)]:rows
- const pt=(u,v)=>[u,level(u,v),v]
- for(let i=1;i<row.length;i++){
-  const a=row[i-1],b=row[i]
-  face([pt(a,j),pt(b,j),pt(b,next),pt(a,next)],white,0)
+// Texture coordinates follow the same breaks as the pavement geometry.
+const stations=new Set(walkSections.map(row=>row[0]))
+for(let z=-408;z<=414;z+=.5)stations.add(z)
+for(const [,z,,d] of scars)for(let v=z-d-.24;v<z+d+.3;v+=.12)stations.add(+v.toFixed(3))
+const cuts=[...stations].sort((a,b)=>a-b)
+function stripAt(z){
+ const S=walkSection(z),[l,r]=S,pts=[]
+ const add=(x,ref=x)=>pts.push([x,surface(x,z,S),z,ref])
+ for(const x of [-155,-60,-14,-9,-7,-5,-3.18])add(x)
+ const fine=scars.some(([x,q,w,d])=>Math.abs(z-q)<d+.45)
+ if(fine){for(let i=-20;i<=20;i++)add(i*.15)}
+ else for(const x of [-2.57,-2.14,-1.53,-.94,0,.94,1.53,2.14,2.57])add(x)
+ add(3.18)
+ for(const t of [-.068,0,.068])add(l+t,4.35+t)
+ add((r+l)/2,5.15)
+ for(const t of [-.068,0,.068])add(r+t,5.96+t)
+ for(const x of [7,9,14,60,155])add(x)
+ return pts
+}
+{
+ let A=stripAt(cuts[0])
+ for(const z of cuts.slice(1)){
+  const B=stripAt(z)
+  // Stitch unequal sample counts at the ends of the high-detail patches.
+  let i=0,j=0
+  while(i<A.length-1||j<B.length-1){
+   const u=A[i+1]?.[3]??Infinity,v=B[j+1]?.[3]??Infinity
+   const poly=[A[i]]
+   if(u<=v)poly.push(A[++i])
+   if(v<=u)poly.push(B[j+1])
+   poly.push(B[j])
+   if(v<=u)j++
+   face(poly.map(p=>p.slice(0,3)),white,0,poly.map(p=>[p[3],0]))
+  }
+  A=B
  }
- j=next
 }
 // Blender triangles are packed as centimetres and linear material identifiers.
 function loadBuildings(encoded){
@@ -339,17 +441,51 @@ function loadBuildings(encoded){
  for(let i=0;i<raw.length;i+=10)verts.push(i16(i)/100,i16(i+2)/100,i16(i+4)/100,0,0,raw.charCodeAt(i+6)/255,raw.charCodeAt(i+7)/255,raw.charCodeAt(i+8)/255,raw.charCodeAt(i+9))
 }
 loadBuildings('/*BUILDINGS*/')
-// Low kerb and verge, interrupted at the two side streets.
-for(let b=-317;b<315;b+=2.5){
- if(Math.abs(b+74)<4.8||Math.abs(b-46)<4.8)continue
- for(const a of [4.35,5.96]){
-  const y=.061+.009*Math.sin(b*1.14)+.006*Math.sin(b*.33)
-  box(a,-.048,b,.092,y+.048,2.482,cement.map(v=>v*(.82+.1*Math.cos(b))))
+// Individual concrete kerbstones, including bevels, joints and occasional broken corners.
+function kerb(A,B,n){
+ const dx=B[0]-A[0],dz=B[2]-A[2],len=Math.hypot(dx,dz)
+ const tint=.87+.093*Math.sin(n*17.4)
+ const profile=[[-.057,-.159],[-.057,-.018],[-.041,0],[.045,0],[.057,-.012],[.057,-.159]]
+ const end=(p,sign)=>profile.map(([w,h],i)=>{
+  const chip=n%13===2&&sign>0&&i===2?.055:0
+  const gap=sign*(.006+chip)
+  return [p[0]+(w*dz+gap*dx)/len,p[1]+h-chip*.47,p[2]+(-w*dx+gap*dz)/len]
+ })
+ const L=end(A,1),R=end(B,-1)
+ for(let i=0;i<5;i++)face([L[i],R[i],R[i+1],L[i+1]],cement.map(v=>v*tint*(i===2?1.14:.88)),11)
+ for(const e of [L,R])face([e[0],e[2],e[3],e[5]],cement.map(v=>v*.61))
+}
+for(const [u,v] of [[-319,-78.35],[-69.4,41.73],[50.36,316]]){
+ for(let side of [0,1]){
+  const pos=z=>{
+   const S=walkSection(z),x=S[side]
+   return [x,surface(x+(side?-.068:.068),z,S)+.011+.005*Math.cos(z*1.87),z]
+  }
+  const breaks=[u,...walkSections.map(p=>p[0]).filter(z=>z>u&&z<v),v]
+  for(let j=1;j<breaks.length;j++){
+   const a=breaks[j-1],d=breaks[j]-a,N=Math.ceil(d/1.49)
+   for(let i=0;i<N;i++)kerb(pos(a+i*d/N),pos(a+(i+1)*d/N),Math.round(320+a)+i+side)
+  }
  }
+}
+for(const [u,v,x] of spurs){
+ face([[x,.022,u],[4.35,.05,u],[4.35,.05,v],[x,.022,v]],[.44,.385,.329],11)
+ for(const z of [u,v])kerb([x,.049,z],[4.31,.073,z],Math.round(z))
+}
+// Short curved walk on the pump corner, tapering into the side street.
+{
+ const pt=(i,r,y)=>[-9.78+r*Math.sin(i*PI/24),y,-81.15+r*Math.cos(i*PI/24)]
+ face([[-32,.073,-78.45],[-32,.073,-76.82],pt(0,4.33,.073),pt(0,2.7,.073)],[.421,.383,.333],11)
+ for(let z of [-78.45,-76.82])for(let i=0;i<16;i++)kerb([-9.78-i*1.39,.111,z],[-9.78-(i+1)*1.39,.111,z],i)
+ for(let i=0;i<12;i++){
+  face([pt(i,2.7,.073),pt(i,4.33,.073),pt(i+1,4.33,.073),pt(i+1,2.7,.073)],[.421,.383,.333],11)
+  for(const r of [2.7,4.33])kerb(pt(i,r,.111),pt(i+1,r,.111),i)
+ }
+ face([pt(12,2.7,.073),pt(12,4.33,.073),[-5.45,.003,-82.3],[-7.08,.003,-82.3]],[.41,.38,.35],11)
 }
 // At no. 18 the concrete insert crosses the path at a slight angle.
 const corners18=[[5.91,.083,-111.12],[5.91,.083,-107.91],[4.4,.077,-107.98],[4.4,.077,-111.08]]
-face(corners18,[1.47,1.49,1.52],1,[[412,327],[1011,327],[1011,504],[412,504]])
+face(corners18,[.99,.939,.87],1,[[412,327],[1011,327],[1011,504],[412,504]])
 for(let i=0;i<4;i++){
  const a=corners18[i],b=corners18[(i+1)%4]
  face([a,b,[b[0],.014,b[2]],[a[0],.014,a[2]]],[.37,.336,.28])
@@ -812,7 +948,7 @@ function approach(k,q,w,mode){
 }
 for(const [k,q,w,H,hex,mode,cap] of portals){
  const a=k?-10.31:8.03,x=k?-5.1:6.06
- if(mode==='pale'&&cap==='plain')continue
+ if(mode==='pale'&&cap==='plain'||z===-13.43)continue
  const count=k?9:4
  for(let i=0;i<count;i++){
   const b=a+(i+.5)*(x-a)/count
@@ -820,8 +956,16 @@ for(const [k,q,w,H,hex,mode,cap] of portals){
   box(b,-.032,q+.039*Math.sin(i),Math.abs(x-a)/count-.019,.078,w*.92,[shade,shade*.92,shade*.833])
  }
 }
-for(const {k,g,w} of gates)approach(k,g,w,paving.get(g)||'gravel')
-for(const [k,q,w,n] of garageList)approach(k,q,w,n==='16Г'?'brick':'slab')
+for(const {k,g,w} of gates)if(k||g!==-4.22)approach(k,g,w,paving.get(g)||'gravel')
+for(const [k,q,w,n] of garageList)if(n!=='16Г')approach(k,q,w,'slab')
+// Staggered concrete slabs up to the garage and wicket of 16G.
+for(let i=0;i<3;i++)for(let j=0;j<8;j++){
+ const t=Math.sin(i*15+j*37)
+ const light=[0,2,4,5,6].includes(j)||i===0&&j===1
+ const shade=light?.62:.399
+ box(6.39+i*.68,-.031,-17.78+j*.667+.055*i,.664,.091+.005*t,.648,[shade+.037*t,shade*.89,shade*.74])
+}
+
 // Side returns enclose recessed entrances. Stacks near the unfinished section.
 for(const [a,b,x,h] of [[-10.4,-19.84,-13,1.21],[-10.4,-10.07,-13,1.29],[8.1,-297.88,8.52,1.54],[8.1,-294.03,8.52,1.54]]){
  for(let y of [.26,h])box((x+a)/2,y,b,Math.abs(x-a),.044,.05,cement)
@@ -932,7 +1076,7 @@ for(const [x,z,h] of [
 }
 for(let s of [1,-1]){
  let prev
- for(let b of (s>0?[-320,-291,-266,-235,-197,-168,-139,-113.25,-77,-48,-15,11,43,76,108,140,170,201,229,263,296,319]:[-314,-283,-246,-205,-172,-143,-108,-80,-43,-19.28,18,53,92,124,153,181,212,243,272,302])){
+ for(let b of (s>0?[-320,-291,-266,-235,-197,-168,-139,-113.25,-77,-48,-19.44,11,41.72,76,108,140,170,201,229,263,296,319]:[-314,-283,-246,-205,-172,-143,-108,-80,-43,-19.28,18,53,92,124,153,181,212,243,272,302])){
   if(b===-108)continue
   const a=s*(s>0?6.65:8.05)+Math.sin(b)*.28
   posts.push([a,b]);box(a,-.2,b,.21,8.5,.21,cement);box(a,0,b,.24,1.35,.24,[.76,.75,.7])
@@ -960,7 +1104,7 @@ for(let s of [1,-1]){
 for(let b of [-1,1]){face([[-400,-40,b*400],[400,-40,b*400],[400,400,b*400],[-400,400,b*400]],white,5);face([[b*400,-40,-400],[b*400,-40,400],[b*400,400,400],[b*400,400,-400]],white,5)}
 face([[-400,400,-400],[400,400,-400],[400,400,400],[-400,400,400]],white,5)
 // Leaf clusters around visible trees and hedges.
-for(let [a,b,h] of [[-8.92,-86.8,8.4],[7,38.85,7.6],[7.36,95.82,4.72],[9.46,103.67,4.12],[10,-269,8],[10,-173,5],[9,-149,3],[10,-94,4],[9,-66,7],[10,9,8],[10,40,4],[10,105,6],[9,115,4],[10,235,5],[10,262,4],[-12,-147,4],[-12,-127,4],[-13.3,-112.2,6.65],[-13,-114.95,5.76],[-13.65,-124,5.1],[-12,-92,5],[-11.3,-102.1,5.4],[-13,-69,5],[-12,-37,4],[-13,-10.65,5.25],[-13,11,8],[-12,73,4],[-13,175,4],[-13,245,4],[-17,318,10],[16,317,10],[23,320,12],[-24,320,12]]){
+for(let [a,b,h] of [[-9.52,-86.73,8.4],[7,38.85,7.6],[7.36,95.82,4.72],[9.46,103.67,4.12],[10,-269,8],[10,-173,5],[9,-149,3],[10,-94,4],[9,-66,7],[10,9,8],[10,40,4],[10,105,6],[9,115,4],[10,235,5],[10,262,4],[-12,-147,4],[-12,-127,4],[-13.3,-112.2,6.65],[-13,-114.95,5.76],[-13.65,-124,5.1],[-12,-92,5],[-11.3,-102.1,5.4],[-13,-69,5],[-12,-37,4],[-13,-10.65,5.25],[-13,11,8],[-12,73,4],[-13,175,4],[-13,245,4],[-17,318,10],[16,317,10],[23,320,12],[-24,320,12]]){
  if(b===-10.65){
   roundPost(-7.28,b,-.06,.067,4.46,[.79,.746,.65])
   for(let i=0;i<14;i++)roundPost(-7.28,b,.2+i*.267,.069,.021+.014*Math.sin(i),[.245,.232,.198])
@@ -1019,17 +1163,19 @@ for(let [a,b,h] of [[-8.92,-86.8,8.4],[7,38.85,7.6],[7.36,95.82,4.72],[9.46,103.
  for(let j=-2;j<=2;j++)box(7.851,1.384,-108.43+.036*j,.006,.014,.021,iron)
  box(7.97,1.31,-108.43,.2,.39,.32,metal)
  box(7.85,1.56,-108.43,.05,.034,.24,cement)
- for(let i=0;i<5;i++){
-  const a=7.88-i*.235,y=.158-i*.021
-  box(a,.018,-109.44,.218,y-.018,1.21-.034*i,[.5,.415,.333])
-  for(let t of [-1,1])roundPost(a,-109.44+t*.411,y,.011,.004,metal)
+ // A round timber cover directly in front of the wicket.
+ roundPost(7.5,-109.44,-.076,.69,.131,metal)
+ for(let i=0;i<8;i++){
+  const a=6.9+i*.15,y=.123+.035*(a-7.57),d=1.48*Math.sqrt(1-((a-7.45)/.72)**2)
+  box(a,.046,-109.44,.143,y-.046,d,[.44+.046*Math.cos(i),.361,.287])
+  for(let t of [-1,1])roundPost(a,-109.44+t*d*.35,y,.012,.005,metal)
  }
  for(let j=0;j<12;j++){
   const p=(n,t)=>[6.35+.75*t+.13*Math.cos(n*PI/6),.21+.13*Math.sin(n*PI/6),-113.68-1.42*t]
   face([p(j,0),p(j+1,0),p(j+1,1),p(j,1)],[.31,.257,.21])
   face([p(j,0),p(j+1,0),[6.35,.21,-113.68]],[.52,.434,.33])
  }
- box(6.41,.016,-109.44,.39,.046,.83,[.48,.46,.39])
+ box(6.41,-.03,-109.44,.39,.051,.83,[.38,.33,.29])
  box(8.044,.015,-107.4,.092,.146,2.72,[.45,.29,.206])
  box(8.044,.015,-110.54,.092,.146,1.02,cement)
 }
@@ -1040,32 +1186,42 @@ function roundPost(a,b,y,r,h,c){
   face([[a,y+h,b],pt(i,y+h),pt(i+1,y+h)],c)
  }
 }
-// Approximate sidewalk service locations. No surveyed utility coordinates.
-{
- for(const [a,b] of [[4.99,-13.6],[3.96,-196.5],[-6.56,67.1],[-6.94,117.8]]){
- const y=level(a,b)+.041
- roundPost(a,b,y-.22,.39,.22,cement);roundPost(a,b,y,.337,.018,metal)
- for(let i=0;i<24;i++){
-  const point=(j,r)=>[a+Math.cos(j*PI/12)*r,y+.021,b+Math.sin(j*PI/12)*r]
-  face([point(i,.308),point(i+1,.308),point(i+1,.337),point(i,.337)],[.42,.34,.27])
+// The three unverified covers retain the reference model's approximate stations.
+for(const [a,b,r,h] of serviceCovers){
+ const y=surface(a,b)+h
+ roundPost(a,b,y-.19,r+.065,.177,[.506,.46,.39])
+ roundPost(a,b,y-.037,r+.025,.034,[.157,.13,.11])
+ roundPost(a,b,y-.014,r-.009,.014,[.28,.246,.21])
+ for(const R of [r+.008,r-.043,r*.4])for(let i=0;i<36;i++){
+  const point=(j,w)=>[a+Math.cos(j*PI/18)*w,y+.005,b+Math.sin(j*PI/18)*w]
+  face([point(i,R-.011),point(i+1,R-.011),point(i+1,R),point(i,R)],[.415,.346,.294])
  }
- for(let i=-4;i<=4;i++)box(a+i*.062,y+.018,b,.018,.009,2*Math.sqrt(.09-(i*.062)**2),[.32,.29,.26])
-}}
-for(let [a,b] of [[-8.12,-85.7],[6.38,118.2]]){
- const blue=[.13,.37,.45]
- posts.push([a,b])
- roundPost(a,b,-.13,.47,.23,cement);roundPost(a,b,.1,.18,.18,metal)
- roundPost(a,b,.24,.108,.97,blue);roundPost(a,b,1.19,.15,.13,blue)
- for(let y of [.24,.84,1.17])roundPost(a,b,y,.128,.045,metal)
- for(let i=0;i<6;i++)roundPost(a+.147*Math.sin(i*PI/3),b+.147*Math.cos(i*PI/3),.28,.017,.024,zinc)
- roundPost(a-.35,b,.773,.063,.029,zinc)
- roundPost(a-.35,b,.763,.042,.011,[.08,.08,.07])
- roundPost(a,b,1.31,.071,.085,metal)
- for(const side of [-1,1])box(a,1.264,b+side*.059,.129,.114,.028,blue)
- for(let i=0;i<7;i++)box(a-.48+i*.026,1.314,b,.01,.077,.096,[.092,.161,.16])
- for(let i=0;i<8;i++)roundPost(a+.104*Math.cos(i*.785),b+.104*Math.sin(i*.785),1.314,.013,.021,zinc)
- box(a-.19,.9,b,.41,.095,.105,blue);roundPost(a-.35,b,.79,.055,.15,metal)
- box(a-.16,1.32,b,.54,.055,.06,metal);box(a-.4,1.32,b,.18,.06,.085,blue)
+ for(let i=0;i<24;i++){
+  const point=(j,w)=>[a+Math.cos(j*PI/12+b)*w,y+.004,b+Math.sin(j*PI/12+b)*w]
+  face([point(i,r*.43),point(i+.32,r*.43),point(i+.19,r-.061),point(i,r-.061)],[.382,.339,.288])
+ }
+ for(const sign of [-1,1])box(a,y+.002,b+sign*.2,.069,.004,.024,[.066,.054,.04])
+}
+// The standpipe is on a square pad in the shade of the tree, spout towards the road.
+{
+ const [a,b]=pump,paint=[.224,.168,.132]
+ posts.push(pump)
+ box(a,-.087,b,2.1,.166,2.46,[.46,.425,.383])
+ for(let i=0;i<4;i++)box(a-.75+i*.5,.079,b,.012,.002,2.43,[.28,.259,.22])
+ box(a,.08,b,.74,.018,.8,[.246,.212,.176])
+ roundPost(a,b,.096,.17,.041,metal)
+ roundPost(a,b,.137,.094,.875,paint)
+ roundPost(a,b,1.012,.12,.143,metal)
+ for(let y of [.172,.781,1.14])roundPost(a,b,y,.119,.028,paint)
+ for(let i=0;i<8;i++)roundPost(a+.134*Math.cos(i*PI/4),b+.134*Math.sin(i*PI/4),.137,.014,.026,zinc)
+ box(a+.147,.804,b,.33,.083,.086,paint)
+ roundPost(a+.296,b,.72,.047,.142,metal)
+ roundPost(a+.296,b,.711,.039,.028,zinc)
+ roundPost(a,b,1.16,.065,.09,paint)
+ box(a+.15,1.21,b,.48,.042,.054,metal)
+ box(a+.39,1.201,b,.18,.063,.078,paint)
+ for(let i=0;i<7;i++)box(a+.322+i*.023,1.197,b,.008,.072,.088,metal)
+ for(let i=0;i<9;i++)box(a+.55,.08,b+(i-4)*.058,.237,.005,.031,[.132,.119,.105])
 }
 for(let [a,b,h] of [[9.38,-10.65,1.55],[9.46,-8.85,1.78],[9.32,-7.2,1.36],[7.2,-85.86,1.58],[7.35,-79.61,1.19],[-9.55,94.08,2.09],[7.22,98.5,2.18],[7.1,101.4,1.35],[7.64,-115.3,.91],[7.38,238.7,1.92],[7.44,240.3,2.1],[7.48,242,1.86],[7.4,243.5,1.89],[7.36,245,2.13],[7.45,-174,1.76],[7.42,-171.3,1.99],[-9.65,176.8,2],[-9.58,178.5,1.81],[7.24,-107,1.86],[7.31,-105.8,1.32],[7.24,-104.5,1.26],[7.33,-103.77,.94],[7.15,-131,1.38],[7,-228,1.52],[7.1,-226,1.24],[7.25,-223.9,1.2],[7.15,-220,1.52],[7.29,189.16,1.04],[7.24,190.24,1.13],[-9.65,186,.81],[-9.3,190,.73],[7.14,234.94,1.15],[7.2,236,1.7],[7.2,237.8,1.63],[7,-172,1.61],[-9,-101,1.59],[-9,-97,1.32],[7,-155,1.4],[7,38,1.3],[7,117,1.56],[-9,201,1.72],[7,261,1.69]]){
  for(let i=0;i<19;i++){
@@ -1077,7 +1233,7 @@ for(let [a,b,h] of [[9.38,-10.65,1.55],[9.46,-8.85,1.78],[9.32,-7.2,1.36],[7.2,-
 // Small loose stones and flowering weeds along unpaved edges.
 for(let i=1;i<=2800;i++){
  const b=-318+633*((i*.75487766)%1),s=i%2?1:-1
- if(Math.abs(b+74)<4||Math.abs(b-46)<4)continue
+ if(Math.abs(b+74)<4||Math.abs(b-46)<4||s>0&&(spurs.some(([u,v])=>b>u-.07&&b<v+.07)||b> -70&&b< -62))continue
  const a=s*(3.28+.86*(.5+.5*Math.sin(i*5.7))),y=level(a,b)+.004,r=.014+.032*(1+Math.cos(i*2.35))
  const q=[[a-r,y,b],[a,y,b+r*.7],[a+r*.92,y,b+r*.31],[a+r*.18,y,b-r*.61]]
  const v=.38+.12*Math.sin(i)
@@ -1158,6 +1314,7 @@ let bounds=[]
 // Verge tufts grouped along the shoulders, with gaps at driveways.
 for(let i=0;i<2150;i++){
  const b=-318+628*((i*.618034)%1),side=i%2?-1:1
+ if(side<0&&b>-82.45&&b< -76.5||side<0&&Math.abs(b-pump[1])<1.6||side>0&&b>-18.6&&b< -12.06)continue
  if(side>0&&Math.abs(b+109.44)<.81||side<0&&Math.abs(b+15.2)<4.4)continue
  if(garageList.some(([k,q,w])=>(k?-1:1)===side&&Math.abs(q-b)<w*.61)||gates.some(o=>Math.sign(o.a)===side&&Math.abs(o.g-b)<2.06)||Math.abs(b+74)<4||Math.abs(b-46)<4||side<0&&Math.abs(b+110)<11)continue
  if(portals.some(([k,q])=>side===(k?-1:1)&&Math.abs(b-q)<.74))continue

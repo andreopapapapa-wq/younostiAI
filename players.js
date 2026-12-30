@@ -125,7 +125,11 @@ function person(a,blue){
  G.drawArrays(G.TRIANGLES,0,mesh.length/9)
 }
 function cameraFor(a){
- if(!a.down)return [a.x,level(a.x,a.z)+1.69,a.z]
+ if(!a.down){
+  const x=a.x,z=a.z
+  const y=(4*level(x,z)+level(x+.16,z)+level(x-.16,z)+level(x,z+.16)+level(x,z-.16))/8
+  return [x,y+1.69,z]
+ }
  const [u,h,v]=a.joints[2]
  return [u,Math.max(h,level(u,v)+.17),v]
 }

@@ -70,11 +70,15 @@ const ends=all.length
 all.push([314,0,'Переход у Янгеля',1.779],[-321,0,'Перекрёсток Мичурина',-.88],[-74,0,'Боковая улица у № 16',0],[46,0,'Проезд у № 16А',0])
 const patchStop=all.push([-109.46,2.52,'Тротуар у № 18'])-1
 for(const [n,a,b] of sites)all.push([b,-Math.sign(a)*2.5,'Участок № '+n,a>0?0:PI])
+const streetDetails=all.length
+all.push([-84.4,-3.85,'Колонка под деревом',3.38,-.24],[-109.4,4,'Настил у калитки № 18',0,-.43],
+ [-15,2,'Плиты у № 16Г',0,-.32],[39.6,1.45,'Бордюр у проезда',.59,-.34],
+ [129,-.38,'Выбоины на дороге',-1.44,-.34],[-196,1.65,'Люк у обочины',0,-.54])
 let section
 all.forEach((v,i)=>{
- if(i===0||i===5||i===data.length){
+ if(i===0||i===5||i===data.length||i===streetDetails){
   section=document.createElement('optgroup')
-  section.label=i===0?'Быстрый переход':i===5?'Точки съёмки':'Дома на Юности'
+  section.label=i===streetDetails?'Детали улицы':i===0?'Быстрый переход':i===5?'Точки съёмки':'Дома на Юности'
   $('where').append(section)
  }
  section.append(new Option(v[2]+(doors[i-data.length]?.[0]==='17'?' · магазин':''),String(i)))
@@ -133,7 +137,7 @@ const aerial=layers.map(([label,src])=>{
 })
 if(offline){
  $('mode').textContent='Сверху'
- $('credits').textContent='3D-реконструкция · Юности X'
+ $('credits').textContent='3D-реконструкция · Юности XI'
  $('desktop').innerHTML='WASD — шаг, мышь или стрелки — обзор, Shift — бег.<br>V — обзор дворов в 3D, E — план с номерами домов.<br>1 — дом № 18, 2 — перекрёстки, 3 — вдоль улицы, Esc — пауза.'
  $('mobile').textContent='Левый джойстик — шаг. Проведи пальцем справа, чтобы осмотреться. «Сверху» открывает объёмный вид дворов, «Дворы» — план улицы.'
 }
@@ -162,7 +166,7 @@ function switchView(){
  $('yard').textContent=yard?'На улицу':'Дворы'
  $('source').hidden=offline||!yard
  $('label').textContent=yard?(offline?'БРАТСК / ПЛАН':'БРАТСК　 /　 СПУТНИК'):solid?'БРАТСК / 3D':'БРАТСК　 /　 360°'
- $('credits').textContent=offline?'3D-реконструкция · Юности X':'Панорамы © Яндекс'
+ $('credits').textContent=offline?'3D-реконструкция · Юности XI':'Панорамы © Яндекс'
  dirty=true
 }
 function changeLayer(){
@@ -208,7 +212,7 @@ function drawYard(){
  $('title').textContent='Рядом с № '+nearest[0]
  $('pin').textContent=name+'　·　'+Math.round(Math.abs(x))+' м от оси улицы'
  $('source').textContent=name+' ⇄'
- $('credits').textContent=offline?'План по модели · Юности X':'Снимок © '+name+'　·　Север на 4° левее вертикали'
+ $('credits').textContent=offline?'План по модели · Юности XI':'Снимок © '+name+'　·　Север на 4° левее вертикали'
  $('point').style.left=((z+325)/651*100)+'%'
  dirty=false
 }
@@ -265,7 +269,7 @@ function goToPlace(i){
  if(i>=ends){
   if(yard)switchView()
   if(!solid)toggleMode()
-  x=p[1];z=p[0];yaw=p[3]??0;pitch=i===patchStop?-.42:.021;zoom=1;velX=velZ=0;dirty=true;return
+  x=p[1];z=p[0];yaw=p[3]??0;pitch=p[4]??(i===patchStop?-.42:.021);zoom=1;velX=velZ=0;dirty=true;return
  }
  if(solid&&!yard&&(i===0||doors[i-data.length]?.[0]==="18")){x=-3.3;z=-110;yaw=0;pitch=.135;zoom=1;velX=velZ=0;dirty=true;return}
  if(i>=data.length && !solid && !yard)toggleMode()
@@ -322,7 +326,7 @@ onkeydown=e=>{
  if(e.code==='KeyP'&&!network){
   split=!split
   if(split){if(yard)switchView();if(!solid)toggleMode();regroup()}
-  $('credits').textContent=split?'Синий · WASD / G    |    Рыжий · стрелки / L':'Юности X'
+  $('credits').textContent=split?'Синий · WASD / G    |    Рыжий · стрелки / L':'Юности XI'
   dirty=true
  }
  if(e.code==='KeyB'){

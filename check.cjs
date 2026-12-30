@@ -57,6 +57,19 @@ for(const [a,b,w,d,h] of scars)if(rut(a,b)>-.8*h)throw Error('road wear')
 if(!gates.some(g=>g.g===-101.86))throw Error('18 gate')
 console.log('48 spawns, walk and stop OK')
 for(let i=patchStop+1;i<all.length;i++){jump(i);if(!streetFree(x,z))throw Error('site')}
+for(let i=streetDetails;i<all.length;i++){
+ jump(i);draw()
+ if(!streetFree(x,z)||pitch>=0)throw Error('street detail '+i)
+}
+for(let z=-316;z<=315;z+=.2){
+ const [l,r,h]=walkSection(z)
+ if(!streetFree((l+r)/2,z)||l>=r||!Number.isFinite(level(l,z)))throw Error('blocked walkway '+z)
+ if(h>.025&&level(l,z)<level(l-.18,z))throw Error('buried kerb '+z)
+}
+for(const [a,b,r,h] of serviceCovers)if(Math.abs(level(a,b)-surface(a,b)-h)>.001)throw Error('cover')
+if(streetFree(...pump)||!streetFree(pump[0]+.65,pump[1]))throw Error('pump approach')
+if(level(5,-109.44)<.077||level(7.5,-109.44)<.11)throw Error('18 step')
+console.log('Pavement, covers, pump and detail views OK')
 jump(0)
 const press=code=>onkeydown({code,target:{tagName:'BODY'}})
 press('KeyP')

@@ -47,10 +47,10 @@ def bake(dest,packed,nodes):
     paint([(11,-117),(4.8,-109),(7,-98),(11,-101)],169)
     for l,end in [(-319,-79),(-69,41),(51,310)]:
         paint([(8.1,l),(6.42,l+1.15),(6.42,end+1.15),(8.1,end)],164)
-    for z in [-320,-291,-266,-235,-197,-168,-139,-113.25,-77,-48,-15,11,43,76,108,140,170,201,229,263,296,319]:
+    for z in [-320,-291,-266,-235,-197,-168,-139,-113.25,-77,-48,-19.44,11,41.72,76,108,140,170,201,229,263,296,319]:
         x=6.65+.28*math.sin(z)
         paint([(x,z-.14),(x,z+.14),(x-7.3,z+5.13),(x-7.3,z+4.85)],161)
-    for x,z,h in [(10,-269,8),(10,-173,5),(9,-149,3),(10,-94,4),(9,-66,7),(10,9,8),(10,40,4),(10,105,6),(9,115,4),(10,235,5),(10,262,4)]:
+    for x,z,h in [(-9.52,-86.73,8.4),(7,38.85,7.6),(10,-269,8),(10,-173,5),(9,-149,3),(10,-94,4),(9,-66,7),(10,9,8),(10,40,4),(10,105,6),(9,115,4),(10,235,5),(10,262,4)]:
         for i in range(52):
             u=x-.7*h+r.uniform(-.22,.22)*h;v=z+.5*h+r.uniform(-.29,.29)*h
             paint([(u+math.cos(t)*.12*h,v+math.sin(t)*.12*h) for t in range(7)],r.randint(130,183))
@@ -80,6 +80,16 @@ def bake(dest,packed,nodes):
         for z in [-296.4,-296.23,-296.14,-199.1,-110.9,-36.4,65,191]:
             x=r.uniform(4.53,5.63)
             d.ellipse([xy(x-.09,z-.088),xy(x+.13,z+.094)],fill=73)
+        # Branching transverse breaks in the worn stretch beside the grey fence.
+        for z in [99.2,103.3,111.7,116.2,118.6,121.8,124.4,127.6,133.7,-79.2,-46.5]:
+            a=xy(-2.87,z)
+            b=xy(2.84,z+r.uniform(-.7,.7))
+            crack=jag(a,b,13)
+            d.line(crack,fill=102,width=2)
+            d.line(crack,fill=53,width=1)
+            for i in [3,9,15]:
+                u,v=crack[i]
+                d.line(jag((u,v),(u+r.uniform(-9,9),v+33),6),fill=84)
         # Register high-frequency luminance from the supplied road panoramas.
         # Only the central carriageway is sampled, excluding the camera footprint.
         pixels=np.array(tile,dtype='f')
