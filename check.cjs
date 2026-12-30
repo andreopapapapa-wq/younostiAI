@@ -15,6 +15,7 @@ if(typeof embedded!=='undefined'){
 console.log(geom.length,gates.length,posts.length,barriers.length)
 if(used||cursor!==geom.length||chunks.size)throw Error("vertex upload")
 if(!geom.every(Number.isFinite))throw Error('NaN')
+for(const a of [0,5.14])for(const dir of [-1,1])for(let i=-3170;i<=3160;i++)if(!streetFree(a,dir*i/10))throw Error("blocked route "+a+" "+dir*i/10)
 for(let i=-325;i<=326;i++)if(!streetFree(0,i))throw Error('road')
 for(let o of gates){if(streetFree(o.a,o.g)||!streetFree(o.a-Math.sign(o.a)*.36,o.g))throw Error('gate '+o.g)}
 const spansBySide=[...garageList,...gates.map(({k,g,w})=>[k,g,w]),...portals.map(([k,z,w])=>[k,z,w])]
