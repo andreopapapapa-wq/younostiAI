@@ -54,6 +54,21 @@ atlas.paste(Image.fromarray(banner),(4,517))
 rectified(12,(2481,327,2481,379,2525,379,2525,327),(751,517,148,147))
 rectified(8,(1928,291,1928,302,1953,299,1953,288),(4,721,316,109))
 rectified(15,(2745,389,2745,430,2835,427,2835,390),(338,721,496,171))
+# Surface microcontrast from uncluttered parts of the local panoramas.
+# These are material samples only, never full facades or window frames.
+def sample(column,i,quad,contrast):
+    patch=pano(i).transform((256,120),Image.Transform.QUAD,quad,Image.Resampling.BICUBIC)
+    a=np.asarray(patch,'f')
+    a=(a-a.mean(axis=(0,1)))*contrast+128
+    atlas.paste(Image.fromarray(a.clip(39,218).astype('uint8')),(column*256,902))
+sample(0,9,(338,267,338,326,440,324,440,264),2.15)
+sample(1,9,(636,210,666,296,828,297,802,212),1.69)
+sample(2,15,(1963,212,1963,238,2019,231,2019,213),1.25)
+sample(3,9,(388,203,388,219,410,219,410,203),1.45)
+rectified(26,(2035,264,2035,287,2206,296,2206,279),(255,288,383,33))
+rectified(26,(1926,269,1926,290,2034,287,2034,264),(892,288,130,33))
+rectified(23,(358,341,358,389,629,390,629,342),(5,438,380,71))
+rectified(22,(2118,264,2118,296,2191,295,2191,265),(905,519,113,54))
 atlas.save(dest/'93.jpeg',quality=94,subsampling=0)
 packed=Path("houses.bin").read_bytes()
 ground.bake(dest,packed,nodes)
@@ -68,3 +83,11 @@ code=(root/'street.js').read_text().replace('/*GARAGES*/',Path('frontages.json')
 if "--lite" in sys.argv[3:]:
     code=code.replace("2048,2048","1024,1024").replace(".54/2048.",".54/1024.")
 (dest/'index.html').write_text(html.replace('/*MODEL*/',code))
+# Optional standalone desktop edition. No fetch(), localhost or auxiliary folder.
+if '--desktop' in sys.argv[3:]:
+    target=Path(sys.argv[sys.argv.index('--desktop')+1])
+    images={f.name:'data:image/jpeg;base64,'+base64.b64encode(f.read_bytes()).decode('ascii')
+            for f in dest.glob('*.jpeg') if f.stem.isdigit()}
+    offline=(dest/'index.html').read_text().replace('const asset=name=>name',
+        'const embedded='+json.dumps(images)+';\nconst asset=name=>embedded[name]')
+    target.write_text(offline,encoding='utf-8')
