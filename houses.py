@@ -226,32 +226,55 @@ def storefront():
   block(u+.895,.025,.94,1.79,.27,2.61,'98765f',8)
   for a in [v,v+2.78]:
    block(a,.025,.92,.106,.31,2.69,'694c3b')
-  if j!=2:glazing(v+1.39,.3,.97,2.77,2.53,'fixed','steel')
+  if j!=4:glazing(v+1.39,.3,.97,2.77,2.53,'fixed','steel')
   else:block(v+1.39,.133,.97,2.77,.058,2.53,'2d302f')
   block(v+1.39,-.07,3.51,2.88,.27,.12,'54483e')
   block(v+1.39,-.092,.894,2.93,.36,.117,'756353')
   for t in [.0,1.39,2.78]:block(v+t,.233,.94,.068,.14,2.55,'604c3e')
   block(v+1.39,.233,2.43,2.79,.14,.062,'655549')
-  if j==1:
+  if j in (1,2,3):
    for q in range(16):block(v+q*.18,-.116,1,.022,.03,2.47,'dark')
    for q in range(10):block(v+1.4,-.127,1+q*.25,2.8,.028,.022,'dark')
-  if j==2:
+  if j==4:
    def arch(i,Y):
     angle=math.pi*i/16
-    return (v+1.04+1.57*math.cos(angle),Y,3.04+.72*math.sin(angle))
+    return (v+1.47+1.57*math.cos(angle),Y,3.04+.72*math.sin(angle))
    for i in range(16):
     face([arch(i,-1.72),arch(i+1,-1.72),arch(i+1,0),arch(i,0)],'74695b')
     for Y in [-1.72,-.85,0]:rod(arch(i,Y),arch(i+1,Y),.031,'dark')
     if i%4==0:rod(arch(i,0),arch(i,-1.72),.024,'dark')
-   block(v+1.04,-1.72,3,3.16,.06,.055,'dark')
-   for sx in (v-.39,v+2.42):
+   block(v+1.47,-1.72,3,3.16,.06,.055,'dark')
+   for sx in (v+.07,v+2.87):
     pipe([(sx,-1.49,.02),(sx,-1.49,3.05)],.057,'steel')
     pipe([(sx,-2.64,.04),(sx,-2.64,.88),(sx,-.32,1.12)],.038,'steel')
-   window(v+.71,-.25,.25,1.25,2.55,'d','steel')
-   for q in range(3):block(v+.64,-.52-q*.34,0,2.42,.64,.31-.091*q,'concrete')
+   # Recessed paired timber leaves, centre joint, pull, light and notice board.
+   D=v+1.47
+   block(D,-.029,.11,2.94,.27,2.88,'a47e65',8)
+   for side in (-1,1):
+    a=D+side*.52
+    block(a,-.187,.224,1.024,.122,2.52,'68402a',9)
+    for dz in (.38,1.49):
+     block(a,-.257,dz,.85,.042,.974,'764931',9)
+    block(D+side*1.07,-.24,.19,.082,.14,2.68,'492d24')
+    block(D+side*.112,-.336,1.14,.043,.083,.32,'steel')
+   block(D,-.222,2.732,2.22,.184,.128,'453026')
+   block(D,-.36,2.93,.285,.337,.137,'cream')
+   block(D+.54,-.304,1.46,.454,.058,.686,'483b32')
+   block(D+.54,-.347,1.55,.384,.047,.455,'c4aa69')
+   block(D,-1.69,3.073,1.318,.086,.546,'422721')
+   for dx in [-.47,.47]:rod((D+dx,-1.67,3.47),(D+dx,-1.67,3.69),.022,'dark')
+   block(D,-1.48,0,2.76,.66,.099,'concrete')
+   for q in range(2):block(D,-.52-q*.34,0,2.73,.63,.24-.071*q,'concrete')
   u=v+2.78
   if j==4:break
  block((u+W*.5)/2,.023,.94,W*.5-u,.27,2.6,'98765f',8)
+ # Sun-faded repairs and a ladder along the return at the right edge.
+ for j in range(28):
+  block(-W/2+.427+j*.85,-.083,4.93,.844,.22,.076,'534f49')
+ for j in range(2):
+  a=3.12+j*.54
+  pipe([(W/2+.12,a,.32),(W/2+.12,a,5.31),(W/2-.24,a,5.31)],.031,'dark')
+ for j in range(15):rod((W/2+.12,3.12,.42+.333*j),(W/2+.12,3.66,.42+.333*j),.025,'dark')
  for x in [W/2]:
   pipe([(x,.14,4.99),(x,-.27,4.86),(x,-.27,.49),(x,-.5,.18)],.095,'56463b')
   for az in [.76,2.4,4.36]:pipe([(x,-.27,az),(x,-.27,az+.066)],.109,'steel')
@@ -908,7 +931,7 @@ def rearDepth(z):
  return 47 if s<0 and z in (-287.51,-254) else 43
 def divider(z0,z1,h,matName):
  global Z,offset
- Z=z0;offset=8.1 if s==1 else 10.4
+ Z=z0;offset=8.1 if s==1 else 20.25 if z0==313 else 10.4
  length=rearDepth(z0)-offset
  def axis(t):
   return s*(z1-z0)*t/length + (.076 if matName in ['old','log','pine'] else .022)*math.sin(t*.6+z0)*math.sin(math.pi*t/length)
@@ -1331,23 +1354,56 @@ for n,X,Z,poly in doors+[('Телебашня',1,368,[(0,365),(1,371)]),('Кар
   for i in range(12):
    def line(t):return (-.96+2.57*t,-.217,4.53-.43*t*(1-t))
    rod(line(i/12),line((i+1)/12),.013,'dark')
-  # Low commercial wing near the intersection.
-  X=-10.64
-  block(X,2.38,.05,7.56,6.6,3.21,'c2acac',7)
-  roof(X,-.92,7.56,6.6,3.26,5.34,'gable','39766a','39766a')
-  for a in [-2.46,2.38]:reveal(X+a,-.92,.68,1.99,1.95,'W','white')
-  block(X,-1.28,.04,3.91,.55,2.92,'826364')
-  block(X+3.05,-1.57,.06,1.32,.83,2.94,'967985')
-  block(X+3.05,-1.66,2.97,1.49,1.12,.112,'524654')
-  for j in range(28):block(X+3.05,-2.002,.15+.083*j,1.19,.066,.077,'bbb4ac')
-  block(X+3.05,-2.23,.014,1.54,.58,.124,'6d6257')
-  for j in (-1,1):block(X+j*1.89,-1.61,.05,.09,.123,2.94,'574740')
-  block(X,-1.37,2.81,6.97,.94,.33,'804461')
-  for a in [-2.46,2.38]:
-   for j in range(23):block(X+a,-1.034,.68+j*.083,2.05,.073,.079,'b4aead')
-   block(X+a,-1.046,2.61,2.2,.22,.21,'e1d4cc')
-  block(X,-1.38,.03,1.74,1.08,.19,'787777')
-  for j in (-1,1):block(X+j*3.71,-1.062,.07,.111,.156,3.12,'659291')
+  # Chamfered entrance, hipped corrugated roof and dormer, panoramas 22/23.
+  L,R=-14.42,-6.86
+  F,B=-.92,5.68
+  cut=1.36
+  poly=[(L+cut,F),(R,F),(R,B),(L,B),(L,F+cut)]
+  for i,(a,b) in enumerate(poly):
+   c,d=poly[i-1]
+   face([(c,d,.01),(a,b,.01),(a,b,3.12),(c,d,3.12)],'b58583' if i in (0,1) else '988673',4)
+  peak=(-10.7,2.38,5.18)
+  corners=[(L-.51,F-.56,3.09),(R+.37,F-.56,3.09),(R+.37,B+.28,3.09),(L-.51,B+.28,3.09)]
+  for i,P in enumerate(corners):
+   Q=corners[i-1]
+   face([P,Q,peak],'39796b',3)
+   rod(P,Q,.056,'28453c');rod(P,peak,.053,'517761')
+   for j in range(1,38):
+    V=Vector(P).lerp(Vector(Q),j/38)
+    rod(V,V.lerp(Vector(peak),.97),.013,'4e7965')
+  a=L-.02
+  face([(a,1.84,3.43),(a,3.08,3.43),(a,2.46,4.33)],'232426')
+  for t in [1.84,3.08]:
+   face([(a,t,3.43),(a,2.46,4.33),(L+2.33,2.46,4.53),(L+1.53,t,3.96)],'316351',3)
+   rod((a,t,3.43),(a,2.46,4.33),.047,'547566')
+  # Entrance faces both roads. Local u follows the diagonal, d points out.
+  def corner(u,d,z):
+   return (L+cut/2+(u-d)*.7071,F+cut/2-(u+d)*.7071,z)
+  def panel(lo,hi,z,h,d,col,k=4):
+   face([corner(lo,d,z),corner(hi,d,z),corner(hi,d,h),corner(lo,d,h)],col,k)
+  panel(-.77,.77,.14,2.55,.037,'d8d1c1')
+  panel(-.44,.59,.79,2.22,.054,'glass',10)
+  panel(-.65,-.5,.4,2.23,.054,'glass',10)
+  for u in [-.74,-.47,.64,.74]:rod(corner(u,.082,.16),corner(u,.082,2.43),.034,'white')
+  rod(corner(-.31,.148,1),corner(-.31,.148,1.4),.026,'steel')
+  for h,col in [(.02,'24445b'),(.172,'717573')]:
+   face([corner(u,d,h) for u,d in [(-1,0),(1,0),(1,.92),(-1,.92)]],col)
+  for u in [-1,1]:face([corner(u,d,h) for d,h in [(0,0),(.92,0),(.92,.172),(0,.172)]],'24445b')
+  panel(-1,1,0,.172,.92,'264d70')
+  for j in range(23):
+   block(-12.4,F-.067,.73+j*.072,1.18,.108,.068,'bbb6ac')
+   block(L-.073,1.12,.68+j*.074,.116,1.2,.069,'aaa69e')
+  block(-12.4,F-.123,2.37,1.28,.222,.174,'ded7ca')
+  block(L-.133,1.12,2.35,.24,1.28,.156,'d1cac0')
+  for a in [-11.72,-8.19]:block(a,F-.068,.06,.098,.156,2.92,'563d37')
+  for Y in [2.77,4.98]:
+   block(L-.241,Y,2.04,.49,.79,.69,'afaba1')
+   for j in range(13):block(L-.498,Y-.293+j*.049,2.12,.027,.02,.51,'706f66')
+   pipe([(L-.22,Y+.38,2.29),(L-.22,Y+.46,1.8),(L-.12,Y+.46,.41)],.028,'steel')
+  block(-7.49,-1.57,.06,1.32,.83,2.94,'967985')
+  block(-7.49,-1.66,2.97,1.49,1.12,.112,'524654')
+  for j in range(28):block(-7.49,-2.002,.15+.083*j,1.19,.066,.077,'bbb4ac')
+  block(-7.49,-2.23,.014,1.54,.58,.124,'6d6257')
  if n=='26':
   block(-15.3,3.55,.09,4.3,5.6,4.9,'9b7361',8)
   roof(-15.3,.75,4.3,5.6,4.99,6.92,'gable','green','green')
@@ -1406,7 +1462,7 @@ for screen in bpy.data.screens:
    view.shading.color_type='MATERIAL';view.shading.show_cavity=True
    view.region_3d.view_location=(0,-110,2)
    view.region_3d.view_distance=55
-bpy.ops.wm.save_as_mainfile(filepath=str(Path('Yunosti-v12.blend').resolve()),compress=True)
+bpy.ops.wm.save_as_mainfile(filepath=str(Path('Yunosti-v13.blend').resolve()),compress=True)
 
 def audit_scene():
  # Compare separate buildings, yards and boundaries. Adjacent fence ends meet.
