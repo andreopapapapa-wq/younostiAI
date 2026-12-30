@@ -247,6 +247,14 @@ def reveal(x,y,z,w,h,style,trim):
   if style in 'TtW':block(x,y+r-.056,z+h*.63,w,.11,.053,trim)
   for a in [-1,1]:block(x+a*(w*.5-.071),y+r-.055,z+.02,.059,.081,h-.04,trim)
   block(x,y+.005,z-.073,w+.27,.45,.071,trim)
+  # Folded metal drip edge with turned-up ends, sash lever and glazing bead.
+  block(x,y-.232,z-.091,w+.27,.031,.048,'tin')
+  for sign in [-1,1]:
+   block(x+sign*(w/2+.116),y-.113,z-.026,.025,.242,.043,'tin')
+  a=x+w*(.167 if w>1.55 else 0)
+  block(a,y+r-.115,z+h*.43,.039,.046,.121,'trim')
+  block(a,y+r-.147,z+h*.43,.031,.037,.103,'tin')
+  block(x,y+r-.04,z+.046,w-.1,.042,.032,'old')
   block(x,y-.13,z+h+.061,w+.23,.27,.046,trim)
   if ext=='trim':
    block(x,y-.09,z+h+.11,w+.37,.19,.115,trim)
@@ -294,6 +302,9 @@ def mansard():
  gutter(-3.25,front,9.1,14.25,e,'barn',rc)
  gutter(4.41,wing,6.22,13.61,e,'cross',rc)
  pipe([(7.44,.61,3.43),(7.44,.61,3.15),(7.44,1,2.83),(7.44,1,.41),(7.44,.66,.13)],.071,'dark')
+ for z in [.63,1.75,2.71]:
+  block(7.44,1.027,z,.182,.194,.049,'tin')
+  block(7.44,1.1,z,.257,.076,.056,'dark')
  for u in [-7.8,1.3,7.52]:
   block(u,front if u<2 else wing,.35,.092,.11,3.14,'9f895f')
  for a in [L,end]:
@@ -567,4 +578,4 @@ for screen in bpy.data.screens:
    view.shading.color_type='MATERIAL';view.shading.show_cavity=True
    view.region_3d.view_location=(0,-110,2)
    view.region_3d.view_distance=55
-bpy.ops.wm.save_as_mainfile(filepath=str(Path('Yunosti-v3.blend').resolve()),compress=True)
+bpy.ops.wm.save_as_mainfile(filepath=str(Path('Yunosti-v4.blend').resolve()),compress=True)
