@@ -35,5 +35,5 @@ for i,(number,*_) in enumerate(houses):
 atlas.save(dest/'93.jpeg',quality=94,subsampling=0)
 packed=Path("houses.bin").read_bytes()
 ground.bake(dest,packed)
-code=(root/'street.js').read_text().replace('/*BUILDINGS*/',base64.b64encode(packed).decode())
+code=(root/'street.js').read_text().replace('/*GARAGES*/',Path('frontages.json').read_text()).replace('/*BUILDINGS*/',base64.b64encode(packed).decode())
 (dest/'index.html').write_text(html.replace('/*MODEL*/',code))
