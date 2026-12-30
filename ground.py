@@ -33,28 +33,15 @@ def bake(dest,packed,nodes):
         q=mix(q,pavement+[5,0,-9][i],(.8-abs(x-5.15))*72)
         rgb.append(q.clip(0,255).astype('uint8'))
     Image.fromarray(np.stack(rgb,-1)).save(dest/'94.jpeg',quality=93)
-    # Oblique light projected to ground. Four strips, 164 m long, 24 m wide.
+    # Static contact darkening only. Long shadows are cast by the current sun.
     img=Image.new('L',(2400,4096),255);draw=ImageDraw.Draw(img)
-    def paint(p,c):
-        for j in range(4):
-            q=[((x+12)*25+j*600,(z+328-j*164)*25) for x,z in p]
-            if max(b for a,b in q)<0 or min(b for a,b in q)>4096:continue
-            if min(a for a,b in q)>=(j+1)*600 or max(a for a,b in q)<j*600:continue
-            draw.polygon([(max(j*600,min(j*600+599,a)),b) for a,b in q],fill=c)
     records=np.frombuffer(packed,dtype=[('v','<i2',3),('t','u1',4)])
     a=records['v'][records['t'][:,3]<20].reshape(-1,3,3)/100
+    a=a[(a[:,:,1].min(axis=1)<.25)&(np.abs(a[:,:,0]).min(axis=1)<12)]
     for tri in a:
-        if np.max(tri[:,1])>2.6:paint([(x-y*.89,z+y*.61) for x,y,z in tri],169)
-    paint([(11,-117),(4.8,-109),(7,-98),(11,-101)],169)
-    for l,end in [(-319,-79),(-69,41),(51,310)]:
-        paint([(8.1,l),(6.42,l+1.15),(6.42,end+1.15),(8.1,end)],164)
-    for z in [-320,-291,-266,-235,-197,-168,-139,-113.25,-77,-48,-15,11,43,76,108,140,170,201,229,263,296,319]:
-        x=6.65+.28*math.sin(z)
-        paint([(x,z-.14),(x,z+.14),(x-7.3,z+5.13),(x-7.3,z+4.85)],161)
-    for x,z,h in [(10,-269,8),(10,-173,5),(9.85,-156.48,2.77),(10.61,-81.36,5.1),(9,-66,7),(10,9,8),(10,40,4),(10,105,6),(9,115,4),(10,235,5),(10,262,4)]:
-        for i in range(52):
-            u=x-.7*h+r.uniform(-.22,.22)*h;v=z+.5*h+r.uniform(-.29,.29)*h
-            paint([(u+math.cos(t)*.12*h,v+math.sin(t)*.12*h) for t in range(7)],r.randint(130,183))
+        j=int((tri[:,2].mean()+328)//164)
+        if not 0<=j<4:continue
+        draw.polygon([(max(j*600,min(j*600+599,(x+12)*25+j*600)),(z+328-j*164)*25) for x,y,z in tri],fill=91)
     # G stores road wear by station, once for the full street.
     shade=img.filter(ImageFilter.GaussianBlur(2.4)).resize((2048,4096))
     wear=Image.new("L",shade.size,128)
