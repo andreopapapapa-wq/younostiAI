@@ -62,6 +62,9 @@ for(let [n,X,Z] of doors){
  const angle=Math.atan2(Z-p.z,X)
  all.push([p.z,0,'К дому № '+n,n==='18'?0:angle])
 }
+const ends=all.length
+all.push([314,0,'Переход у Янгеля',1.779],[-321,0,'Перекрёсток Мичурина',-.88],[-74,0,'Боковая улица у № 16',0],[46,0,'Перекрёсток у гаражей',Math.PI])
+const patchStop=all.push([-109.46,2.52,'Тротуар у № 18'])-1
 let section
 all.forEach((v,i)=>{
  if(i===0||i===5||i===data.length){
@@ -224,6 +227,11 @@ function axis(){
 $('axis').onclick=axis
 function jump(i){
  const p=all[i];if(!p)return
+ if(i>=ends){
+  if(yard)switchView()
+  if(!solid)toggleMode()
+  x=p[1];z=p[0];yaw=p[3]??0;pitch=i===patchStop?-.42:.021;zoom=1;velX=velZ=0;dirty=true;return
+ }
  if(solid&&!yard&&(i===0||doors[i-data.length]?.[0]==="18")){x=-3.3;z=-110;yaw=0;pitch=.135;zoom=1;velX=velZ=0;dirty=true;return}
  if(i>=data.length && !solid && !yard)toggleMode()
  if((solid||yard)&&i>=data.length){
