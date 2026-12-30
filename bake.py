@@ -16,7 +16,7 @@ nodes=table('data')
 for item in src.namelist():
     if item.startswith('assets/') and item.split('/')[-1].split('.')[0].isdigit():
         (dest/Path(item).name).write_bytes(src.read(item))
-atlas=Image.new('RGB',(1024,1024))
+atlas=Image.new('RGB',(2048,1024))
 def pano(i):
     return Image.open(dest/f'{i}.jpeg')
 photo=pano(9)
@@ -73,6 +73,42 @@ rectified(22,(2118,264,2118,296,2191,295,2191,265),(905,519,113,54))
 rectified(22,(2231,339,2227,447,2398,461,2401,326),(843,691,178,152))
 rectified(22,(2155,316,2155,349,2210,351,2211,316),(905,585,114,70))
 rectified(22,(2429,305,2429,341,2496,343,2496,305),(842,849,105,49))
+# Additional sign faces kept separate from the corrugation, trim and awnings.
+rectified(23,(2983,290,2983,316,3034,313,3034,286),(1040,12,298,140))
+rectified(23,(3041,286,3041,313,3096,317,3096,290),(1360,12,298,140))
+rectified(23,(2944,337,2944,354,3009,356,3009,339),(1040,180,411,104))
+rectified(23,(3065,337,3066,360,3105,358,3105,336),(1480,180,222,128))
+rectified(22,(2475,330,2475,454,2497,454,2497,330),(1728,12,81,314))
+rectified(22,(2500,350,2500,463,2560,470,2560,357),(1820,12,196,356))
+rectified(22,(2562,382,2562,473,2653,481,2653,386),(1040,352,246,242))
+rectified(26,(2035,264,2035,287,2206,296,2206,279),(1040,624,970,120))
+rectified(26,(1926,269,1926,290,2034,287,2034,264),(1040,764,614,122))
+rectified(26,(847,309,847,323,899,321,899,306),(1320,379,322,92))
+rectified(8,(1928,290,1928,302,1952,300,1952,288),(1676,767,320,154))
+# Redraw legible lettering in the photographed bands. Small unreadable notices
+# (including the red board under the arch) retain their original pixels.
+def lettering(text,x,y,w,h,ink):
+    f=ImageFont.truetype("DejaVuSans-Bold.ttf",96)
+    tile=Image.new("L",(len(text)*124,154))
+    ImageDraw.Draw(tile).text((4,4),text,font=f,fill=255)
+    mask=tile.crop(tile.getbbox()).resize((w,h),Image.Resampling.LANCZOS)
+    atlas.paste(ink,(x,y,x+w,y+h),mask)
+for x in [1040,1360]:
+    for j in range(298):
+        draw.line((x+j,12,x+j,151),fill=(156-int(j*.26),47+int(j*.025),93+int(j*.14)))
+    lettering('WILDBERRIES',x+14,51,269,41,'#f8e9df')
+    lettering('ИНТЕРНЕТ-МАГАЗИН',x+41,102,216,17,'#e9d8db')
+draw.rectangle((1040,180,1450,283),fill='#24202b')
+lettering('WILDBERRIES',1048,202,335,54,'#edf6ff')
+lettering('WB',1395,231,45,24,'#edc3ec')
+draw.rectangle((1480,180,1701,307),fill='#552337')
+lettering('WILDBERRIES',1515,196,154,17,'#efcfde')
+lettering('МЫ ОТКРЫЛИСЬ',1492,227,196,24,'#f5e1ed')
+for x,y,w in [(1140,624,790),(1136,764,437)]:
+    draw.rectangle((x,y+3,x+w,y+115),fill='#dfcdab')
+    lettering('СОЦИАЛЬНЫЙ',x+16,y+29,402,62,'#922f27')
+lettering('МАГАЗИН',1664,643,174,27,'#794331')
+lettering('ПРОДОВОЛЬСТВЕННЫЙ',1573,686,346,32,'#794331')
 atlas.save(dest/'93.jpeg',quality=94,subsampling=0)
 packed=Path("houses.bin").read_bytes()
 ground.bake(dest,packed,nodes)
