@@ -16,7 +16,7 @@ def manifest(data):
         start=196+read(data,36+4*i)
         n=struct.unpack_from('<H',data,start)[0]
         text=data[start+2:start+2+2*n].decode('utf-16le')
-        text={'ru.yunosti.bratsk.prism':'ru.yunosti.bratsk.walk3d','.Walk':'ru.yunosti.bratsk.prism.Walk','Юности 360':'Юности 3D'}.get(text,text)
+        text={'ru.yunosti.bratsk.prism':'ru.yunosti.bratsk.walkv2','.Walk':'ru.yunosti.bratsk.prism.Walk','Юности 360':'Юности 3D II'}.get(text,text)
         struct.pack_into('<I',pool,36+4*i,len(pool)-196)
         pool.extend(struct.pack('<H',len(text))+text.encode('utf-16le')+bytes(2))
     pool.extend(bytes(-len(pool)%4))
@@ -52,7 +52,7 @@ def sign(raw):
 def build(source,web,target):
     buf=io.BytesIO()
     with zipfile.ZipFile(source) as src,zipfile.ZipFile(buf,'w') as out:
-        for path in src.namelist()+['assets/93.jpeg']:
+        for path in src.namelist()+['assets/93.jpeg','assets/94.jpeg','assets/95.jpeg']:
             if path.startswith('META-INF/'):continue
             data=(Path(web)/Path(path).name).read_bytes() if path.startswith('assets/') else src.read(path)
             if path=='AndroidManifest.xml':data=manifest(data)
