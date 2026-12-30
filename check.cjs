@@ -15,6 +15,16 @@ for(let i=0;i<doors.length;i++){
  jump(i+data.length);draw()
  if(!streetFree(x,z))throw Error('invalid spawn '+i)
 }
+for(let i=ends;i<patchStop;i++){
+ jump(i);draw()
+ if(!streetFree(x,z))throw Error('viewpoint')
+ const roadZ=[326,-325,-74,46][i-ends]
+ for(let j=-32;j<=32;j++)if(!streetFree(j,roadZ))throw Error('junction '+j+' '+z)
+}
+jump(patchStop);draw()
+if(!streetFree(x,z)||Math.abs(z+109.46)>.01||pitch>=0)throw Error('sidewalk')
+switchView();jump(patchStop)
+if(yard||!solid)throw Error('map')
 jump(0);toggleMode();draw();keys.KeyW=1;frame(20)
 if(!solid||x<=-3.3)throw Error('mode or movement')
 keys.KeyW=0;let start=x;frame(50)
