@@ -46,7 +46,8 @@ p{line-height:1.47;margin:10px 0 19px;text-shadow:0 1px 4px #000}
 <div id="turn">Поверни телефон горизонтально</div>
 <script>
 'use strict'
-const $=id=>document.getElementById(id),canvas=$('view'),G=canvas.getContext('webgl2',{alpha:false,antialias:true,preserveDrawingBuffer:false,powerPreference:'high-performance'})
+const compact=false
+const $=id=>document.getElementById(id),canvas=$('view'),G=canvas.getContext('webgl2',{alpha:false,antialias:!compact,preserveDrawingBuffer:false,powerPreference:'high-performance'})
 const data=[{"z":-325,"x":0,"name":"Мичурина","jpg":"0.jpeg","depth":"0.png"},{"z":-325,"x":28,"name":"Мичурина · 28 м","jpg":"1.jpeg","depth":"1.png"},{"z":-325,"x":42,"name":"Мичурина · 42 м","jpg":"2.jpeg","depth":"2.png"},{"z":-297,"x":0,"name":"Юности · около № 34","jpg":"3.jpeg","depth":"3.png"},{"z":-269,"x":0,"name":"Юности · около № 32","jpg":"4.jpeg","depth":"4.png"},{"z":-227,"x":0,"name":"Юности · около № 28","jpg":"5.jpeg","depth":"5.png"},{"z":-199,"x":0,"name":"Юности · около № 21","jpg":"6.jpeg","depth":"6.png"},{"z":-171,"x":0,"name":"Юности · около № 24","jpg":"7.jpeg","depth":"7.png"},{"z":-143,"x":0,"name":"Юности · около № 22","jpg":"8.jpeg","depth":"8.png"},{"z":-110,"x":0,"name":"Юности, 18","jpg":"9.jpeg","depth":"9.png"},{"z":-74,"x":0,"name":"Возле дома № 16","jpg":"10.jpeg","depth":"10.png"},{"z":-46,"x":0,"name":"Юности · около № 16Е","jpg":"11.jpeg","depth":"11.png"},{"z":-18,"x":0,"name":"Юности · около № 15Г","jpg":"12.jpeg","depth":"12.png"},{"z":10,"x":0,"name":"Юности · около № 16В","jpg":"13.jpeg","depth":"13.png"},{"z":46,"x":0,"name":"Участок у № 16А","jpg":"14.jpeg","depth":"14.png"},{"z":74,"x":0,"name":"Юности · около № 15А","jpg":"15.jpeg","depth":"15.png"},{"z":116,"x":0,"name":"Юности · около № 13А","jpg":"16.jpeg","depth":"16.png"},{"z":144,"x":0,"name":"Юности · около № 11","jpg":"17.jpeg","depth":"17.png"},{"z":172,"x":0,"name":"Юности · около № 9","jpg":"18.jpeg","depth":"18.png"},{"z":200,"x":0,"name":"Юности · около № 7","jpg":"19.jpeg","depth":"19.png"},{"z":228,"x":0,"name":"Юности · около № 4","jpg":"20.jpeg","depth":"20.png"},{"z":270,"x":0,"name":"Юности · около № 2Б","jpg":"21.jpeg","depth":"21.png"},{"z":298,"x":0,"name":"Юности · около № 1Б","jpg":"22.jpeg","depth":"22.png"},{"z":312,"x":0,"name":"Юности · около № 1Б","jpg":"23.jpeg","depth":"23.png"},{"z":326,"x":-42,"name":"Янгеля · юг 42 м","jpg":"24.jpeg","depth":"24.png"},{"z":326,"x":-14,"name":"Янгеля · юг 14 м","jpg":"25.jpeg","depth":"25.png"},{"z":326,"x":0,"name":"Янгеля","jpg":"26.jpeg","depth":"26.png"},{"z":326,"x":28,"name":"Янгеля · север 28 м","jpg":"27.jpeg","depth":"27.png"}]
 const touch=matchMedia('(pointer:coarse)').matches
 function fail(t){$('enter').textContent=t;$('enter').disabled=true;document.body.classList.remove('play')}
@@ -103,7 +104,7 @@ function texture(img,kind){
 
 let x=-3.3,z=-110,yaw=0,pitch=.135,zoom=1,dirty=true,active=false,rush=false,keys={},sx=0,sy=0,velX=0,velZ=0,last=0,cycle=0,ready=false
 function resize(){
- let scale=Math.min(touch?1.55:2,devicePixelRatio,(touch?1600:2880)/innerWidth)
+ let scale=compact?Math.min(devicePixelRatio,1152/Math.max(innerWidth,innerHeight)):Math.min(touch?1.55:2,devicePixelRatio,(touch?1600:2880)/innerWidth)
  canvas.width=Math.round(innerWidth*scale);canvas.height=Math.round(innerHeight*scale)
  G.viewport(0,0,canvas.width,canvas.height)
  dirty=true
@@ -119,7 +120,7 @@ const aerial=layers.map(([label,src])=>{
  const photo=new Image()
  photo.onload=()=>dirty=true
  photo.onerror=()=>fail('Не загрузился снимок '+label)
- photo.src=src
+ if(!compact||src===layers[2][1])photo.src=src
  return photo
 })
 function footprint(X,Z){
@@ -158,6 +159,7 @@ $('yard').onclick=switchView
 $('source').onclick=changeLayer
 function drawYard(){
  const im=aerial[layer], name=layers[layer][0]
+ if(!im.src)im.src=layers[layer][1]
  if(!im.naturalWidth)return
  const w=canvas.width,h=canvas.height
  if(overhead.width!==w||overhead.height!==h){overhead.width=w;overhead.height=h}
@@ -165,7 +167,8 @@ function drawYard(){
  const left=clamp(z-w/ppm/2,-360,360-w/ppm)
  const top=clamp(x+h/ppm/2,-64+h/ppm,64)
  ctx.imageSmoothingQuality='high'
- ctx.drawImage(im,(360+left)*6,(64-top)*6,w*6/ppm,h*6/ppm,0,0,w,h)
+ const dx=im.naturalWidth/720,dy=im.naturalHeight/128
+ ctx.drawImage(im,(360+left)*dx,(64-top)*dy,w*dx/ppm,h*dy/ppm,0,0,w,h)
  ctx.save()
  ctx.translate((z-left)*ppm,(top-x)*ppm)
  ctx.rotate(yaw)
