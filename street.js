@@ -8,27 +8,45 @@ layout(location=3) in float kind;
 uniform vec3 eye;
 uniform vec4 rot;
 uniform vec2 lens;
+uniform float breeze;
+uniform vec2 climate;
 out vec3 p,c;
 out vec2 st;
 out float k,dist;
 void main(){
- vec3 d=pos-eye;
+ vec3 world=pos;
+ if(kind==6.||kind==15.){
+  float wind=sin(pos.z*.73+pos.x*.46+breeze*1.67)+.37*sin(pos.z*3.1+pos.y*3.8+breeze*2.7);
+  world.xz+=vec2(.72,.42)*wind*(kind==6.?.047*uv.y:.028*uv.x);
+ }
+ if(kind==14.){
+  float t=breeze*(.75+tint.y*.57);
+  vec3 velocity=climate.x==2.?vec3(.39,-.92,.17):climate.x==1.?vec3(.31,-.68,.17):vec3(.16,-.11,.075);
+  vec3 drift=velocity*t+vec3(.32*sin(t+tint.z*64.),.19*sin(t*.82+tint.y*46.),.41*cos(t*.81+tint.x*64.));
+  world=eye+mod(pos+drift-eye+vec3(16.,6.,16.),vec3(32.,12.,32.))-vec3(16.,6.,16.);
+  float r=(.007+tint.y*.014)*(climate.x==1.?1.74:1.);
+  world+=vec3(-rot.y*uv.x,uv.y,rot.x*uv.x)*r;
+ }
+ vec3 d=world-eye;
  float f=dot(d.xz,rot.xy);
  float w=f*rot.z+d.y*rot.w;
  gl_Position=vec4(vec2(dot(d.xz,vec2(-rot.y,rot.x)),d.y*rot.z-f*rot.w)*lens,w*1.00010-.08,w);
  if(kind==5.)gl_Position.z=gl_Position.w*.999991;
- p=pos;c=tint;st=uv;k=kind;dist=length(d);
+ p=world;c=tint;st=uv;k=kind;dist=length(d);
 }`,`
 in vec3 p,c;
 in vec2 st;
 in float k,dist;
-uniform sampler2D photos,sat,asphalt,shadows;
+uniform sampler2D photos,sat,asphalt,shadows,reflection;
+uniform float breeze;
+uniform vec2 resolution;
+uniform bool mirrored;
 uniform vec3 eye;
 out vec4 color;
 uniform highp sampler2DShadow sun;
 uniform float centerZ;
 uniform vec2 climate;
-vec2 sunSlope(){return climate.y==1.?vec2(.52,2.95):climate.y==3.?vec2(.63,-2.16):vec2(.82,.78);}
+vec2 sunSlope(){return climate.y==1.?vec2(.84,4.52):climate.y==3.?vec2(.74,-3.3):vec2(1.34,.88);}
 float transmission(vec3 pos,vec3 normal){
  vec3 v=pos+normal*.037;
  vec2 uv=(v.xz+v.y*sunSlope()-vec2(0.,centerZ))/64.+.5;
@@ -58,21 +76,30 @@ vec3 swatch(vec2 uv,float column){
 // Closest mounted lantern, shared by illumination, halos and specular highlights.
 vec2 lamp(vec2 q){
  if(q.y>325.)return vec2(-99.+19.*clamp(round((q.x+99.)/19.),0.,10.),331.1);
- const float row[22]=float[22](-320.,-293.32,-261.31,-235.,-195.74,-170.27,-139.,-113.49,-77.,-46.76,-13.36,11.,43.,76.,108.,140.,173.46,201.,229.59,263.,296.,319.);
+ const float row[22]=float[22](-320.,-293.32,-261.31,-235.,-195.74,-170.27,-139.,-113.49,-77.,-55.17,-13.36,11.,43.,76.,108.,140.,173.46,201.,229.59,263.,296.,319.);
  int j=clamp(int(round((q.y+320.)/30.7)),1,20);
  float b=row[j];
  if(abs(q.y-row[j-1])<abs(q.y-b))b=row[j-1];
  if(abs(q.y-row[j+1])<abs(q.y-b))b=row[j+1];
  return vec2(4.37,b);
 }
+float cloudMass(vec2 q){
+ mat2 R=mat2(1.59,1.21,-1.21,1.59);
+ float f=.52*grain(q);
+ q=R*q+43.1;f+=.254*grain(q);
+ q=R*q+19.7;f+=.132*grain(q);
+ q=R*q+95.4;f+=.065*grain(q);
+ return f+.029*grain(R*q);
+}
 void main(){
+ if(mirrored && (p.y<.068 || k<.5 || k>13.5))discard;
  vec3 rgb=c; float distanceEye=length(p-eye);
  vec3 ray=normalize(p-eye);
  vec3 normal=normalize(cross(dFdx(p),dFdy(p)));
  vec3 light=normalize(vec3(-sunSlope().x,1.,-sunSlope().y));
  bool winter=climate.x==2.,fall=climate.x==1.,spring=climate.x==3.;
  bool night=climate.y==2.,evening=climate.y==1.,morning=climate.y==3.;
- vec3 ambient=night?vec3(.205,.287,.452):evening?vec3(.897,.766,.729):morning?vec3(.963,.878,.855):vec3(1.);
+ vec3 ambient=night?vec3(.236,.326,.488):evening?vec3(.94,.817,.801):morning?vec3(.963,.878,.855):vec3(1.);
  vec3 amber=vec3(1.,.452,.108);
  float glow=0.;
  if(night||evening){
@@ -86,7 +113,31 @@ void main(){
   }
  }
  float sunDot=max(0.,dot(normal,light));
- vec3 haze=night?vec3(.092,.122,.201):evening?vec3(.982,.63,.387):morning?vec3(1.,.854,.735):vec3(.82,.855,.86);
+ vec3 haze=night?vec3(.092,.122,.201):evening?vec3(.985,.716,.509):morning?vec3(1.,.854,.735):vec3(.799,.857,.913);
+ float alignment=max(0.,dot(ray,light));
+ float warmth=pow(alignment,8.);
+ if(evening||morning)haze=mix(vec3(.639,.647,.752),haze,.27+.73*warmth);
+ if(k>13.5&&k<14.5){
+  if(eye.y>6.||p.y<.075||distanceEye>14.7||distanceEye<.65||(!winter&&c.x>(fall?.089:.14)))discard;
+  vec2 q=st;
+  if(fall){
+   float a=breeze*1.87+c.y*13.;
+   q=mat2(cos(a),sin(a),-sin(a),cos(a))*q;q.x*=1.83;
+  }
+  if(dot(q,q)>.87)discard;
+  vec3 dust=fall?mix(vec3(.85,.345,.056),vec3(.987,.721,.193),c.z):vec3(.99,.961,.835);
+  if(winter)dust=mix(vec3(.779,.854,.95),vec3(1.),c.z);
+  rgb=dust*ambient;
+  if(night||evening)rgb+=amber*(1.-smoothstep(0.,7.,length(lamp(p.xz)-p.xz)))*.56;
+  color=vec4(mix(rgb,haze,smoothstep(7.,15.,distanceEye)),1);return;
+ }
+ if(k>14.5){
+  if(winter)discard;
+  float back=pow(max(0.,dot(light,ray)),4.);
+  vec3 herb=fall?mix(c,vec3(.671,.398,.118),.64):c;
+  rgb=herb*(.46+.65*st.x)*(.75+.48*transmission(p,vec3(0,1,0)))+vec3(.23,.18,.039)*back*st.x;
+  color=vec4(mix(rgb*ambient,haze,smoothstep(25.,136.,distanceEye)),1);return;
+ }
  if(k>12.5){
   color=vec4((night||evening)?(c.r>.95?vec3(1.,.849,.442):vec3(1.,.083,.022)):c*.86,1.);
   return;
@@ -106,7 +157,16 @@ void main(){
   rgb*=.81+.23*st.y+.11*grain(p.xz*4.)+.18*(veins-.5);
   rgb=mix(rgb,vec3(.19,.198,.081),.105);
   rgb*=.73+.27*smoothstep(.02,1.41,p.y);
-  if(fall)rgb=mix(rgb,vec3(1.46,.635,.114)*(.26+rgb.g),.36+.55*grain(p.xz*.58+p.y*.1));
+  float hue=grain(p.xz*.25+vec2(.4,p.y*.19));
+  float back=pow(alignment,3.);
+  vec3 canopy=normalize(vec3(q.x,.48+q.y,q.y*.66+.5));
+  float scatter=clamp(.45+.46*dot(canopy,light),.05,1.);
+  float sunlit=transmission(p+vec3(0,.27,0),light);
+  rgb*=mix(vec3(.72,.956,.93),vec3(1.21,1.07,.75),hue);
+  if(fall)rgb=mix(vec3(.65,.172,.037),vec3(1.32,.964,.15),smoothstep(.2,.82,hue))*(.32+rgb.g);
+  rgb*=.52+.49*scatter+.44*sunlit;
+  rgb+=vec3(.419,.286,.043)*back*(.17+.83*sunlit)*(.31+flicker);
+  if(spring&&c.r>1.5)rgb=mix(rgb,vec3(.951,.854,.766),smoothstep(.55,.78,flicker));
   if(spring)rgb*=vec3(1.32,1.15,.85);
   if(winter){
    if(t<.93)discard;
@@ -115,16 +175,22 @@ void main(){
   color=vec4(mix(rgb*ambient,haze,smoothstep(30.,180.,distanceEye))+glow*amber,1);return;
  }
  if(k>4.5 && k<5.5){
-  vec2 q=ray.xz/max(.04,ray.y);
-  float clouds=.58*grain(q*.85)+.27*grain(q*4.)+.15*grain(q*11.);
-  rgb=mix(haze,mix(vec3(.433,.618,.769),vec3(.96,.96,.93),smoothstep(.44,.77,clouds)),smoothstep(.0,.55,ray.y));
-  float shine=max(0.,dot(ray,light));
-  if(evening||morning){
-   vec3 zenith=evening?vec3(.202,.243,.432):vec3(.438,.694,.824);
-   rgb=mix(haze,zenith,smoothstep(0.,.77,ray.y));
-   rgb=mix(rgb,evening?vec3(.92,.47,.302):vec3(.995,.941,.847),smoothstep(.44,.8,clouds)*.76);
-   rgb+=vec3(1.,.68,.321)*(.28*pow(shine,14.)+.57*pow(shine,305.)+smoothstep(.99965,.99979,shine));
-  }
+  vec2 q=ray.xz/(max(.0,ray.y)+.122)+vec2(.0031,-.0017)*breeze;
+  q*=vec2(1.31,.91);
+  float clouds=cloudMass(q+vec2(7.138,2.44));
+  float cover=smoothstep(.455,.622,clouds);
+  float shine=alignment;
+  float high=smoothstep(.0,.69,ray.y);
+  vec3 zenith=evening?vec3(.206,.303,.527):morning?vec3(.309,.531,.755):vec3(.221,.489,.752);
+  vec3 base=mix(haze,zenith,pow(high,.48));
+  vec3 silver=mix(vec3(.965,.978,1.),vec3(.526,.608,.708),smoothstep(.529,.79,clouds));
+  if(evening||morning)silver=mix(vec3(.998,.664,.43),vec3(.384,.398,.58),smoothstep(.475,.72,clouds));
+  float rim=clamp((clouds-cloudMass(q+vec2(7.138,2.44)+light.xz*.082))*5.,0.,1.);
+  silver+=vec3(.46,.29,.097)*rim;
+  rgb=mix(base,silver,cover*smoothstep(.017,.19,ray.y)*.88);
+  vec3 beam=evening?vec3(1.,.51,.151):morning?vec3(1.,.724,.462):vec3(.941,.849,.655);
+  rgb+=beam*(.222*warmth+.428*pow(shine,85.)+.56*pow(shine,650.))*(1.-cover*.68);
+  rgb+=vec3(1.,.99,.85)*smoothstep(.99984,.99992,shine);
   if(night){
    rgb=mix(haze,vec3(.018,.031,.087),smoothstep(.02,.6,ray.y))+.069*clouds;
    vec2 stars=ray.xz/max(.01,ray.y+.35)*360.;
@@ -335,9 +401,10 @@ void main(){
   rgb*=.93+.12*grain(vec2(p.x+p.z,p.y)*5.);
  }
  float lit=transmission(p,normal);
- vec3 indirect=mix(vec3(.704,.731,.779),vec3(.845,.885,.944),max(normal.y,0.));
- vec3 direct=(evening?vec3(.846,.49,.24):vec3(.537,.489,.405))*lit*sunDot;
- if(night)direct*=.12;
+ vec3 indirect=mix(vec3(.56,.632,.728),vec3(.72,.802,.919),max(normal.y,0.));
+ vec3 direct=(evening?vec3(1.32,.778,.361):vec3(.818,.728,.549))*lit*sunDot;
+ if(night){direct*=.14;indirect+=.12;}
+ if(evening||morning)indirect+=vec3(.024,.043,.073);
  if(winter&&k>3.5&&k<4.5&&p.y<.36&&c.g>c.r*1.12)rgb=mix(rgb,vec3(.69,.71,.74),.88);
  if(fall&&k<.5&&abs(p.x)>3.15){
   vec2 seed=p.xz*vec2(8.,11.);
@@ -349,7 +416,7 @@ void main(){
   float snow=clamp(.65+.34*grain(p.xz*1.41)+.11*grain(p.xz*34.),0.,1.);
   if(p.y<.28&&abs(p.x)<3.15)snow*=.23+.62*smoothstep(.21,.57,tire);
   if(p.y<.28&&abs(p.x-5.15)<.67)snow*=.63;
-  rgb=mix(rgb,vec3(.846,.9,.972),snow);
+  rgb=mix(rgb,vec3(.778,.834,.904),snow);
  }
  if(k<.5)indirect-=.103;
  if(k>6.5&&k<9.5)indirect-=.041;
@@ -369,6 +436,11 @@ void main(){
  }
  if(evening||night){
   if(k>.5&&k<1.5&&st.x>1030.&&st.y<323.)rgb+=.44*c*texture(photos,st/vec2(2048.,1024.)).rgb;
+  if(p.z>310.){
+   vec3 stopLamp=p.x>22.?vec3(34.85,2.4,316.64):vec3(7.21,2.4,337.16);
+   vec3 delta=stopLamp-p;
+   rgb+=vec3(.923,.864,.725)*(.17+rgb)*(.15+max(0.,dot(normal,normalize(delta))))*exp(-.235*dot(delta,delta));
+  }
   vec3 entrance=p.z<0.?vec3(-15.13,2.95,-127.34):p.z<323.?vec3(-12.15,2.81,308.92):vec3(-10.47,2.65,337.36);
   vec3 toward=entrance-p;
   rgb+=vec3(1.,.693,.396)*(.075+rgb)*max(0.,dot(normal,normalize(toward)))*exp(-.173*dot(toward,toward));
@@ -398,14 +470,36 @@ void main(){
    rgb+=haze*.18*wet*pow(1.-abs(ray.y),4.);
   }
  }
- if(spring&&p.y<.01&&k<.5)rgb=mix(rgb,haze,.21*grain(p.xz*3.));
- float fog=p.z>335.?smoothstep(38.,610.,distanceEye)*.91:smoothstep(32.,275.,distanceEye);
+ if(spring&&!mirrored&&k<.5&&eye.y<5.&&abs(p.x)<4.03&&p.y<.056){
+  float water=grain(p.xz*vec2(1.07,.66))*.37+grain(p.xz*3.18)*.126-p.y*4.6;
+  float wet=smoothstep(.32,.425,water);
+  vec2 uv=gl_FragCoord.xy/resolution;
+  uv.y=1.-uv.y+.012*(grain(p.xz*11.)-.5)+.004*sin(39.*p.z+breeze*3.);
+  vec3 image=textureLod(reflection,uv,.74+1.6*grain(p.xz*5.)).rgb;
+  float fresnel=.28+.64*pow(1.-abs(ray.y),3.);
+  rgb=mix(rgb*.84,mix(rgb*.47,image,fresnel),wet);
+ }
+ float fog=p.z>335.?smoothstep(38.,610.,distanceEye)*.91:smoothstep(19.,242.,distanceEye);
  if(evening||morning){
   float sunSheen=pow(max(0.,dot(reflect(ray,vec3(0.,1.,0.)),light)),76.);
   if(k<.5)rgb+=vec3(.252,.137,.061)*sunSheen*(.18+grain(p.xz*32.));
   rgb=rgb/(vec3(.93)+max(rgb-.69,vec3(0.))*.44);
  }
- color=vec4(mix(rgb,haze,fog)+glow*amber,1.);
+ float mist=(morning?.006:evening?.0049:night?.0023:.0035)*(winter?1.46:1.);
+ fog=max(fog,1.-exp(-distanceEye*mist));
+ if(!night){
+  float scatter=0.;
+  if(warmth>.055){
+   float span=min(32.,distanceEye);
+   for(int i=0;i<7;i++){
+    vec3 loc=eye+ray*span*(float(i)+.51)/7.;
+    scatter+=transmission(loc,light);
+   }
+   scatter*=span/224.;
+  }
+  rgb+=vec3(1.,.677,.347)*warmth*(.038+.139*scatter);
+ }
+ color=vec4(mix(rgb,haze,fog)+glow*amber*1.24,1.);
 }`)
 const sceneLoc=n=>uniform(scene,n),vao=G.createVertexArray(),buffer=G.createBuffer()
 G.bindVertexArray(vao);G.bindBuffer(G.ARRAY_BUFFER,buffer)
@@ -419,7 +513,7 @@ const verts={push(x,y,z,u,v,r,g,b,m){
  triangle[used++]=u;triangle[used++]=v;triangle[used++]=r
  triangle[used++]=g;triangle[used++]=b;triangle[used++]=m>=20?m-20:m
  if(used<27)return
- const k=m===5?999:m>=20?998:Math.floor((triangle[2]+triangle[11]+triangle[20])/96)
+ const k=m===5||m===14?999:m>=20?998:Math.floor((triangle[2]+triangle[11]+triangle[20])/96)
  let parts=chunks.get(k)
  if(!parts)chunks.set(k,parts=[])
  let part=parts[parts.length-1]
@@ -529,22 +623,22 @@ const survey=[
  [-138,-119.55,'aged','45312a',1.32],
  [-119.55,-116.6,'sheet','453129',1.84,-117.37,'oxide'],
  [-103.18,-99,'sheet','4b2b21',1.54,-101.86,'oxide'],[-99,-91.13,'aged','4f342b',1.58,-97.23,'timber'],[-91.13,-78.3,'aged','594533',1.46],
- [-69.3,-53,'aged','573f32',1.51,-60,'split'],[-53,-39,'sheet','254748',1.74,-49,'steel'],
+ [-69.3,-64.53,'log','4c3627',2.24],[-59.75,-44.12,'sheet','254748',1.58,-49,'steel'],[-44.12,-39,'wire','554634',1.32],
  [-39,-20,'point','663c2d',1.45,-33,'split'],
  [-20,-2,'rail','452924',1.22,-7,'iron'],
  [-2,11,'sheet','382c2a',1.94,5,'ribs'],[11,19,'edged','552634',1.82,15,'split'],
- [19,35.8,'edged','48222c',1.82,31,'split'],[35.8,41.8,'low','bfc4b7',.56],
+ [19,35.8,'edged','48222c',1.82,31,'split'],[35.8,39.82,'edged','472831',1.79],
  [50.3,76.4,'blue','395890',1.87,72,'steel'],[76.4,82,'low','9eaba2',.64],
  [82,95.3,'low','537c89',.84,91,'picket'],[95.3,103,'low','79a1ac',.91],
  [103,127.6,'sheet','7d848a',1.98,118,'slide'],[127.6,138,'aged','54392c',1.52],
  [138,161,'point','512c21',1.62,156,'picket'],
- [161,179,'rail','473531',1.23,164,'iron'],
+ [161,179,'slim','4e3932',1.12,164,'iron'],
  [179,202,'brick','934431',1.57,193.5,'wicket'],
  [202,222,'sheet','742d34',1.53,215,'wicket'],
  [222,242,'sheet','154936',1.91,232,'steel'],
  [242,261,'aged','542a27',1.86,251,'wicket'],
  [261,287,'white','732d38',1.82,277,'slide'],
- [287,318,'sheet','898988',2.12,306,'steel']
+ [287,314.47,'sheet','898988',2.12,306,'steel']
 ],[
  [-319,-290,'block','8d735a',1.98,-294.03,'steel'],
  [-290,-272,'log','694532',1.86,-275,'ribs'],[-272,-264,'sheet','665245',1.87],
@@ -553,21 +647,21 @@ const survey=[
  [-208,-206,'sheet','858589',1.95],[-172.8,-172,'site','817874',1.15],
  [-172,-134,'sheet','502521',1.89,-145,'wicket'],
  [-134,-130.21,'aged','725a49',1.62],
- [-103,-78.4,'sheet','621e24',1.93,-95,'steel'],
+ [-103,-91.32,'sheet','6c2529',1.74,-95,'steel'],[-91.32,-78.4,'sheet','632028',1.58],
  [-69.4,-53,'point','733927',1.61,-60,'slats'],[-53,-44,'aged','5b4638',1.37],
  [-44,-24,'aged','706761',1.59,-32,'wicket'],
- [-24,-19.84,'aged','685241',1.43],[-10.07,-2,'rail','9ca49a',.84,-8,'iron'],
+ [-24,-21.06,'aged','685241',1.43],[-10.07,-2,'tube','c3c4b8',1.12,-8,'iron'],
  [-2,12,'aged','716452',1.74,7,'split'],[12,20,'sheet','1f4239',2.14,16,'wicket'],
  [20,41.7,'sheet','235449',1.52,22.4,'wicket'],
  [41.7,46.6,'sheet','286053',1.97],[46.6,50,'point','63523a',1.49],
- [50,61,'aged','605348',1.66],[61,79,'aged','766b5b',1.55,65,'weathered'],
+ [50,61,'aged','605348',1.66],[61,79,'spaced','796c5b',1.52,65,'weathered'],
  [79,102,'sheet','8c8981',1.79,86,'split'],
  [102,125,'sheet','472524',1.64,119.72,'slide'],
  [125,145,'sheet','26458c',1.34,137,'split'],
- [145,153.6,'sheet','215531',1.49],[153.6,163,'aged','746c61',1.58,159,'steel'],
- [163,181,'sheet','264136',1.73,174,'split'],
+ [145,153.6,'aged','837969',1.56],[153.6,163,'aged','746c61',1.58,159,'steel'],
+ [163,171.56,'sheet','264136',1.73],[171.56,176.1,'sheet','264136',1.73,174,'split'],[176.1,181,'low','d2cbb7',.61],
  [181,208,'point','482822',1.67,198,'wicket'],
- [208,221,'base','3d83a2',1.42,212,'slide'],
+ [208,214.12,'sheet','246c77',1.64,212,'slide'],[214.12,221,'sheet','468285',1.53],
  [221,229,'sheet','33838c',1.84],[229,242,'aged','5d5041',1.79,231,'wicket'],
  [242,258,'point','5b402c',1.5,253,'split'],
  [258,268.65,'aged','655443',1.76,263,'picket'],[268.65,275,'sheet','462524',1.94],
@@ -623,6 +717,26 @@ function panelRun(a,l,r,h,c,mode){
 function flatPanel(a,l,r,h,c,mode){
  if(r-l<.035)return
  const s=Math.sign(a),m=(l+r)/2,brick=rgbHex('a44c34')
+ if(['wire','tube','spaced','slim'].includes(mode)){
+  const N=Math.ceil((r-l)/2.37)
+  for(let i=0;i<=N;i++)box(a,.02,l+i*(r-l)/N,.069,h+.056,.069,c)
+  if(mode==='wire'){
+   for(let q=l;q<r;q+=.127)box(a,.06,q,.008,h-.07,.008,c)
+   for(let y=.085;y<h;y+=.139)box(a,y,m,.009,.009,r-l,c)
+  }else if(mode==='tube'){
+   for(const y of [.15,.63,h])box(a,y,m,.048,.045,r-l,c)
+  }else{
+   const wood=mode==='spaced'
+   for(let q=l+.06;q<r;q+=wood?.119:.136){
+    const H=h+.046*Math.cos(q*47)+.035*Math.sin(q*2.15),w=wood?.081:.022
+    const d=wood?.047*Math.cos(q*6):0
+    face([[a,.02,q-w/2],[a,.02,q+w/2],[a,H,q+w/2+d],[a,H,q-w/2+d]],c.map(t=>t*(.86+.16*Math.cos(q*7))),wood?9:4)
+    if(!wood)box(a,0,q,.023,H,.019,c)
+   }
+   for(let y of [.218,h-.179])box(a+s*.031,y,m,.046,.048,r-l,c)
+  }
+  return
+ }
  if(mode==='site'&&a<0){
   for(let i=0;i<Math.ceil((r-l)/3.2);i++){
    const lo=l+i*3.2,hi=Math.min(r,lo+3.2),H=h+.077*Math.cos(lo)
@@ -814,6 +928,12 @@ function gateLeaf({a,g,k,h,c,style,w}){
  const rim=style==='arch'?rgbHex('7c3028'):c.map(v=>v*.7)
  const coat=g===-294.03?[.177,.133,.102]:style==='ribs'?[.21,.246,.288]:style==='arch'?[.63,.60,.53]:c
  const H=['weathered','picket'].includes(style)?h+.026:Math.max(1.54,h+.051)
+ if(g===-8&&k===1){
+  for(let z of [left,g,right])roundPost(a,z,.02,.031,1.14,c)
+  for(let y of [.146,.62,1.14])box(a,y,g,.05,.05,w,c)
+  latch(front,.61,g,s)
+  return
+ }
  if(style==='oxide'||style==='timber'||style==='slats'){
   const brown=rgbHex(g===-117.37?'58403a':'513330')
   for(const t of [-1,1]){
@@ -984,6 +1104,14 @@ for(const [k,rows] of survey.entries()){
  }
 }
 pathEdges()
+// Garden returns stop short of the gate and the footway at the corner.
+for(const [a,b,end,h,col] of [[7.31,54.39,8.1,.62,'cfcdc0'],[7.31,68,8.1,.62,'cfcdc0'],[-7.17,176.34,-10.4,.61,'c7c7b9'],[-7.17,181,-10.4,.59,'c7c7b9']]){
+ for(let t=0;t<Math.abs(end-a);t+=.136)box(a+t*Math.sign(end-a),0,b,.069,h+.028*Math.cos(t*7),.041,rgbHex(col))
+ for(let y of [.14,h-.13])box((a+end)*.5,y,b,Math.abs(end-a),.045,.04,metal)
+ barriers.push([a,b,end,b])
+}
+planks(-7.17,176.34,181,.618,rgbHex('dedac7'),'low')
+barriers.push([-7.17,176.34,-7.17,181])
 for(const portal of portals)pedestrian(portal)
 box(-13.7,0,-103.84,.113,1.34,4.29,[.345,.205,.135])
 for(let j=0;j<27;j++)box(-13.7,1.34,-105.9+j*.16,.056,.71,.041,metal)
@@ -1151,7 +1279,7 @@ function luminaire(a,y,b){
 }
 for(let s of [1,-1]){
  let prev
- for(let b of (s>0?[-320,-293.32,-261.31,-235,-195.74,-170.27,-139,-113.49,-77,-46.76,-13.36,11,43,76,108,140,173.46,201,229.59,263,296,319]:[-314,-283,-246,-205,-172,-142.22,-108,-80,-43,-19.28,20.36,53,92,124,153,181,209.16,243,272,297.55])){
+ for(let b of (s>0?[-320,-293.32,-261.31,-235,-195.74,-170.27,-139,-113.49,-77,-55.17,-13.36,11,43,76,108,140,173.46,201,229.59,263,296,319]:[-314,-283,-246,-205,-172,-142.22,-108,-80,-43,-19.28,20.36,53,92,124,153,181,209.16,243,272,297.55])){
   if(b===-108)continue
   const a=s*(s>0?6.65:8.05)+Math.sin(b)*.28
   posts.push([a,b]);box(a,-.2,b,.21,8.5,.21,cement);box(a,0,b,.24,1.35,.24,[.76,.75,.7])
@@ -1198,7 +1326,7 @@ for(let s of [1,-1]){
 for(let b of [-1,1]){face([[-400,-40,b*400],[400,-40,b*400],[400,400,b*400],[-400,400,b*400]],white,5);face([[b*400,-40,-400],[b*400,-40,400],[b*400,400,400],[b*400,400,-400]],white,5)}
 face([[-400,400,-400],[400,400,-400],[400,400,400],[-400,400,400]],white,5)
 // Leaf clusters around visible trees and hedges.
-for(let [a,b,h] of [[-16.33,309.92,1.58],[-17.01,309.77,1.15],[-15.72,309.75,.79],[-18.6,342,10],[-24,340,9],[-8.41,349,12],[10.28,342,11],[14.12,347,10],[-10.08,-81.69,5.25],[-10.1,-84,3.8],[7.19,-271.1,6.18],[7.25,-269,7.11],[9.78,-269,8],[7.22,-174.36,2.52],[7.13,-171.79,2.73],[7.23,-45.68,3.54],[7.32,-63.55,3.13],[7.11,101.99,3.02],[7.19,261.19,3.12],[-9.18,169.1,3.22],[-9.08,228.37,3.13],[-9.13,9.78,3.98],[10,-173,5],[9.85,-156.48,2.77],[10.61,-81.36,5.1],[9,-66,7],[10,9,8],[10,40,4],[10,105,6],[9,115,4],[10,238.7,2.28],[10,262,4],[-12,-147,4],[-12.36,-121.35,5.63],[-11.46,-118.22,5.95],[-12.37,-116.6,6.17],[-13.3,-112.2,6.65],[-13,-114.95,5.76],[-13.65,-123.04,4.23],[-12,-92,5],[-11.3,-102.1,5.4],[-13,-69,5],[-12,-37,4],[-13,-10.65,5.25],[-13,11,8],[-12,73,4],[-13,175,4],[-13,245,4],[-17,318,10],[16,317,10],[23,320,12],[-24,320,12]]){
+for(let [a,b,h] of [[10.56,-51.03,4.52],[9.46,-57.12,3.8],[9.33,-68.41,5.75],[10.23,-79.64,5.65],[-10.88,-86.34,6.33],[-11.65,-67.31,3.71],[-9.05,179.1,2.7],[-8.75,177.1,2.08],[7.38,64.5,1.41],[7.53,56.31,1.09],[-16.33,309.92,1.58],[-17.01,309.77,1.15],[-15.72,309.75,.79],[-18.6,342,10],[-24,340,9],[-8.41,349,12],[10.28,342,11],[14.12,347,10],[-10.08,-81.69,5.25],[-10.1,-84,3.8],[7.19,-271.1,6.18],[7.25,-269,7.11],[9.78,-269,8],[7.22,-174.36,2.52],[7.13,-171.79,2.73],[7.23,-45.68,3.54],[7.32,-65.91,3.13],[7.11,101.99,3.02],[7.19,261.19,3.12],[-9.18,169.1,3.22],[-9.08,228.37,3.13],[-9.13,9.78,3.98],[10,-173,5],[9.85,-156.48,2.77],[10.61,-81.36,5.1],[9,-66,7],[10,9,8],[10,40,4],[10,105,6],[9,115,4],[10,238.7,2.28],[10,262,4],[-12,-147,4],[-12.36,-121.35,5.63],[-11.46,-118.22,5.95],[-12.37,-116.6,6.17],[-13.3,-112.2,6.65],[-13,-114.95,5.76],[-13.65,-123.04,4.23],[-12,-92,5],[-11.3,-102.1,5.4],[-13,-69,5],[-12,-37,4],[-13,-10.65,5.25],[-13,11,8],[-12,73,4],[-13,175,4],[-13,245,4],[-17,318,10],[16,317,10],[23,320,12],[-24,320,12]]){
  box(a,0,b,.18,h*.76,.18,[.29,.24,.18]);posts.push([a,b])
  if(b===9||b===-269||b===73){
   roundPost(a,b,.05,.156,h*.63,[.716,.683,.597])
@@ -1407,6 +1535,66 @@ for(const [a,b] of [[6.4,-107.9],[6.68,-113],[6.42,-226.8],[-9,-101],[6.4,189],[
   }
  }
 }
+// Irregular verge clumps, arching blades and thin seed heads away from entrances.
+for(let i=1;i<5100;i++){
+ const b=-317+631*((i*.754877666)%1),side=i%2?1:-1
+ if(Math.abs(b+74)<5||Math.abs(b-46)<5||side<0&&(b>300||b< -289||Math.abs(b+117)<14||Math.abs(b+15)<6)||side>0&&Math.abs(b+109.46)<1.17)continue
+ if(portals.some(([k,q])=>side===(k?-1:1)&&Math.abs(b-q)<.81)||garageList.some(([k,q,w])=>side===(k?-1:1)&&Math.abs(q-b)<w*.61)||gates.some(o=>Math.sign(o.a)===side&&Math.abs(o.g-b)<o.w*.59))continue
+ const a=side>0?(i%3?6.27+1.54*((i*.382)%1):4.035):-(4.36+5.73*((i*.618034)%1))
+ const tall=.085+.198*(.5+.5*Math.sin(b*1.361+i*.18))
+ for(let j=0;j<7;j++){
+  const t=i*.38+j*2.399,X=a+.104*Math.cos(t),Z=b+.233*Math.sin(t)
+  const Y=level(X,Z)-.017,H=tall*(.61+.56*Math.sin(t*7.9)**2)
+  const dx=.79*H*Math.cos(t),dz=.79*H*Math.sin(t),u=.015*Math.sin(t),v=-.015*Math.cos(t)
+  const root=[X-u,Y,Z-v],other=[X+u,Y,Z+v],m=[X+.26*dx,H*.7+Y,Z+.26*dz]
+  const tint=[.347+.116*Math.cos(t*2),.43+.097*Math.sin(t),.127]
+  const l=[m[0]-u*.61,m[1],m[2]-v*.61],r=[m[0]+u*.61,m[1],m[2]+v*.61]
+  face([root,other,r,l],tint,15,[[0,0],[0,0],[.5,0],[.5,0]])
+  face([l,r,[X+dx,Y+H,Z+dz]],tint,15,[[.5,0],[.5,0],[1,0]])
+  if(!j&&H>.16)face([l,r,[X+.36*dx,Y+H*1.77,Z+.36*dz]],[.78,.612,.292],15,[[.5,0],[.5,0],[1,0]])
+ }
+}
+// Weathered utility cabinet alongside the cable pole, panoramas 10 and 11.
+{
+ const X=6.79,Z=-54.39,tin=rgbHex('97958b'),rust=rgbHex('74513b')
+ box(X,.005,Z,.714,.193,1.086,cement)
+ box(X,.173,Z,.552,1.643,.933,rust)
+ box(X-.292,.202,Z,.065,1.566,.893,tin)
+ for(const t of [-1,1]){
+  const b=Z+t*.222
+  box(X-.344,.243,b,.041,1.482,.426,rgbHex(t<0?'a7a399':'b5aa93'))
+  for(let j=0;j<6;j++)box(X-.37,.368+.047*j,b,.026,.016,.281,rust)
+  for(const y of [.353,1.459])roundPost(X-.375,b+t*.198,y,.018,.117,rust)
+  box(X-.379,1.094,b-t*.153,.029,.153,.022,iron)
+  for(let j=0;j<15;j++){
+   const u=b+.177*Math.cos(j*2.56),h=.039+.087*Math.sin(j*4)**2
+   face([[X-.366,.244,u-.017],[X-.366,.244,u+.012],[X-.366,.244+h,u]],rust)
+  }
+ }
+ for(const s of [-1,1]){
+  const a=X+s*.423
+  face([[a,1.816,Z-.618],[a,1.816,Z+.618],[X,1.958,Z+.618],[X,1.958,Z-.618]],tin,3)
+  for(const t of [-1,1]){
+   const b=Z+t*.595
+   face([[a,1.814,b],[X,1.954,b],[X,1.814,b]],tin)
+  }
+  box(a,1.772,Z,.038,.057,1.244,rust)
+ }
+ const warning=(u,y)=>[X-.382,y,Z+u]
+ face([warning(-.35,1.27),warning(-.093,1.27),warning(-.22,1.511)],rgbHex('dbb439'))
+ face([warning(-.218,1.45),warning(-.255,1.337),warning(-.206,1.36)],iron)
+ face([warning(-.21,1.293),warning(-.184,1.393),warning(-.231,1.373)],iron)
+ for(const [b,y,w,h] of [[.217,1.48,.21,.159],[.159,1.25,.148,.176],[-.16,.842,.151,.213]])box(X-.371,y,Z+b,.011,h,w,rgbHex('d1c6a9'))
+ const P=6.65+.28*Math.sin(-55.17)
+ for(let j=0;j<28;j++){
+  const p=(i,t)=>[P-.163,4.74+(.512+t)*Math.sin(i*PI/14),-55.17+(.344+t)*Math.cos(i*PI/14)]
+  face([p(j,0),p(j,.051),p(j+1,.051),p(j+1,0)],iron)
+ }
+ box(P-.143,1.085,-55.13,.052,3.29,.061,iron)
+ box(P-.083,1.11,-54.966,.242,.24,.084,rgbHex('beb4a3'))
+ barriers.push([X-.26,Z-.48,X-.26,Z+.48],[X+.26,Z-.48,X+.26,Z+.48],[X-.26,Z-.48,X+.26,Z-.48],[X-.26,Z+.48,X+.26,Z+.48])
+}
+
 // The shop can be approached between the trees and the pallets.
 for(let z=-129.84;z< -124.3;z+=.91){
  face([[-15.46,.045,z],[-15.46,.045,z+.9],[-3.13,.027,z+.9],[-3.13,.027,z]],[.44,.394,.349],11)
@@ -1427,6 +1615,9 @@ fascia(-10.94,-12.38,.93,1.7,2.64,2.64,753,519,897,662)
 fascia(-13.851,-127.34,1.29,3.082,3.605,3.605,1679,770,1993,918)
 // Nail the two boards onto fixed boards clear of the leaves.
 box(-10.24, .763,61.98,.183,.801,2.041,rgbHex('684832'))
+// Painted lake and tree line on the sheets in front of no.5.
+fascia(-10.326,217.505,6.72,.085,1.524,1.524,1774,404,2032,511)
+for(let z=214.18;z<220.9;z+=.129)box(-10.316,.064,z,.016,1.461,.009,rgbHex('344b50'))
 fascia(-10.144,61.98,1.96,.79,1.52,1.52,340,723,832,890)
 // The pale gravel pile and chipped apron between the tyre shop and 15D.
 for(let i=0;i<18;i++){
@@ -1633,11 +1824,76 @@ for(const z of [-155.23,-140.89])wall(8.1,z,8.86,z,1.62,metal)
  face([[15.7,2.47,339.46],[18.7,2.47,339.46],[18.7,3.06,339.46],[15.7,3.06,339.46]],white,1,tex(1639,382,1323,468))
  facade(-24,315.12,-1,8.35,3.14,8,'d4c8a9','34557b','flat')
  facade(43,314,-1,10.5,4.7,11,'c1a47a','41382c','gable')
- for(let x of [3.9,6.42,8.94])box(x,.04,338.38,.093,2.64,.091,metal)
- box(6.42,2.61,337.79,5.4,.15,1.81,[.12,.34,.47])
- box(6.42,.43,337.96,4.77,.091,.48,ash)
- for(let x of [4.5,8.31])box(x,.021,337.96,.14,.41,.32,metal)
- across(6.42,338.43,5.13,.53,2.59,[.134,.34,.4])
+ // Telecentre stops on Yangel. Coordinates u and v run rightwards and into the shelter.
+ function shelter(X,Z,s,wide){
+  const paint=rgbHex('317880'),rim=rgbHex('29626a'),legs=rgbHex('264248'),zinc=rgbHex('8d9288')
+  const B=(u,y,v,w,h,d,c)=>box(X-s*u,y,Z+s*v,w,h,d,c)
+  function poster(u,v,w,y,h,l,t,r,b){
+   const P=(i,j)=>[X-s*(u+i*w),y+j*h,Z+s*v]
+   face([P(-.5,0),P(.5,0),P(.5,1),P(-.5,1)],white,1,tex(l,t,r,b))
+  }
+  B(0,.01,0,6.09,.097,3.01,ash)
+  for(const u of [-2.27,.39,2.27]){
+   for(const v of [-.79,.89]){
+    if(u===2.27&&v<0&&!wide)continue
+    B(u,.074,v,.075,2.47,.075,paint)
+    B(u,.109,v,.132,.179,.132,legs)
+   }
+  }
+  for(let i=0;i<36;i++){
+   const u=-2.21+i*.126
+   B(u,.49,.904,.125,1.93,.032,i%2?paint:rim)
+   B(u,.49,.877,.02,1.93,.049,paint)
+  }
+  for(let i=0;i<14;i++)B(-2.27,.49,-.743+i*.122,.043,1.92,.124,i%2?rim:paint)
+  for(const y of [.48,.91,2.33,2.444]){
+   B(0,y,.843,4.59,.061,.071,rim)
+   B(-2.23,y,.066,.059,.061,1.75,paint)
+  }
+  for(let i=0;i<40;i++){
+   const u=-2.63+i*.134
+   B(u,2.51+(i%2)*.036,0,.137,.049,2.34,zinc)
+  }
+  for(const v of [-.84,.85])B(0,2.398,v,5.08,.111,.099,legs)
+  for(let i=-2;i<=2;i++)B(i,2.433,0,.082,.084,2.28,rim)
+  for(const u of [-1.97,-.8,.5,1.83]){
+   B(u,.101,.462,.056,.412,.062,legs)
+   B(u,.435,.462,.072,.062,.547,legs)
+  }
+  for(let i=0;i<4;i++)B(-.055,.491,.261+.113*i,4.31,.048,.104,i%2?rgbHex('786049'):rgbHex('846749'))
+  for(let i=0;i<2;i++)B(-.055,.76+.12*i,.76,4.31,.098,.054,paint)
+  B(-1.6,1.15,.758,.817,1.015,.095,legs)
+  poster(-1.6,.702,.8,1.166,.989,1323,486,1431,602)
+  poster(.204,.788,1.84,1.18,.921,1450,493,1641,599)
+  B(1.778,1.05,-.744,.717,1.202,.074,zinc)
+  poster(1.778,-.793,.674,1.088,1.126,1656,393,1758,594)
+  B(-.945,2.173,-.877,1.43,.321,.083,legs)
+  poster(-.945,-.926,1.403,2.185,.301,1043,925,1457,1015)
+  B(.44,2.341,-1.018,.619,.836,.076,rgbHex('22599b'))
+  poster(.44,-1.069,.597,2.353,.812,1482,919,1552,1016)
+  B(0,2.389,0,1.29,.082,.248,legs)
+  const L=(x,z)=>[X+x,2.381,Z+z]
+  face([L(-.61,-.094),L(.61,-.094),L(.61,.094),L(-.61,.094)],white,13)
+  // Waste basket on two pivot brackets at the kerb.
+  for(const t of [-1,1])B(.894+t*.218,.093,-1.243,.031,.525,.035,rim)
+  for(let i=0;i<9;i++)B(.894,.21+.045*i,-1.243,.312+.009*i,.046,.312+.009*i,i%2?paint:rim)
+  B(.894,.618,-1.243,.344,.008,.342,legs)
+  barriers.push([X-2.27,Z+s*.25,X+2.27,Z+s*.25],[X+s*2.27,Z-s*.79,X+s*2.27,Z+s*.89])
+  posts.push([X-s*.39,Z-s*.79],[X-s*.894,Z-s*1.243])
+  if(wide)posts.push([X-s*2.27,Z-s*.79])
+ }
+ shelter(7.21,337.27,1,true)
+ shelter(34.85,316.76,-1,false)
+ // Closed gate and slim vertical fence behind the stop. Leave the shelter entrance clear.
+ for(let x=-.45;x<13.02;x+=.143)box(x,.056,341.57,.026,1.99,.031,iron)
+ for(let y of [.17,1.72,2.023])box(6.23,y,341.57,13.43,.044,.052,iron)
+ for(let i=0;i<6;i++)box(-.45+i*2.674,.01,341.57,.093,2.17,.094,iron)
+ box(-2.87,.17,339.423,4.66,2.97,.062,rgbHex('dad7cf'))
+ box(-2.87,3.15,341.61,4.87,.129,4.59,zinc)
+ box(-1.4,.11,339.37,.996,2.289,.085,rgbHex('928e88'))
+ box(-1.4,.148,339.32,.904,2.19,.04,pale)
+ box(-1.741,1.13,339.26,.15,.046,.078,metal)
+ for(let j=0;j<7;j++)box(-4.38,2.08+j*.068,339.373,.703,.039,.096,ash)
  for(const [x,z,w,h] of [[-114,309,20,29],[-143,345,24,32],[77,368,27,17],[118,306,25,24],[-4,376,28,8]]){
   box(x,0,z,w,h,13,[.68,.64,.59])
   for(const t of [-1,1])for(let y=1.6;y<h-1;y+=2.87){
@@ -1755,6 +2011,12 @@ for(const [x,y,z] of [[-15.13,2.937,-127.34],[-12.21,2.946,308.94],[-10.47,2.611
  face([[x-.132,y-.004,z-.075],[x+.132,y-.004,z-.075],[x+.132,y-.004,z+.075],[x-.132,y-.004,z+.075]],white,13)
 }
 for(const gate of gates)gateLeaf(gate)
+// Drift in a world-space cell, wrapped outside the visible radius.
+for(let i=1;i<=1280;i++){
+ const at=[32*((i*.75487766)%1),12*((i*.438447187)%1),32*((i*.56984029)%1)]
+ const tint=[(i*.618034)%1,(i*.31347)%1,(i*.7712)%1]
+ face([at,at,at,at],tint,14,tex(-1,-1,1,1))
+}
 G.bindBuffer(G.ARRAY_BUFFER,buffer)
 G.bufferData(G.ARRAY_BUFFER,total*4,G.STATIC_DRAW)
 let cursor=0
@@ -1768,7 +2030,9 @@ for(const [k,parts] of chunks){
 }
 chunks.clear()
 function streetFree(A,B){
- const storefronts=(B>334&&B<336.86&&A> -17.5&&A< -6.5)||(B>301.65&&B<317.4&&A> -10.84&&A< -3)||(B>309.79&&B<317.4&&A> -19.33&&A< -9)
+ if(B>314.08&&B<314.85&&A>8&&A<37.13)return false
+ const stopZone=(B>334&&B<338.97&&A>3.64&&A<10.77)||(B>315.21&&B<318.11&&A>31.37&&A<38.31)
+ const storefronts=stopZone||(B>334&&B<336.86&&A> -17.5&&A< -6.5)||(B>301.65&&B<317.4&&A> -10.84&&A< -3)||(B>309.79&&B<317.4&&A> -19.33&&A< -9)
  const junction=storefronts||(Math.abs(B+325)<3.87&&Math.abs(A)<46)||(Math.abs(B-326)<9.15&&Math.abs(A)<49)||(Math.abs(A)<37&&Math.min(Math.abs(B+74),A<0?500:Math.abs(B-46))<3.51)||(B< -325&&B> -353&&Math.abs(A)<3.55)
  if(!junction&&(B< -325||B>326||A< (B> -19.84&&B< -10.07?-10.62:(B< -108.36&&B> -129.92)?-15.15:-10.13)||A>7.83||footprint(A,B)))return false
  if(B>301.65&&B<309.79&&A< -10.86&&A> -19.3)return false
@@ -1809,7 +2073,7 @@ layout(location=1) in vec2 uv;
 layout(location=3) in float kind;
 uniform float centerZ;
 uniform vec2 climate;
-vec2 sunSlope(){return climate.y==1.?vec2(.52,2.95):climate.y==3.?vec2(.63,-2.16):vec2(.82,.78);}
+vec2 sunSlope(){return climate.y==1.?vec2(.84,4.52):climate.y==3.?vec2(.74,-3.3):vec2(1.34,.88);}
 out vec2 st;
 out float k;
 void main(){
@@ -1821,7 +2085,7 @@ in vec2 st;
 in float k;
 uniform vec2 climate;
 void main(){
- if(k<.5 || (k>4.5 && k<5.5))discard;
+ if(k>13.5 || k<.5 || (k>4.5 && k<5.5))discard;
  if(k>5.5 && k<6.5 && length(st-.5)>(climate.x==2.?.185:.363))discard;
 }`)
 const sunDepth=G.createTexture(),sunFbo=G.createFramebuffer()
@@ -1851,33 +2115,139 @@ function updateLighting(){
 
 function walkingHeight(a,b){
  let y=level(a,b)
+ for(const [x,z] of [[7.21,337.27],[34.85,316.76]]){
+  const q=Math.min(3.045-Math.abs(a-x),1.505-Math.abs(b-z))
+  y+=Math.max(0,.107-y)*smooth((q+.15)/.36)
+ }
  if(a>3.1&&a<8.19&&b> -18.7&&b< -13.46)y+=Math.max(0,.12-y)*smooth(Math.min(a-3.1,8.19-a,b+18.7,-13.46-b)/.45)
  if(a>4.18&&a<6.14&&Math.abs(b+109.5)<1.9)y+=Math.max(0,.08-y)*smooth(Math.min(a-4.18,6.14-a,1.9-Math.abs(b+109.5))/.38)
  if(a>6.36&&Math.abs(b+109.44)<.81)y+=Math.max(0,.056+.087*(a-6.36)-y)*smooth((.81-Math.abs(b+109.44))/.4)*smooth((a-6.36)/.39)
  return y
 }
+// Colour and depth stay in linear screen coordinates until the final pass.
+const finish=program(`
+out vec2 uv;
+void main(){
+ uv=vec2((gl_VertexID<<1)&2,gl_VertexID&2);
+ gl_Position=vec4(uv*2.-1.,0.,1.);
+}`,`
+in vec2 uv;
+out vec4 color;
+uniform sampler2D frameTex;
+uniform highp sampler2D depthTex;
+uniform vec2 climate;
+float rangeAt(vec2 q){
+ return .04/max(.00005,1.00005-texture(depthTex,q).r);
+}
+float luma(vec3 x){return dot(x,vec3(.25,.65,.1));}
+void main(){
+ vec2 res=vec2(textureSize(frameTex,0)),px=1./res;
+ vec3 c=textureLod(frameTex,uv,0.).rgb;
+ float d=rangeAt(uv);
+ vec3 a=textureLod(frameTex,uv-px*.55,0.).rgb,b=textureLod(frameTex,uv+px*.55,0.).rgb;
+ vec3 e=textureLod(frameTex,uv+px*vec2(-.55,.55),0.).rgb,f=textureLod(frameTex,uv+px*vec2(.55,-.55),0.).rgb;
+ float edge=abs(luma(a-b))+abs(luma(e-f));
+ c=mix(c,(a+b+e+f)*.25,.67*smoothstep(.096,.42,edge));
+ float shade=0.;
+ if(d<48.){
+  float radius=clamp(res.y*.19/d,2.,43.);
+  // Opposed samples cancel the slope of flat walls and roads.
+  for(int i=0;i<6;i++){
+   float t=float(i)*2.39996;
+   vec2 r=vec2(cos(t),sin(t))*radius*(.21+float(i)*.146)*px;
+   float x=d-rangeAt(uv+r),y=d-rangeAt(uv-r);
+   float limit=.035+d*.003;
+   shade+=max(0.,smoothstep(.012,limit+.045,x+y))*(1.-smoothstep(.25,.87,max(abs(x),abs(y))));
+  }
+ }
+ c*=1.-.057*shade*(1.-smoothstep(23.,48.,d));
+ bool night=climate.y==2.,sunset=climate.y==1.;
+ vec3 halo=vec3(0.);
+ for(int i=0;i<4;i++){
+  vec3 sampleColor=textureLod(frameTex,uv,2.+float(i)).rgb;
+  halo+=sampleColor*smoothstep(night?.187:.62,night?.56:.947,max(sampleColor.r,sampleColor.g));
+ }
+ c+=halo*(night?.124:sunset?.046:.029)*(1.-c*.61);
+ float y=luma(c);
+ c=mix(vec3(y),c,night?1.06:1.088);
+ c+=vec3(.007,.017,.031)*(1.-smoothstep(.056,.36,y));
+ c+=.128*c*(1.-c)*(2.*c-.83);
+ vec2 p=uv*2.-1.;
+ c*=1.018-.118*smoothstep(.36,1.89,dot(p,p));
+ color=vec4(c,1.);
+}`)
+function offscreen(previous,w,h){
+ if(previous&&previous.w===w&&previous.h===h)return previous
+ if(previous){
+  G.deleteTexture(previous.rgb);G.deleteTexture(previous.depth)
+  G.deleteFramebuffer(previous.target)
+ }
+ const target=G.createFramebuffer()
+ G.bindFramebuffer(G.FRAMEBUFFER,target)
+ function attachment(isDepth){
+  const t=G.createTexture()
+  G.bindTexture(G.TEXTURE_2D,t)
+  G.texStorage2D(G.TEXTURE_2D,isDepth?1:1+Math.floor(Math.log2(Math.max(w,h))),isDepth?G.DEPTH_COMPONENT24:G.RGBA8,w,h)
+  G.texParameteri(G.TEXTURE_2D,G.TEXTURE_MIN_FILTER,isDepth?G.NEAREST:G.LINEAR_MIPMAP_LINEAR)
+  G.texParameteri(G.TEXTURE_2D,G.TEXTURE_MAG_FILTER,isDepth?G.NEAREST:G.LINEAR)
+  for(const name of [G.TEXTURE_WRAP_S,G.TEXTURE_WRAP_T])G.texParameteri(G.TEXTURE_2D,name,G.CLAMP_TO_EDGE)
+  G.framebufferTexture2D(G.FRAMEBUFFER,isDepth?G.DEPTH_ATTACHMENT:G.COLOR_ATTACHMENT0,G.TEXTURE_2D,t,0)
+  return t
+ }
+ const rgb=attachment(false),depth=attachment(true)
+ return {w,h,target,rgb,depth}
+}
+let mainView,waterView,breezeTime=0
+
 function streetDraw(){
  if(!atlas)return
  updateLighting()
  pitch=clamp(pitch,-1.25,1.25)
  const viewPitch=raised?elevation:pitch
  const ratio=canvas.width/canvas.height,sy=zoom*Math.max(1.58,ratio*1.056)
- G.bindFramebuffer(G.FRAMEBUFFER,null);G.clearColor(.71,.79,.85,1);G.clear(G.COLOR_BUFFER_BIT|G.DEPTH_BUFFER_BIT)
+ const W=canvas.width,H=canvas.height
+ if(!W||!H)return
+ mainView=offscreen(mainView,W,H)
+ const wet=season===3&&!raised
+ if(wet)waterView=offscreen(waterView,Math.ceil(W*.5),Math.ceil(H*.5))
+ G.clearColor(.71,.79,.85,1)
  G.enable(G.DEPTH_TEST);G.depthFunc(G.LEQUAL);G.useProgram(scene);G.bindVertexArray(vao)
  bind(0,atlas);bind(1,aerial3);bind(2,asphalt);bind(3,shadows);bind(4,sunDepth)
  G.uniform2f(sceneLoc("climate"),season,hour);G.uniform1i(sceneLoc("sun"),4);G.uniform1f(sceneLoc("centerZ"),sunZ)
  G.uniform1i(sceneLoc("asphalt"),2);G.uniform1i(sceneLoc("shadows"),3)
  G.uniform1i(sceneLoc('photos'),0);G.uniform1i(sceneLoc('sat'),1)
- G.uniform3f(sceneLoc('eye'),x,raised?22:1.69+walkingHeight(x,z),z)
- G.uniform4f(sceneLoc('rot'),Math.cos(yaw),Math.sin(yaw),Math.cos(viewPitch),Math.sin(viewPitch))
+ G.uniform1f(sceneLoc('breeze'),breezeTime)
+ G.uniform2f(sceneLoc('resolution'),W,H)
+ G.uniform1i(sceneLoc('reflection'),5)
  G.uniform2f(sceneLoc('lens'),sy/ratio,sy)
- for(const [k,start,count] of bounds){
-  if(k>=998 || k>=10 || Math.abs(k*32+16-z)<(compact?145:306))G.drawArrays(G.TRIANGLES,start,count)
+ const height=raised?22:1.69+walkingHeight(x,z)
+ function renderTo(view,mirror){
+  G.bindFramebuffer(G.FRAMEBUFFER,view.target)
+  G.viewport(0,0,view.w,view.h)
+  G.clear(G.COLOR_BUFFER_BIT|G.DEPTH_BUFFER_BIT)
+  bind(5,mirror||!wet?atlas:waterView.rgb)
+  G.uniform1i(sceneLoc('mirrored'),mirror?1:0)
+  G.uniform3f(sceneLoc('eye'),x,mirror?-height:height,z)
+  G.uniform4f(sceneLoc('rot'),Math.cos(yaw),Math.sin(yaw),Math.cos(viewPitch),Math.sin(mirror?-viewPitch:viewPitch))
+  for(const [k,start,count] of bounds){
+   if(k>=10||Math.abs(k*32+16-z)<(mirror?138:306))G.drawArrays(G.TRIANGLES,start,count)
+  }
+  G.bindFramebuffer(G.FRAMEBUFFER,null)
+  bind(5,view.rgb);G.generateMipmap(G.TEXTURE_2D)
  }
- G.bindVertexArray(null)
+ if(wet)renderTo(waterView,true)
+ renderTo(mainView,false)
+ G.bindVertexArray(null);G.disable(G.DEPTH_TEST)
+ G.useProgram(finish)
+ bind(0,mainView.rgb);bind(1,mainView.depth)
+ G.uniform1i(uniform(finish,'frameTex'),0)
+ G.uniform1i(uniform(finish,'depthTex'),1)
+ G.uniform2f(uniform(finish,'climate'),season,hour)
+ G.drawArrays(G.TRIANGLES,0,3)
  const score=([,a,b])=>Math.abs((b-z)*Math.cos(yaw)-(a-x)*Math.sin(yaw))+.2*Math.hypot(a-x,b-z)+(((a-x)*Math.cos(yaw)+(b-z)*Math.sin(yaw))<0?75:0)
  const home=doors.reduce((a,b)=>score(a)<score(b)?a:b)
- $('title').textContent='Юности, '+home[0]
+ const atStop=Math.hypot(x-7.21,z-337.27)<6.5||Math.hypot(x-34.85,z-316.76)<6.5
+ $('title').textContent=atStop?'Остановка «Телецентр»':'Юности, '+home[0]
  $('pin').textContent=Math.round(clamp(z+325,0,651))+(raised?' м · вид сверху':' м по улице · 3D')
  $('point').style.left=(clamp((z+325)/651,0,1)*100)+'%'
  if(!ready){$('enter').disabled=false;$('enter').textContent='Начать прогулку';ready=true}
