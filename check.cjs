@@ -79,9 +79,9 @@ for(let i=streetDetails;i<all.length;i++){
 for(let z=-316;z<=315;z+=.2){
  const [l,r,h]=walkSection(z)
  if(!streetFree((l+r)/2,z)||l>=r||!Number.isFinite(level(l,z)))throw Error('blocked walkway '+z)
- if(h>.025&&level(l,z)<level(l-.18,z))throw Error('buried kerb '+z)
+ if(h>.025&&baseLevel(l,z)<baseLevel(l-.18,z))throw Error('buried kerb '+z)
 }
-for(const [a,b,r,h] of serviceCovers)if(Math.abs(level(a,b)-surface(a,b)-h)>.001)throw Error('cover')
+for(const [a,b,r,h] of serviceCovers)if(Math.abs(baseLevel(a,b)-surface(a,b)-h)>.001)throw Error('cover')
 if(streetFree(...pump)||!streetFree(pump[0]+.65,pump[1]))throw Error('pump approach')
 if(level(5,-109.44)<.077||level(7.5,-109.44)<.11)throw Error('18 step')
 console.log('Pavement, covers, pump and detail views OK')
@@ -135,8 +135,15 @@ for(const [a,b,d] of [[10.6,338.38,1],[41.8,314.07,-1]]){
 onkeydown({code:'KeyJ',shiftKey:true,target:{tagName:'BODY'},preventDefault(){}});if(!raised||!yard)throw Error('rear garage view')
 press('Digit1');if(yard||raised)throw Error('return to street')
 jump(0)
-if(weatherMode!==3)throw Error('summer')
-for(let i=0;i<4;i++){press('KeyB');draw()}
+if(weatherMode!==4||level(3.71,80)<.12)throw Error('winter')
+if(strideScale(0,80)!==1||strideScale(3.71,80)>=1)throw Error('drift speed')
+for(const bank of banks)if(!bank.heights.every(Number.isFinite))throw Error('bank sample')
+press('KeyZ')
+if(z!==all[winterTower][0]||!streetFree(x,z))throw Error('tower')
+jump(0)
+setWeather(3)
+if(level(3.71,80)>.06)throw Error('summer snow')
+for(let i=0;i<5;i++){press('KeyB');draw()}
 if(weatherMode!==3)throw Error('light cycle')
 for(const [a,b] of parked)if(streetFree(a,b)||!streetFree(5.1,b))throw Error('parked car')
 const sounds=[]
@@ -175,5 +182,10 @@ if(!wetSpots.length||!jets.has(hero)||!spray.length)throw Error('water')
 draw()
 keys.KeyU=0;advanceImpacts(.05)
 if(jets.size||waterAudio||sounds.length!==8||sounds.slice(4).some(s=>!s.every(Number.isFinite)||!s.some(v=>Math.abs(v)>.01)))throw Error('steps or water audio')
-console.log('Marker, flow, throw, glass, mailbox, dents, sound synthesis and four lighting modes OK')
+setWeather(4)
+const printCount=prints.length
+for(const actor of [hero,mate])for(let i=1;i<=3;i++){actor.phase=PI*(400+i);actor.speed=1.5;footstep(actor,true)}
+if(prints.length!==printCount+6||!sounds.at(-1).some(v=>Math.abs(v)>.04))throw Error('snow steps')
+draw()
+console.log('Marker, flow, throw, glass, mailbox, dents, sound synthesis and five lighting modes OK')
 `)()

@@ -34,10 +34,11 @@ up();advanceImpacts(.04)
 if(jets.size)throw Error('release')
 $('rag').onclick();if(!hero.down)throw Error('fall')
 $('rag').onclick();$('light').onclick()
-if(hero.down||weatherMode===3)throw Error('stand or lighting')
-for(const i of [garageWalk,busStop]){
+if(hero.down||weatherMode!==0)throw Error('stand or lighting')
+for(const i of [garageWalk,busStop,winterTower]){
  const target=$('where');target.value=String(i);target.onchange({target})
  if(!streetFree(x,z)||z!==all[i][0])throw Error('jump')
 }
+if(weatherMode!==4)throw Error('touch winter')
 console.log('Touch actions, release and location menu OK')
 `)()

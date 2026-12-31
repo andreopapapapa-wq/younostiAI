@@ -273,6 +273,7 @@ function drawImpacts(){
    glassPiece(verts,[f*.75,f*.93,f])
   }else tri(add3(p,v),add3(p,v,-.72),add3(p,u),[f*.84,f,f*1.075])
  }
+ if(weatherMode===4)snowTracks((a,b,c,t)=>{for(const p of [a,b,c])vertices.push(...p,0,0,...t,25)})
  renderTools(tri)
  G.bindVertexArray(personVAO);G.bindBuffer(G.ARRAY_BUFFER,personBuffer)
  G.bufferData(G.ARRAY_BUFFER,new Float32Array(vertices),G.DYNAMIC_DRAW)
@@ -358,6 +359,7 @@ function advanceTools(dt){
  const play=active&&solid&&!raised&&!yard
  const left=play&&!hero.down,right=play&&split&&!mate.down
  footstep(hero,left)
+ if(split||remote)footstep(mate,play&&!mate.down)
  stroke(hero,left&&penMode&&(penDown||keys.KeyK),pitch)
  stroke(mate,right&&keys.KeyI,secondPitch)
  const opts=[[hero,left&&keys.KeyU,pitch],[mate,right&&keys.KeyY||play&&remote&&peer?.flow!=null&&!mate.down,split?secondPitch:peer?.flow]]
@@ -411,12 +413,51 @@ function renderTools(tri){
 }
 
 // Use the same stride phase as the character animation.
-let lastStride=-1
+const prints=[],lastSteps=new WeakMap()
+function stamp(a,stride){
+ const side=stride%2?1:-1,cos=Math.cos(a.yaw),sin=Math.sin(a.yaw)
+ const X=a.x-side*.102*sin,Z=a.z+side*.102*cos
+ if(prints.length>=72)prints.shift()
+ const points=[]
+ for(const [u,v] of [[-.14,-.04],[-.14,.04],[-.039,.044],[-.039,-.044],[-.018,-.052],[-.018,.052],[.092,.056],[.139,.028],[.139,-.028],[.092,-.056]]){
+  const x=X+cos*u-sin*v,z=Z+sin*u+cos*v
+  points.push([x,level(x,z)+.014,z])
+ }
+ prints.push({points,time:clockTime,X,Z,depth:1-strideScale(X,Z)})
+}
+function snowTracks(tri){
+ while(prints.length&&clockTime-prints[0].time>48)prints.shift()
+ for(const {points:p,time,X,Z,depth} of prints){
+  const age=clockTime-time
+  if(age<.39){
+   for(let j=0;j<6+depth*18;j++){
+    const theta=j*2.39+X
+    const radius=.066+age*(.39+depth+.21*Math.cos(j))
+    const x=X+radius*Math.cos(theta),z=Z+radius*Math.sin(theta)
+    const y=p[1][1]+age*(.69+.49*Math.sin(12.3*j)+depth*1.35-4.9*age)
+    if(y<=p[1][1])continue
+    tri([x-.013,y,z],[x+.013,y,z+.016],[x,y+.025,z-.012],[.96,.98,1])
+   }
+  }
+  const fade=smooth((clockTime-time-26)/22)
+  const ink=[.271+.18*fade,.356+.19*fade,.49+.18*fade]
+  for(const [a,b] of [[0,3],[4,9]])for(let i=a+1;i<b;i++)tri(p[a],p[i],p[i+1],ink)
+  for(const u of [.16,.42,.68]){
+   const edge=(a,b,t)=>p[a].map((v,j)=>v+(p[b][j]-v)*t+(j===1?.003:0))
+   const A=edge(4,9,u),B=edge(5,6,u+.08),C=edge(5,6,u+.18),D=edge(4,9,u+.1)
+   tri(A,B,C,[.48,.57,.72]);tri(C,D,A,[.48,.57,.72])
+  }
+ }
+}
+
 function footstep(a,walking){
  const stride=Math.floor(a.phase/Math.PI),ctx=soundContext
- if(lastStride===stride)return
- lastStride=stride
- if(!walking||a.speed<.24||!ctx?.createBiquadFilter)return
+ if(lastSteps.get(a)===stride)return
+ lastSteps.set(a,stride)
+ if(!walking||a.speed<.24)return
+ const snow=weatherMode===4
+ if(snow)stamp(a,stride)
+ if(!ctx?.createBiquadFilter)return
  const [l,r,h]=walkSection(a.z),d=Math.abs(a.x)
  const hard=d<3||h>0&&a.x>l&&a.x<r
  const grass=!hard&&d>6.25
@@ -426,6 +467,14 @@ function footstep(a,walking){
  const gain=.54*Math.min(1,.21+a.speed*.21),tone=(grass?76:hard?118:92)+Math.random()*13
  for(let i=0;i<samples.length;i++){
   const t=i/hz,n=Math.random()*2-1
+  if(snow){
+   low+=.4*(n-low)
+   if(Math.random()<.033)grit=Math.random()
+   grit*=Math.exp(-970/hz)
+   const pressure=Math.exp(-22*t)+.71*Math.exp(-32*Math.abs(t-.108))
+   samples[i]=gain*Math.min(1,t*480)*pressure*(low*.67+grit*n*.91+.113*Math.sin(t*524*Math.exp(-t*2.7)))
+   continue
+  }
   low+=.24*(n-low);bass+=.039*(low-bass)
   if(Math.random()< (wet?.003:hard?.00055:.005))grit=Math.random()
   grit*=Math.exp(-310/hz)

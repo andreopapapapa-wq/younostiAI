@@ -146,7 +146,7 @@ function updatePlayers(dt,now){
   const key=k=>keys[k]||0
   secondPitch=clamp(secondPitch+dt*(key("PageUp")-key("PageDown")),-1.2,1.2)
   mate.yaw+=dt*2.15*(key('ArrowRight')-key('ArrowLeft'))
-  mate.speed=mate.down?0:(key('ArrowUp')-key('ArrowDown'))*(key('ShiftRight')?5.4:1.75)
+  mate.speed=mate.down?0:strideScale(mate.x,mate.z)*(key('ArrowUp')-key('ArrowDown'))*(key('ShiftRight')?5.4:1.75)
   const X=mate.x+dt*mate.speed*Math.cos(mate.yaw),Z=mate.z+dt*mate.speed*Math.sin(mate.yaw)
   if(streetFree(X,mate.z))mate.x=X
   if(streetFree(mate.x,Z))mate.z=Z
@@ -161,6 +161,9 @@ function syncPeer(now,dt){
   const f=1-Math.exp(-dt*20)
   if(!mate.joints.length||Math.hypot(mate.x-peer.x,mate.z-peer.z)>4)mate.joints=peer.joints
   mate.joints=mate.joints.map((p,i)=>add3(p,sub3(peer.joints[i],p),f))
+  const travel=Math.hypot(peer.x-mate.x,peer.z-mate.z)
+  mate.speed=travel<1?Math.min(6,travel/Math.max(.016,dt)):0
+  if(travel<1)mate.phase+=travel*5.45
   Object.assign(mate,{x:peer.x,z:peer.z,yaw:peer.yaw,down:peer.down})
  }
  if(sending||now-lastSend<50)return

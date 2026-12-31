@@ -114,6 +114,17 @@ def window(x,y,z,w,h,style,trim='trim'):
   block(x,y-.27,z-.04,w+.19,.55,h+.14,'old')
   y-=.545
  reveal(x,y,z,w,h,style,trim)
+def festive(a,b,A,B,y):
+ # Sag between hooks along the real roof outline. Seasonal shader strips.
+ if n not in ('2','4','7','8','12','13','13А','16А','16Г','18','22','24','28','30','34'):return
+ count=max(1,round(abs(b-a)/2.05))
+ def point(i):
+  t=i/(4*count)
+  return (a+(b-a)*t,y-.11,A+(B-A)*t-.157-.084*(1-((i%4)/2-1)**2))
+ for j in range(4*count):
+  u,v,z=point(j);U,V,Z1=point(j+1)
+  face([(u,v,z-.118),(U,V,Z1-.118),(U,V,Z1+.118),(u,v,z+.118)],'f8bb62' if n in ('18','7','12','24','34') else '80ccfa',19)
+  if j%4==0:rod((u,v+.08,z+.091),(u,v+.016,z),.012,'steel')
 def roof(x,y,w,d,e,h,style,col,clad):
  L=x-w/2;R=x+w/2
  if style=='flat':
@@ -148,6 +159,7 @@ def roof(x,y,w,d,e,h,style,col,clad):
    face([(a,v,e-.01),(b,v,e-.01),(b,v,B),(a,v,A)],finish,9 if clad in ['old','log','pine','sky','brownwood'] else 7)
   roofpanel(a,b,A,B,y-lip,y+d+.35,col)
   if mainRoof:
+   festive(a,b,A,B,y-lip)
    rod((a,y-lip,A-.13),(b,y-lip,B-.13),.04,trim)
    for t in [.12,.4,.68,.96]:
     u=a+(b-a)*t;H=A+(B-A)*t
@@ -354,6 +366,12 @@ def glazing(x,y,z,w,h,style,trim,outside=0):
  if style in ('t','T','W','pairT'):
   plane(L+.06,R-.06,h*.65,h*.65+.045,.061,trim)
  if outside==0 and w>.85:
+  if n in ('18','22','24','7','16Г','4','16А','28','30') and bars:
+   # Turn handle, mounting plate and hinge caps on the casement.
+   t=bars[-1]+.014
+   block(x+t,y+.063,z+h*.47,.041,.039,.127,'b5afa4')
+   block(x+t,y+.027,z+h*.47,.023,.052,.086,'dfdcd2')
+   for dz in [.126,h-.211]:block(x+R-.034,y+.054,z+dz,.032,.054,.084,'bdb8ae')
   # Narrow external flashing, not a deep shelf.
   jamb((L-.023,-.038,-.012),(R+.023,-.038,-.012),(R+.023,.074,.009),(L-.023,.074,.009),'tin')
   plane(L-.023,R+.023,-.031,-.012,-.038,'928b80')
@@ -399,8 +417,10 @@ def mansard():
   for Y in [front,back]:
    face([(u,Y,3.42),(v,Y,3.42),(v,Y,T),(u,Y,H)],c,7)
   roofpanel(u,v,H,T,-.11,back+.4,rc)
+  festive(u,v,H,T,-.11)
   rod((u,-.11,H),(v,-.11,T),.073,'dark')
   rod((u,.04,H-.13),(v,.04,T-.13),.06,rc)
+ festive(1.42,7.77,3.54,3.54,.56)
  wing=1.14
  block((right+end)/2,(wing+back)/2,-.08,end-right,back-wing,.44,'concrete')
  block((right+end)/2,(wing+back)/2,.36,end-right,back-wing,e-.36,'af976d',7)
@@ -1238,4 +1258,4 @@ for screen in bpy.data.screens:
    view.shading.color_type='MATERIAL';view.shading.show_cavity=True
    view.region_3d.view_location=(0,-110,2)
    view.region_3d.view_distance=55
-bpy.ops.wm.save_as_mainfile(filepath=str(Path('Yunosti-XVII.blend').resolve()),compress=True)
+bpy.ops.wm.save_as_mainfile(filepath=str(Path('Yunosti-XVIII.blend').resolve()),compress=True)

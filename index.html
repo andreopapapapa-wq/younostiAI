@@ -101,6 +101,8 @@ all.push([323.12,40.31,'Янгеля · вторая остановка',-1.397,
 all.push([-173.3,0,'Палисадник № 24',0,.014],[-188,-2,'Открытая стройка № 21',PI,.142],[72,0,'Двойная ограда № 16А',0,.023],[133,0,'Забор № 14',0,.077])
 const gardenShop=all.push([332.44,26.83,'Садовница · Янгеля, 103Б',2.24,.034])-1
 all.push([337.92,13.43,'Садовница · боковой вход',1.09,.027],[201.72,-1,'№ 7 · бетонный съезд',Math.PI,-.107],[222.7,1,'№ 4 · парные гаражи',0,-.139],[212,-1,'№ 5 · забор у колонки',Math.PI,-.054])
+const winterTower=all.push([311.8,1.12,'Новогодняя вышка · за остановкой',1.593,.437])-1
+all.push([-110,-3.3,'Зимний вечер · Юности, 18',0,.135],[288,2.45,'Снег на Юности',1.523,-.156])
 let section
 all.forEach((v,i)=>{
  if(i===0||i===5||i===data.length||i===streetDetails){
@@ -164,9 +166,9 @@ const aerial=layers.map(([label,src])=>{
 })
 if(offline){
  $('mode').textContent='Сверху'
- $('credits').textContent='3D-реконструкция · Юности XVII'
+ $('credits').textContent='3D-реконструкция · Юности XVIII'
  $('desktop').innerHTML='WASD — шаг, мышь или стрелки — обзор, Shift — бег.<br>V — обзор дворов в 3D, E — план с номерами домов.<br>1 — дом № 18, 2 — перекрёстки, 3 — вдоль улицы, Esc — пауза.'
- $('mobile').textContent='Двигайся джойстиком, веди пальцем по экрану для обзора. Нажми «Камень», чтобы выбрать маркер или струю. Двор № 18 и остановки — в списке «Место».'
+ $('mobile').textContent='Двигайся джойстиком, веди пальцем по экрану для обзора. Нажми «Камень», чтобы выбрать маркер или струю. «Свет» меняет сезон. Новогодняя вышка — в списке «Место».'
 }
 function footprint(X,Z){
  return doors.some(([,cx,cz,p])=>{
@@ -194,7 +196,7 @@ function switchView(){
  $('yard').textContent=yard?'На улицу':'Дворы'
  $('source').hidden=offline||!yard
  $('label').textContent=yard?(offline?'БРАТСК / ПЛАН':'БРАТСК　 /　 СПУТНИК'):solid?'БРАТСК / 3D':'БРАТСК　 /　 360°'
- $('credits').textContent=offline?'3D-реконструкция · Юности XVII':'Панорамы © Яндекс'
+ $('credits').textContent=offline?'3D-реконструкция · Юности XVIII':'Панорамы © Яндекс'
  dirty=true
 }
 function changeLayer(){
@@ -240,14 +242,14 @@ function drawYard(){
  $('title').textContent='Рядом с № '+nearest[0]
  $('pin').textContent=name+'　·　'+Math.round(Math.abs(x))+' м от оси улицы'
  $('source').textContent=name+' ⇄'
- $('credits').textContent=offline?'План по модели · Юности XVII':'Снимок © '+name+'　·　Север на 4° левее вертикали'
+ $('credits').textContent=offline?'План по модели · Юности XVIII':'Снимок © '+name+'　·　Север на 4° левее вертикали'
  $('point').style.left=((z+325)/651*100)+'%'
  dirty=false
 }
 
 /*MODEL*/
 if(!touch){
- $('desktop').innerHTML='WASD — шаг, Shift — бег, мышь — обзор, G — падение, B — свет. ЛКМ или K — бросок. M — маркер, C — цвет, U — струя.<br>'+
+ $('desktop').innerHTML='WASD — шаг, Shift — бег, мышь — обзор, G — падение, B — сезон и свет, Z — вышка. ЛКМ или K — бросок. M — маркер, C — цвет, U — струя.<br>'+
  (network?'Игра по сети · откройте одну ссылку на двух ПК. T — к другу.':'P — второй игрок на этом ПК. Стрелки — ход и поворот, правый Shift — бег, L — падение, O — камень, I — маркер, Y — струя, Page Up/Down — прицел.')+
  '<br>J — двор № 18, Shift+J — сверху, N — остановка, E — план, V — '+(offline?'вид сверху':'фото')+', 1 — дом № 18, F — полный экран, Esc — меню.'
 }
@@ -289,10 +291,16 @@ function axis(){
  pitch=-.055;zoom=1;dirty=true
 }
 $('axis').onclick=axis
+function setWeather(mode){
+ if(mode!==4)prints.length=0
+ weatherMode=mode;sunZ=Infinity;dirty=true
+ $('label').textContent=['БРАТСК / ДЕНЬ','БРАТСК / ЗАКАТ','БРАТСК / ПОСЛЕ ДОЖДЯ','БРАТСК / ЛЕТНИЙ ВЕЧЕР','БРАТСК / НОВЫЙ ГОД'][mode]
+}
 function jump(i){
  garageView=false
  if(!all[i])return
  hero.down=false
+ if(i>=winterTower)setWeather(4)
  goToPlace(i)
  Object.assign(hero,{x,z,yaw,speed:0})
  if(split)regroup()
@@ -369,13 +377,11 @@ onkeydown=e=>{
  if(e.code==='KeyP'&&!network){
   split=!split
   if(split){if(yard)switchView();if(!solid)toggleMode();regroup()}
-  $('credits').textContent=split?'Синий · WASD / G    |    Рыжий · стрелки / L':'Юности XVII'
+  $('credits').textContent=split?'Синий · WASD / G    |    Рыжий · стрелки / L':'Юности XVIII'
   dirty=true
  }
- if(e.code==='KeyB'){
-  weatherMode=(weatherMode+1)%4;sunZ=Infinity;dirty=true
-  $('label').textContent=['БРАТСК / ДЕНЬ','БРАТСК / ЗАКАТ','БРАТСК / ПОСЛЕ ДОЖДЯ','БРАТСК / ЛЕТНИЙ ВЕЧЕР'][weatherMode]
- }
+ if(e.code==='KeyB')setWeather((weatherMode+1)%5)
+ if(e.code==='KeyZ')jump(winterTower)
  if(e.code==='KeyG'&&solid&&!yard){fall(hero);x=hero.x;z=hero.z;dirty=true}
  if(e.code==='KeyL'&&split&&solid&&!yard){fall(mate);dirty=true}
  if(e.code==='KeyT'){
@@ -436,7 +442,7 @@ function frame(now){
  if(active){
   let key=k=>keys[k]||0,dx=key('ArrowRight')-key('ArrowLeft'),dy=key('ArrowDown')-key('ArrowUp')
   if(!split&&(dx||dy))look(dx*dt*640,dy*dt*530)
-  const f=key('KeyW')-key('KeyS')-sy,r=key('KeyD')-key('KeyA')+sx,rate=(rush||keys.ShiftLeft?5.4:1.75)/Math.max(1,Math.hypot(f,r))
+  const f=key('KeyW')-key('KeyS')-sy,r=key('KeyD')-key('KeyA')+sx,rate=strideScale(x,z)*(rush||keys.ShiftLeft?5.4:1.75)/Math.max(1,Math.hypot(f,r))
   if(!solid&&!yard&&(f||r))toggleMode()
   let gain=1-Math.exp(-dt*27)
   velX+=((f*Math.cos(yaw)-r*Math.sin(yaw))*rate-velX)*gain
@@ -451,7 +457,7 @@ function frame(now){
  }
  if(active){
   updatePlayers(dt,now);advanceImpacts(dt)
-  if(!compact&&solid&&(!yard||raised)&&now-clockTime*1000>=32){clockTime=now/1000;dirty=true}
+  if((!compact||weatherMode===4)&&solid&&(!yard||raised)&&now-clockTime*1000>=(compact?55:32)){clockTime=now/1000;dirty=true}
  }
  if(dirty)draw()
  requestAnimationFrame(frame)
