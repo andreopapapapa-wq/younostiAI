@@ -36,6 +36,19 @@ p{line-height:1.47;margin:10px 0 19px;text-shadow:0 1px 4px #000}
 body.play:not(.clean) #aim:not([hidden]){display:block}
 #aim:before,#aim.dual:after{content:'';position:absolute;left:50%;top:50%;width:4px;height:4px;transform:translate(-50%,-50%);background:var(--point,#fffefa);border-radius:50%;box-shadow:0 0 2px 1px #262526a8}
 #aim.dual:before{left:25%}#aim.dual:after{left:75%}
+#tools{display:none}
+@media(pointer:coarse){
+ body.play:not(.clean) #tools{display:flex;position:fixed;right:max(15px,env(safe-area-inset-right));bottom:18px;gap:7px;align-items:end;z-index:3}
+ #tools button{background:#122125df;border:1px solid #fff4;min-height:44px;font-size:13px;border-radius:22px;padding:8px 14px}
+ #tools #fire{width:80px;height:80px;border-radius:50%;background:#ffe5b6;color:#242017;border:4px solid #482e152b}
+ #tools button:active,#tools #fire:active{background:#bf7138;color:#fff}
+ #tools #swatch{width:44px;background:var(--ink,#242125);border:3px solid #f4e3c9}
+ #tools #swatch[hidden]{display:none}
+ #tools .stack{display:grid;gap:6px}
+ body.play #credits{display:none}
+ #buttons button,#where{min-height:38px}
+ @media(max-width:720px){#axis,#pin{display:none}#place{max-width:139px}#buttons{max-width:calc(100vw - 175px)}#tools button{padding:7px 10px}}
+}
 </style>
 <canvas id="view"></canvas><canvas id="overhead" hidden></canvas>
 <div id="hud"><div id="place"><small id="label">БРАТСК　 /　 3D</small><div id="title"></div><div id="pin"></div></div>
@@ -48,6 +61,10 @@ body.play:not(.clean) #aim:not([hidden]){display:block}
 <p id="mobile">Двигайся джойстиком слева. Проведи пальцем справа, чтобы осмотреться. Два пальца — зум. «Фото» — панорама с ближайшей точки. Шаг возвращает в 3D. «Дворы» — вид сверху, ⇄ меняет снимок.</p>
 <button id="enter" disabled>Открываю улицу…</button></div></div>
 <div id="turn">Поверни телефон горизонтально</div>
+<div id="tools">
+<div class="stack"><button id="light">Свет</button><button id="rag">Упасть</button></div>
+<div class="stack"><button id="swatch" hidden aria-label="Цвет"></button><button id="tool">Камень</button></div>
+<button id="fire">Бросок</button></div>
 <div id="aim"></div><script>
 'use strict'
 const compact=false
@@ -81,6 +98,7 @@ all.push([-146.67,-2.36,'Гараж у № 22',.087,.164],[-131.45,-1,'Зелё�
 const garageWalk=all.push([-116.17,26.36,'Во дворе № 18 · красные ворота',.995,.029])-1
 const busStop=all.push([329.33,9.21,'Янгеля · остановка у киоска',1.415,-.036])-1
 all.push([323.12,40.31,'Янгеля · вторая остановка',-1.397,-.024],[320.28,27.23,'Каркас у Янгеля',-2.14,.097])
+all.push([-173.3,0,'Палисадник № 24',0,.014],[-188,-2,'Открытая стройка № 21',PI,.142],[72,0,'Двойная ограда № 16А',0,.023],[133,0,'Забор № 14',0,.077])
 let section
 all.forEach((v,i)=>{
  if(i===0||i===5||i===data.length||i===streetDetails){
@@ -144,9 +162,9 @@ const aerial=layers.map(([label,src])=>{
 })
 if(offline){
  $('mode').textContent='Сверху'
- $('credits').textContent='3D-реконструкция · Юности XIV'
+ $('credits').textContent='3D-реконструкция · Юности XV'
  $('desktop').innerHTML='WASD — шаг, мышь или стрелки — обзор, Shift — бег.<br>V — обзор дворов в 3D, E — план с номерами домов.<br>1 — дом № 18, 2 — перекрёстки, 3 — вдоль улицы, Esc — пауза.'
- $('mobile').textContent='Левый джойстик — шаг. Проведи пальцем справа, чтобы осмотреться. «Сверху» открывает объёмный вид дворов, «Дворы» — план улицы.'
+ $('mobile').textContent='Двигайся джойстиком, веди пальцем по экрану для обзора. Нажми «Камень», чтобы выбрать маркер или струю. Двор № 18 и остановки — в списке «Место».'
 }
 function footprint(X,Z){
  return doors.some(([,cx,cz,p])=>{
@@ -174,7 +192,7 @@ function switchView(){
  $('yard').textContent=yard?'На улицу':'Дворы'
  $('source').hidden=offline||!yard
  $('label').textContent=yard?(offline?'БРАТСК / ПЛАН':'БРАТСК　 /　 СПУТНИК'):solid?'БРАТСК / 3D':'БРАТСК　 /　 360°'
- $('credits').textContent=offline?'3D-реконструкция · Юности XIV':'Панорамы © Яндекс'
+ $('credits').textContent=offline?'3D-реконструкция · Юности XV':'Панорамы © Яндекс'
  dirty=true
 }
 function changeLayer(){
@@ -220,7 +238,7 @@ function drawYard(){
  $('title').textContent='Рядом с № '+nearest[0]
  $('pin').textContent=name+'　·　'+Math.round(Math.abs(x))+' м от оси улицы'
  $('source').textContent=name+' ⇄'
- $('credits').textContent=offline?'План по модели · Юности XIV':'Снимок © '+name+'　·　Север на 4° левее вертикали'
+ $('credits').textContent=offline?'План по модели · Юности XV':'Снимок © '+name+'　·　Север на 4° левее вертикали'
  $('point').style.left=((z+325)/651*100)+'%'
  dirty=false
 }
@@ -323,7 +341,7 @@ canvas.onpointermove=e=>{
  else{let b=[...points.values()].find(p=>p!==t),dist=k=>Math.hypot(b[0]-k[0],b[1]-k[1]);zoom=clamp(zoom*dist(q)/Math.max(1,dist(t)),1,2.4);dirty=true}
  points.set(e.pointerId,q)
 }
-canvas.onpointerup=canvas.onlostpointercapture=canvas.onpointercancel=e=>{penDown=false;points.delete(e.pointerId)}
+canvas.onpointerup=canvas.onlostpointercapture=canvas.onpointercancel=e=>{if(!touch)penDown=false;points.delete(e.pointerId)}
 canvas.onwheel=e=>{e.preventDefault();zoom=clamp(zoom*Math.exp(-e.deltaY*.0011),1,2.4);dirty=true}
 $('where').onchange=e=>{if(e.target.value!=='')jump(+e.target.value);e.target.value='';e.target.blur()}
 $('speed').onclick=()=>{rush=!rush;$('speed').classList.toggle('on',rush);$('speed').textContent=rush?'Шаг':'Бег'}
@@ -349,7 +367,7 @@ onkeydown=e=>{
  if(e.code==='KeyP'&&!network){
   split=!split
   if(split){if(yard)switchView();if(!solid)toggleMode();regroup()}
-  $('credits').textContent=split?'Синий · WASD / G    |    Рыжий · стрелки / L':'Юности XIV'
+  $('credits').textContent=split?'Синий · WASD / G    |    Рыжий · стрелки / L':'Юности XV'
   dirty=true
  }
  if(e.code==='KeyB'){
@@ -384,6 +402,33 @@ onkeydown=e=>{
  if(e.code==='KeyR'){zoom=1;elevation=-.788;pitch=.008;dirty=true}
 }
 onkeyup=e=>keys[e.code]=0
+if(touch){
+ let tool=0,finger=null
+ const tap=code=>{onkeydown({target:canvas,code});keys[code]=0}
+ const release=()=>{finger=null;keys.KeyU=0;penDown=false}
+ const fire=$('fire')
+ $('tool').onclick=()=>{
+  release();tool=(tool+1)%3
+  if(penMode!==(tool===1))tap('KeyM')
+  $('tool').textContent=['Камень','Маркер','Струя'][tool]
+  fire.textContent=['Бросок','Рисуй','Лить'][tool]
+  $('swatch').hidden=tool!==1
+  $('label').textContent=['БРАТСК / КАМЕНЬ','МАРКЕР','СТРУЯ'][tool]
+ }
+ $('swatch').onclick=()=>{tap('KeyC');$('swatch').style.setProperty('--ink',['#242125','#e04631','#4584ff','#fff1cb'][inkIndex])}
+ $('rag').onclick=()=>{release();tap('KeyG');$('rag').textContent=hero.down?'Встать':'Упасть'}
+ $('light').onclick=()=>tap('KeyB')
+ fire.onpointerdown=e=>{
+  if(finger!==null||!active||yard||raised||hero.down)return
+  finger=e.pointerId;fire.setPointerCapture(finger)
+  if(tool===0)launch(hero)
+  if(tool===1)penDown=true
+  if(tool===2)keys.KeyU=1
+ }
+ fire.onpointerup=fire.onpointercancel=fire.onlostpointercapture=e=>{if(e.pointerId===finger)release()}
+ document.addEventListener('visibilitychange',release)
+ window.addEventListener('blur',release)
+}
 function frame(now){
  const dt=clamp((now-last)/1000,0,.065);last=now
  if(active){

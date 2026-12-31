@@ -18,7 +18,7 @@ for(let k of [0,1]){
  }
 }
 for(const [k,q] of [...portals,...garageList,[0,-109.44]]){
- const a=k?-10.4:8.1
+ const a=frontageX(k,q)
  if(streetFree(a,q)||!streetFree(a-Math.sign(a)*.5,q))throw Error('entry '+q)
 }
 atlas=asphalt=shadows=aerial3=true
@@ -28,8 +28,23 @@ for(let i=0;i<doors.length;i++){
  if(!streetFree(x,z))throw Error('invalid spawn '+i)
 }
 for(const [k,rows] of survey.entries())for(const [l,r] of rows){
- for(let q=l;q<r;q+=.1)if(streetFree(k?-10.4:8.1,q))throw Error('fence gap '+k+' '+q)
+ for(let q=l;q<r;q+=.1)if(streetFree(frontageX(k,q),q))throw Error('fence gap '+k+' '+q)
 }
+for(const [a,q] of [[6.46,72],[6.46,97],[6.52,-175],[10.12,108],[8.1,136]])if(streetFree(a,q)||!streetFree(a-.56,q))throw Error('picket alignment '+q)
+for(let q=-204;q< -174;q+=.4)if(!streetFree(-10.4,q))throw Error('open apron '+q)
+if(!streetFree(8.1,108))throw Error('recessed frontage')
+// A motion test alone cannot detect an invisible wall. Probe the actual rendered triangles.
+for(const [a,q] of [[6.46,72],[6.46,97],[6.52,-175],[10.12,108],[8.1,136]]){
+ const ray=(y,z)=>collide([a-.32,y,z],[.68,0,0])
+ let count=0
+ for(let j=0;j<20;j++){
+  const z=q+j*.022
+  if(ray(.345,z))count++
+  if(a<7&&ray(1.19,z))throw Error('tall panel over pickets '+q)
+ }
+ if(count<4)throw Error('missing boards '+q)
+}
+for(const q of [-201,-194,-189,-185,-181,-177])if(collide([-9.91,.54,q],[-.81,0,0]))throw Error('rail across worksite '+q)
 for(let i=ends;i<patchStop;i++){
  jump(i);draw()
  if(!streetFree(x,z))throw Error('viewpoint')

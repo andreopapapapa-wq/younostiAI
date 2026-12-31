@@ -597,10 +597,10 @@ const survey=[
  [-281,-257,'sheet','441e21',2.05,-264,'split'],
  [-257,-237.6,'wine','7a3a31',1.76,-247,'arch'],
  [-237.6,-215.2,'sheet','21572d',1.82,-222.7,'curve'],
- [-215.2,-183.5,'brick','ac5137',1.43,-200,'ribs'],
- [-183.5,-161,'aged','817059',1.33,-166,'split'],
+ [-215.2,-183.5,'brick','a74d36',1.32,-200,'ribs'],
+ [-183.5,-179.9,'aged','817059',1.32],[-179.9,-169.4,'low','837669',.659],[-169.4,-161,'sheet','b5afa0',1.91,-166,'split'],
  [-161,-155.64,'aged','524038',1.53],[-140.3,-138,'aged','45312a',1.36],
- [-138,-119.55,'aged','45312a',1.32],
+ [-138,-119.55,'point','442a21',1.53],
  [-119.55,-116.6,'sheet','453129',1.84,-117.37,'oxide'],
  [-103.18,-99,'sheet','4b2b21',1.54,-101.86,'oxide'],[-99,-78.3,'aged','534031',1.51,-97.23,'timber'],
  [-69.3,-53,'aged','573f32',1.51,-60,'split'],[-53,-39,'sheet','254748',1.74,-49,'steel'],
@@ -608,10 +608,10 @@ const survey=[
  [-20,-14.12,'aged','584029',1.55],[-14.12,-2,'forged','282329',1.31,-4.22,'iron'],
  [-2,11,'sheet','382c2a',1.94,5,'ribs'],[11,19,'sheet','402b29',1.88],
  [19,41.8,'edged','48222c',1.85,31,'split'],
- [50.3,82,'blue','3762a1',1.95,72,'steel'],
- [82,103,'low','669eba',.79,91,'picket'],
- [103,138,'sheet','85898c',2.03,118,'slide'],
- [138,161,'point','512c21',1.62,156,'picket'],
+ [50.3,82,'blue','31588d',2.03],
+ [82,103,'low','70a3a6',.72],
+ [103,124.4,'sheet','7c848a',1.94,118,'slide'],
+ [124.4,147.2,'point','422821',1.58],[147.2,161,'rail','383334',1.39,156,'iron'],
  [161,179,'rail','473531',1.23,164,'iron'],
  [179,202,'brick','9f4b39',1.57,193.5,'wicket'],
  [202,222,'sheet','742d34',1.53,215,'wicket'],
@@ -624,8 +624,8 @@ const survey=[
  [-290,-272,'log','694532',1.86,-275,'ribs'],[-272,-264,'sheet','665245',1.87],
  [-264,-254,'log','554334',1.58,-259,'split'],[-254,-231,'site','8b8178',1.85],
  [-231,-208,'site','8c9295',1.55,-222,'steel'],
- [-208,-199,'sheet','858589',1.95],[-199,-176,'rail','6b5341',.74],[-176,-172,'site','817874',1.15],
- [-172,-134,'sheet','502521',1.89,-145,'wicket'],
+ [-208,-205.9,'sheet','858589',1.95],
+ [-172.8,-134,'sheet','492121',1.79,-145,'wicket'],
  [-134,-128,'aged','725a49',1.62],
  [-103,-78.4,'sheet','621e24',1.93,-95,'steel'],
  [-69.4,-53,'point','733927',1.61,-60,'slats'],[-53,-44,'aged','5b4638',1.37],
@@ -662,16 +662,16 @@ function pillar(a,q,h,col,w=.37){
 function planks(a,l,r,h,c,mode){
  const count=Math.ceil((r-l)/(mode==='aged'?.169:.143))
  for(let i=0;i<count;i++){
-  const q=l+(r-l)*(i+.5)/count,b=(mode==='aged'?.446+.029*Math.cos(21*q):.415)*(r-l)/count
+  const q=l+(r-l)*(i+.5)/count,b=(mode==='aged'?.446+.029*Math.cos(21*q):mode==='low'?.284:.415)*(r-l)/count
   const variation=Math.sin(q*45.4),H=h+(mode==='aged'?.081*variation+.075*Math.sin(q*1.46):0)
   const tint=c.map(v=>v*(1+.147*variation))
   blade(a,q-b,q+b,.03,H,tint,9)
   if(mode==='point')face([[a,H,q-b],[a,H+.089,q],[a,H,q+b]],tint)
-  const back=a+.038*Math.sign(a)
+  const back=a+(mode==='low'?.022:.038)*Math.sign(a)
   for(const t of [q-b,q+b])face([[a,.03,t],[back,.03,t],[back,H,t],[a,H,t]],tint.map(v=>v*.68))
   face([[a,H,q-b],[a,H,q+b],[back,H,q+b],[back,H,q-b]],tint)
  }
- for(let y of [h*.22,h*.78])box(a+Math.sign(a)*.058,y,(l+r)*.5,.094,.084,r-l,metal)
+ for(let y of [h*.22,h*.78])box(a+Math.sign(a)*.058,y,(l+r)*.5,.065,mode==='low'?.042:.084,r-l,metal)
 }
 // Approximate offsets, changes in height and lean along the two old timber runs.
 const profiles=[
@@ -759,7 +759,7 @@ function flatPanel(a,l,r,h,c,mode){
  }else{
   blade(a,l,r,-.09,h,c,mode==='brick'?8:2)
   if(['white','base','blue','edged'].includes(mode))box(a,0,m,.19,.246,r-l,cement)
-  if(mode==='blue'&&r>57)planks(a-s*.31,Math.max(l,57),r,.59,[.8,.82,.77],'point')
+  
   box(a,h,m,mode==='brick'?.25:.072,.048,r-l,c.map(v=>v*.72))
  }
  let count=Math.ceil((r-l)/(mode==='brick'?4.1:3.24))
@@ -792,18 +792,17 @@ const portals=[
  [0,-267.26,1.06,2.01,'431f19','sheet','plain'],
  [0,-244.11,1.06,1.79,'807a70','arch','bow'],
  [0,-217.06,1.08,1.91,'1e5534','sheet','rail'],
- [0,-197.01,1.03,1.77,'303643','slat','plain'],
- [0,-168.87,.94,1.64,'736552','plank','plain'],
+
+ [0,-168.87,.94,1.83,'aea699','sheet','plain'],
  [0,-157.09,1.1,1.87,'694c3b','sheet','hood'],
  [0,-119.03,.96,1.55,'53362f','solid','plain'],
  [0,-88.73,.92,1.54,'523a29','plank','rail'],[0,-13.43,1,1.39,'282329','bar','bow'],
  [0,-51.87,.94,1.91,'184441','sheet','plain'],
  [0,-29.65,.96,1.75,'603d29','plank','hood'],
  [0,15.34,1.05,1.88,'3a2a27','solid','plain'],[0,2.35,.96,1.8,'3a2a27','solid','rail'],
- [0,68.71,1.02,1.89,'2f548a','sheet','plain'],
- [0,87.36,.95,1.18,'4f8380','pale','plain'],
+
  [0,122.11,.98,1.85,'8b8b85','sheet','plain'],
- [0,152.26,1.13,1.61,'492e23','pale','bow'],
+ [0,152.26,1.13,1.43,'403730','bar','plain'],
  [0,166.92,1.01,1.84,'292724','bar','bow'],
  [0,187.43,1.07,1.86,'242322','solid','bow'],
  [0,208.98,1.02,1.74,'221f20','sheet','hood'],
@@ -831,9 +830,17 @@ const portals=[
  [1,267.89,1.12,1.82,'735137','plank','rail'],
  [1,279.9,.98,1.86,'7e7364','sheet','plain']
 ]
+// The short front garden fence sits closer to the pavement than the steel fence.
+function frontageX(k,z){
+ if(k)return -10.4
+ if(z>=82&&z<103)return 6.46
+ if(z>=103&&z<124.4)return 10.12
+ if(z>=-179.9&&z< -169.4)return 6.52
+ return 8.1
+}
 const mailboxes=[]
 function pedestrian([k,z,w,H,hex,mode,cap]){
- const s=k?-1:1,a=k?-10.4:8.1,l=z-w/2,r=z+w/2,c=rgbHex(hex),rim=mode==='arch'?rgbHex('74372b'):c.map(v=>v*.68)
+ const s=k?-1:1,a=frontageX(k,z),l=z-w/2,r=z+w/2,c=rgbHex(hex),rim=mode==='arch'?rgbHex('74372b'):c.map(v=>v*.68)
  const f=a-s*.059
  if(mode==='pale')planks(a,l+.023,r-.023,H,c,'point')
  else if(mode==='slat')for(let j=0;j<14;j++)box(a,.045+(H-.045)*j/14,z,.083,(H-.045)/14-.008,w-.038,c)
@@ -877,7 +884,7 @@ function pedestrian([k,z,w,H,hex,mode,cap]){
 function gateLeaf({a,g,k,h,c,style,w}){
  const s=Math.sign(a),front=a-s*.072,tip=a-s*.107,left=g-w/2,right=g+w/2
  const rim=style==='arch'?rgbHex('7c3028'):c.map(v=>v*.7)
- const coat=style==='ribs'?[.21,.246,.288]:style==='arch'?[.63,.60,.53]:c
+ const coat=style==='ribs'?[.21,.246,.288]:g===193.5?[.132,.124,.121]:style==='arch'?[.63,.60,.53]:c
  const H=style==='picket'?h+.026:Math.max(1.54,h+.051)
  if(style==='oxide'||style==='timber'||style==='slats'){
   const brown=rgbHex(g===-117.37?'58403a':'513330')
@@ -926,7 +933,7 @@ function gateLeaf({a,g,k,h,c,style,w}){
  const levels=style==='slide'?[.08,.46,1.3,H]:style==='arch'?[.052,.83,H-.35,H]:[.06,H]
  for(let y of levels)box(front,y,g,.075,.06,w,rim)
  for(let q of [left,style==='slide'?left+.18:g,right])box(front,0,q,.091,H,.067,rim)
- if([-153,251,156].includes(g)){
+ if([-153,251].includes(g)){
   const top=H+.2
   for(const z of [left,right])box(a,H,z,.11,.24,.1,rim)
   box(a,top,g,.139,.064,w+.19,rim)
@@ -977,10 +984,10 @@ function gateLeaf({a,g,k,h,c,style,w}){
   for(let y of [.19,H-.31])roundPost(tip,q,y,.045,.147,metal)
  }
 }
-const spans=new Map([[-311,3.12],[-291,2.81],[-264,3.98],[-247,3.23],[-222.7,4.36],[-200,3.73],[-166,3.33],[-153,3.93],[-117.37,1.54],[-101.86,2.52],[-97.23,2.72],[-60,3.32],[-49,3.38],[-33,3.51],[-4.22,3.8],[5,3.57],[15,3.28],[31,3.96],[72,4.07],[91,2.71],[118,4.53],[156,3.31],[164,3.02],[193.5,4.02],[215,3.33],[232,3.97],[251,3.15],[277,4.44],[303.4,4.56],[-303,2.99],[-275,3.72],[-259,3.85],[-222,4.16],[-145,3.74],[-95,3.92],[-32,3.19],[-8,2.86],[7,3.71],[16,3.73],[22.4,3.01],[65,3.28],[86,3.91],[113,4.13],[137,3.11],[159,3.95],[174,3.62],[198,3.11],[212,4.03],[231,3.31],[253,3.63],[263,3.59],[283,3.39],[294,3.99]])
+const spans=new Map([[-311,3.12],[-291,2.81],[-264,3.98],[-247,3.23],[-222.7,4.36],[-200,3.73],[-166,3.33],[-153,3.93],[-117.37,1.54],[-101.86,2.52],[-97.23,2.72],[-60,3.32],[-49,3.38],[-33,3.51],[-4.22,3.8],[5,3.57],[15,3.28],[31,3.96],[118,4.53],[156,3.31],[164,3.02],[193.5,4.02],[215,3.33],[232,3.97],[251,3.15],[277,4.44],[303.4,4.56],[-303,2.99],[-275,3.72],[-259,3.85],[-222,4.16],[-145,3.74],[-95,3.92],[-32,3.19],[-8,2.86],[7,3.71],[16,3.73],[22.4,3.01],[65,3.28],[86,3.91],[113,4.13],[137,3.11],[159,3.95],[174,3.62],[198,3.11],[212,4.03],[231,3.31],[253,3.63],[263,3.59],[283,3.39],[294,3.99]])
 for(const [k,rows] of survey.entries()){
- const a=k?-10.4:8.1,s=k?-1:1
  for(const [l,r,mode,hex,h,g,style] of rows){
+  const a=frontageX(k,(l+r)/2)
   const c=rgbHex(hex)
   const spaces=garageList.filter(([side,q,w])=>side===k&&q+w/2>l&&q-w/2<r).map(([,q,w])=>[q-w/2,q+w/2])
   for(const [side,q,w] of portals)if(side===k&&q+w/2>l&&q-w/2<r)spaces.push([q-w/2,q+w/2])
@@ -1016,6 +1023,34 @@ for(const [k,q,w,,back] of garageList){
  }
 }
 for(const portal of portals)pedestrian(portal)
+// White pickets in front of the blue sheet fence. Blue pickets continue past the colour change.
+panelRun(6.46,50.83,82,.625,[.78,.79,.731],'low')
+function picketReturn(z,x,X,h,c){
+ const n=Math.ceil((X-x)/.148)
+ for(let i=0;i<n;i++)box(x+(i+.5)*(X-x)/n,.017,z,.077,h+.029*Math.sin(i),.046,c,9)
+ for(const y of [.18,h-.118])box((x+X)/2,y,z+.035,X-x,.046,.039,c)
+ barriers.push([x,z,X,z])
+}
+picketReturn(50.83,6.46,8.1,.625,[.78,.79,.731])
+for(const b of [-179.9,-169.4])picketReturn(b,6.52,8.1,.66,[.45,.386,.34])
+wall(8.1,124.4,10.12,124.4,1.62,rgbHex('4c3226'))
+// Construction at 21 has an open granular shoulder between the neighbouring sheets.
+for(const z of [-205.9,-172.8])wall(-10.4,z,-12.76,z,1.72,rgbHex('51433a'))
+for(let i=0;i<31;i++){
+ const u=-205.8+i*1.058,v=u+1.062,x=-4.06-.43*Math.sin(i*.35),X=-4.06-.43*Math.sin((i+1)*.35)
+ face([[-12.72,.045,u],[x,.038,u],[X,.038,v],[-12.72,.045,v]],[.44,.392,.342],11)
+ for(let j=0;j<21;j++){
+  const a=-11.66+7.13*((j*.618+i*.317)%1),b=u+((j*.362+i*.771)%1),r=.019+.024*Math.cos(j+i)**2
+  face([[a-r,.045,b],[a,.046,b+r],[a+r,.046,b],[a,.057+r*.26,b-r]],[.27+.11*Math.cos(i*j),.264,.24])
+ }
+}
+// Diagonal props at the old timber fence.
+for(const b of [-92.43,-86.91,-82.63]){
+ const foot=[7.64,.01,b-.46],head=[8.073,1.375,b]
+ const p=(a,d)=>[a[0],a[1],a[2]+d]
+ face([p(foot,-.054),p(foot,.054),p(head,.054),p(head,-.054)],rgbHex('87735c'),9)
+ barriers.push([foot[0],foot[2],head[0],head[2]])
+}
 box(-13.7,0,-103.84,.113,1.34,4.29,[.345,.205,.135])
 for(let j=0;j<27;j++)box(-13.7,1.34,-105.9+j*.16,.056,.71,.041,metal)
 box(-13.7,2.035,-103.84,.1,.086,4.29,metal)
@@ -1043,8 +1078,8 @@ function approach(k,q,w,mode){
  }
 }
 for(const [k,q,w,H,hex,mode,cap] of portals){
- const a=k?-10.31:8.03,x=k?-5.1:6.06
- if(mode==='pale'&&cap==='plain'||z===-13.43)continue
+ const a=frontageX(k,q)+(k?.09:-.07),x=k?-5.1:6.06
+ if(mode==='pale'&&cap==='plain'||q===-13.43)continue
  const count=k?9:4
  for(let i=0;i<count;i++){
   const b=a+(i+.5)*(x-a)/count
@@ -1322,7 +1357,7 @@ for(const [a,b,r,h] of serviceCovers){
  for(let i=0;i<7;i++)box(a+.322+i*.023,1.197,b,.008,.072,.088,metal)
  for(let i=0;i<9;i++)box(a+.55,.08,b+(i-4)*.058,.237,.005,.031,[.132,.119,.105])
 }
-for(let [a,b,h] of [[7.19,-155.64,1.84],[7.38,-154.49,1.65],[7.58,-153.57,1.25],[9.38,-10.65,1.55],[9.46,-8.85,1.78],[9.32,-7.2,1.36],[7.2,-85.86,1.58],[7.35,-79.61,1.19],[-9.55,94.08,2.09],[7.22,98.5,2.18],[7.1,101.4,1.35],[7.64,-115.3,.91],[7.38,238.7,1.92],[7.44,240.3,2.1],[7.48,242,1.86],[7.4,243.5,1.89],[7.36,245,2.13],[7.45,-174,1.76],[7.42,-171.3,1.99],[-9.65,176.8,2],[-9.58,178.5,1.81],[7.24,-107,1.86],[7.31,-105.8,1.32],[7.24,-104.5,1.26],[7.33,-103.77,.94],[7.15,-131,1.38],[7,-228,1.52],[7.1,-226,1.24],[7.25,-223.9,1.2],[7.15,-220,1.52],[7.29,189.16,1.04],[7.24,190.24,1.13],[-9.65,186,.81],[-9.3,190,.73],[7.14,234.94,1.15],[7.2,236,1.7],[7.2,237.8,1.63],[7,-172,1.61],[-9,-101,1.59],[-9,-97,1.32],[7,-155,1.4],[7,38,1.3],[7.45,127.6,1.96],[-9,201,1.72],[7,261,1.69]]){
+for(let [a,b,h] of [[7.52,-178.76,1.71],[7.49,-176.26,2.21],[7.49,-174.36,2.62],[7.73,-171.79,2.08],[7.19,-155.64,1.84],[7.38,-154.49,1.65],[7.58,-153.57,1.25],[9.38,-10.65,1.55],[9.46,-8.85,1.78],[9.32,-7.2,1.36],[7.2,-85.86,1.58],[7.35,-79.61,1.19],[-9.55,94.08,2.09],[7.22,98.5,2.18],[7.1,101.4,1.35],[7.64,-115.3,.91],[7.38,238.7,1.92],[7.44,240.3,2.1],[7.48,242,1.86],[7.4,243.5,1.89],[7.36,245,2.13],[7.45,-174,1.76],[7.42,-171.3,1.99],[-9.65,176.8,2],[-9.58,178.5,1.81],[7.24,-107,1.86],[7.31,-105.8,1.32],[7.24,-104.5,1.26],[7.33,-103.77,.94],[7.15,-131,1.38],[7,-228,1.52],[7.1,-226,1.24],[7.25,-223.9,1.2],[7.15,-220,1.52],[7.29,189.16,1.04],[7.24,190.24,1.13],[-9.65,186,.81],[-9.3,190,.73],[7.14,234.94,1.15],[7.2,236,1.7],[7.2,237.8,1.63],[7,-172,1.61],[-9,-101,1.59],[-9,-97,1.32],[7,-155,1.4],[7,38,1.3],[7.45,127.6,1.96],[-9,201,1.72],[7,261,1.69]]){
  for(let i=0;i<19;i++){
   const x=a+.37*Math.sin(i*1.7+b),z=b+.56*Math.cos(i*2.7+b),y=h*(.25+i*.024+.13*Math.sin(i*6.8+b)),r=h*(.4+.081*Math.sin(i+b)),dx=r*Math.sin(i),dz=r*Math.cos(i)
   face([[x-dx,y-r,z-dz],[x+dx,y-r,z+dz],[x+dx,y+r,z+dz],[x-dx,y+r,z-dz]],[0,.87+i*.018,0],6,tex(0,1,1,0))
@@ -1355,13 +1390,8 @@ for(let i=0;i<420;i++){
  const c=.42+.17*Math.sin(i*1.75)
  face([[x-r,.053,z],[x,.053,z+r],[x+r,.053,z],[x,.053+r*.49,z-r]],[c,c*.94,c*.87])
 }
-for(let i=0;i<14;i++){
- const x=6.12+i*.143
- box(x,.02,102.91,.083,.69+.05*Math.sin(i),.046,[.29,.53,.61])
-}
-for(let h of [.19,.57])box(7.08,h,102.95,2,.05,.05,[.32,.31,.23])
-
-barriers.push([6.12,102.91,8.05,102.91])
+picketReturn(103,6.46,10.12,.703,[.31,.53,.61])
+face([[6.01,.036,103.12],[10.13,.052,103.12],[10.13,.052,124.32],[6.01,.036,124.32]],[.418,.393,.366],11)
 // Red and white open lattice visible down the street towards Yangel.
 for(let i=0;i<12;i++){
  const c=i%4<2?[.64,.18,.13]:[.86,.83,.76],h=i*4
@@ -1411,7 +1441,7 @@ for(let i=0;i<doors.length;i++){
 // Group triangles once by distance along the street, then submit nearby sections only.
 let bounds=[]
 // Cars parked parallel to the fence. Dimensions and colours are estimated.
-const parked=[[7.04,113.78,1,.05,[.112,.155,.216],false],[7.04,132.28,-1,.012,[.804,.786,.712],true]]
+const parked=[[8.24,113.78,1,.05,[.112,.155,.216],false],[6.91,127.68,-1,.012,[.804,.786,.712],true]]
 for(const [x,z,dir,base,paint,tall] of parked){
  const point=([a,b,c])=>[x+a*dir,base+b,z+c*dir]
  const panel=(p,c,k=4)=>face(p.map(point),c,k)
@@ -1926,10 +1956,11 @@ for(const [k,parts] of chunks){
 }
 chunks.clear();glassEdges.clear()
 function streetFree(A,B){
+ if(A>6.22&&(B>50.83&&B<103||B> -179.9&&B< -169.4))return false
  if(A>25.97&&A<29.61&&B> -116.88&&B< -102.66)return true
  const platform=(B>=335&&B<338.94&&A> -15&&A<25&&!(B>338.61&&Math.abs(A-20)<1.22))||(B>313.4&&B<317.3&&A>37.74&&A<47.06)
  const junction=platform||(Math.abs(B+325)<3.87&&Math.abs(A)<46)||(Math.abs(B-326)<9.15&&Math.abs(A)<49)||(Math.abs(A)<37&&(Math.abs(B+74)<3.51||A>0&&Math.abs(B-46)<3.51))||(B< -325&&B> -353&&Math.abs(A)<3.55)
- if(!junction&&(B< -325||B>326||A< (B> -19.84&&B< -10.07?-10.62:(B< -108.36&&B> -127.64)?-15.15:-10.13)||A>7.83||footprint(A,B)))return false
+ if(!junction&&(B< -325||B>326||A< (B> -205.9&&B< -172.8?-10.86:B> -19.84&&B< -10.07?-10.62:(B< -108.36&&B> -127.64)?-15.15:-10.13)||A>(B>103&&B<124.4?9.78:7.83)||footprint(A,B)))return false
  if(parked.some(([u,v])=>Math.abs(u-A)<1.02&&Math.abs(v-B)<2.34))return false
  if(posts.some(([a,b])=>Math.hypot(a-A,b-B)<.39))return false
  if(gates.some(o=>Math.abs(A-o.a)<.34&&Math.abs(B-o.g)<o.w/2+.025))return false

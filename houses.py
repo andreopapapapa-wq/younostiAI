@@ -30,7 +30,7 @@ models={
 '13':('barn',3.1,6.8,'amber','brown','dww','T','shedL'),
 '13Б':('barn',3.7,6.65,'old','brown','ggd','','shedR'),
 '14Б':('cross',3.65,5.9,'teal','wine','wwd','','chim'),
-'14':('gable',3.45,7.4,'taupe','coal','wdw','t','bay'),
+'14':('gable',3.45,7.4,'taupe','coal','www','t','plain'),
 '15Д':('gable',3.35,6.3,'sage','green','www','s','plain'),
 '15Е':('gable',3.17,5.47,'sand','brown','dw','','plain'),
 '15Г':('gable',4.35,7.4,'brick','coal','Wdw','t','shop'),
@@ -154,7 +154,7 @@ elevations={
  '4':[(-.184,1.35,1.26,3.76,'w'),(.117,2.1,1.26,3.76,'w')],
  '6':[(-.141,1.21,.97,4.02,'w'),(.147,1.26,.97,4.02,'w')],
  '7':[(-.143,1.42,1.47,4.12,'w'),(.126,1.36,1.47,4.12,'fixed')],
- '8':[(.002,2.03,1.42,4.18,'pair')],
+ '8':[(-.164,1.36,1.42,4.18,'w'),(.153,1.36,1.42,4.18,'w')],
  '10':[(-.127,1.61,1.22,3.99,'w'),(.116,1.56,1.22,3.99,'w')],
  '12':[(.005,.93,1.93,4.08,'t')],
  '14':[(.005,1.02,2.12,3.94,'t')],
@@ -1208,4 +1208,4 @@ for screen in bpy.data.screens:
    view.shading.color_type='MATERIAL';view.shading.show_cavity=True
    view.region_3d.view_location=(0,-110,2)
    view.region_3d.view_distance=55
-bpy.ops.wm.save_as_mainfile(filepath=str(Path('Yunosti-XIV.blend').resolve()),compress=True)
+bpy.ops.wm.save_as_mainfile(filepath=str(Path('Yunosti-XV.blend').resolve()),compress=True)
