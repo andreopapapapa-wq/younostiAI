@@ -250,6 +250,12 @@ void main(){
    curtains=mix(.55,curtains,hem);
    rgb*=vec3(.86,.87,.91)+.15*grain(floor(q*vec2(.45,.32)));
    rgb+=vec3(.084,.097,.083)*smoothstep(.62,.85,grain(refl.xz*9.))*sky;
+   // Angular reflection of the opposite tree line; pane imperfections are fixed in the wall.
+   float az=dot(refl.xz,vec2(.73,.97))+.0015*(grain(q*5.)-.5);
+   float canopy=.027+.099*grain(vec2(az*9.,1.))+.047*grain(vec2(az*48.,refl.y*21.));
+   float land=1.-smoothstep(canopy-.014,canopy+.014,refl.y);
+   rgb=mix(rgb,rgb*vec3(.54,.65,.49),land*smoothstep(-.046,.054,refl.y)*.86);
+   rgb+=vec3(.053,.065,.076)*smoothstep(.12,.48,refl.y);
    float privacy=grain(floor(q*vec2(.21,.32))+floor(p.xz*.08));
    rgb*=.72+.28*curtains;
    if(privacy<.42)rgb*=vec3(.69,.694,.657);
@@ -293,7 +299,14 @@ void main(){
    rgb*=.9+.2*grain(q*vec2(53.,63.));
    b.x+=.5*mod(floor(b.y),2.);
    vec2 gap=min(fract(b),1.-fract(b));
-   float mortar=1.-smoothstep(.01,.065,min(gap.x*2.,gap.y));
+   float aaBrick=1.-smoothstep(.29,.92,fwidth(b.y));
+   float toe=grain(q*36.)*.029;
+   float mortar=1.-smoothstep(.014,.081,min(gap.x*2.,gap.y)+toe);
+   float rowFace=fract(b.y),brickFace=fract(b.x);
+   float chamfer=smoothstep(.04,.081,rowFace)*(1.-smoothstep(.081,.16,rowFace));
+   float shoulder=smoothstep(.84,.923,rowFace)*(1.-smoothstep(.923,.98,rowFace));
+   rgb*=1.+aaBrick*(.18*shoulder-.19*chamfer+.078*(brickFace-.5));
+   rgb*=1.-.134*smoothstep(.64,.89,grain(q*vec2(4.3,2.8))+.17*noise(floor(b)));
    rgb=mix(rgb*(.78+weather+.25*noise(floor(b))),vec3(.64,.56,.47),mortar*(1.-smoothstep(.35,1.15,fwidth(b.y))));
   }else{
    float course=p.x>10.&&p.x<12.5&&p.z> -118.&&p.z< -103.?6.28:p.x< -14.&&p.z>103.&&p.z<116.?6.48:4.61;
@@ -307,6 +320,11 @@ void main(){
    rgb*=.878+weather+.062*fract(row)-.24*(1.-smoothstep(.0,.11,fract(row)))*(1.-smoothstep(.12,.95,fwidth(row)));
   }
   rgb*=.74+.26*smoothstep(.35,2.9,p.y);
+  if(k<9.5){
+   float weathering=grain(q*vec2(7.23,.57))*.57+grain(q*vec2(36.5,2.41))*.43;
+   rgb*=1.-.15*smoothstep(.57,.91,weathering);
+   rgb*=1.-.164*exp(-abs(p.y-.42)*6.);
+  }
  }else if(k<.5){
   vec2 uv=vec2((p.x+10.67)*48./1024.,p.z*48./4096.);
   vec3 base=texture(asphalt,uv).rgb;
@@ -319,6 +337,15 @@ void main(){
   // Preserve the yard palette without projecting roof images onto the ground.
   float grass=clamp(.24+(yard.g-yard.r)*3.+.54*grain(p.xz*.61),0.,1.);
   vec3 garden=mix(vec3(.44,.366,.269),vec3(.286,.394,.153),grass)*(.68+.46*grain(p.xz*4.8)+.22*grain(p.xz*31.));
+  if(roadEdge>10.){
+   float coarse=grain(p.xz*.19);
+   float tips=grain(p.xz*vec2(29.,21.));
+   garden*=.92+.19*coarse+.24*(tips-.5);
+   if(p.x>8.1&&p.z> -118.55&&p.z< -98.98){
+    float foundation=min(abs(p.x-25.56),abs(p.x-(p.z> -107.85?30.63:32.69)));
+    garden*=1.-.33*(1.-smoothstep(.16,1.34,foundation));
+   }
+  }
   rgb=mix(rgb,garden,smoothstep(8.15,10.45,roadEdge));
   if(p.z>316.){
    float lane=abs(p.z-326.);
@@ -366,16 +393,24 @@ void main(){
  }else if(k<2.5){
   if(k<1.5)rgb=texture(photos,st/vec2(2048.,1024.)).rgb*c;
   else {
-   float phase=fract((abs(normal.x)>.5?p.z:p.x)*6.9);
+   float along=abs(normal.x)>.5?p.z:p.x;
+   float phase=fract(along*6.9);
+   float seam=fract(along*.918);
+   float metalFade=1.-smoothstep(.025,.083,fwidth(along));
+   float panel=noise(vec2(floor(along*.918),floor(abs(normal.x)>.5?p.x:p.z)));
+   rgb*=.935+panel*.119;
+   float wetMark=grain(vec2(along*43.,p.y*.81));
+   rgb*=1.-.16*smoothstep(.59,.89,wetMark)*metalFade;
+   rgb+=vec3(.051,.042,.034)*metalFade*smoothstep(.977,.999,seam);
    // Galvanised fasteners and small runoff marks on corrugated steel.
-   vec2 bolt=vec2((fract(p.z*3.45+.40)-.5)/3.45,min(abs(p.y-.29),abs(p.y-1.29)));
+   vec2 bolt=vec2((fract(along*3.45+.40)-.5)/3.45,min(abs(p.y-.29),abs(p.y-1.29)));
    float edge=max(.0006,fwidth(p.y)*.65);
    float closeup=1.-smoothstep(3.,9.,distanceEye);
    float ring=1.-smoothstep(.012,.012+edge,length(bolt));
    rgb=mix(rgb,vec3(.18+.54*smoothstep(.011,.013,.018-length(bolt))),closeup*ring);
    rgb*=1.-.2*(1.-smoothstep(.04,.37,p.y+.13*grain(p.zy*8.)));
    float fluting=smoothstep(.0,.13,phase)-smoothstep(.19,.28,phase);
-   float aa=1.-smoothstep(.09,.65,fwidth(p.z)*6.9);
+   float aa=1.-smoothstep(.09,.65,fwidth(along)*6.9);
    float rust=smoothstep(.57,.82,grain(p.zy*vec2(43.,2.8))+.19*grain(p.zy*8.));
    rgb=mix(rgb,vec3(.402,.232,.145),rust*.57*(1.-smoothstep(.02,.46,p.y)));
    rgb*=.86+(.22*fluting-.085*sin(phase*6.283))*aa+.14*grain(vec2(p.z*2.,p.y*.5));
@@ -395,10 +430,27 @@ void main(){
   rgb=mix(rgb,vec3(.44,.248,.154),smoothstep(.62,.86,oxidation)*(c.r>c.g*1.22?.54:.14));
   rgb*=.959+.089*grain(p.xz*43.);
   rgb*=.89+.10*abs(N.y)+.13*wave*fade+.07*grain(p.xz*4.);
+  float sheet=fract(rib*1.032);
+  float nail=fract(p.y*2.7+.047*grain(p.xz*4.));
+  rgb*=1.-.175*(1.-smoothstep(.004,.027,sheet))*fade;
+  rgb+=.084*smoothstep(.977,.999,sheet)*fade;
+  rgb*=.96+.071*noise(vec2(floor(rib*1.032),floor(p.y*.135)));
+  rgb*=1.-.16*(1.-smoothstep(.01,.064,length(vec2((sheet-.07)*2.,nail-.4))))*fade;
   float glint=pow(max(0.,dot(normal,normalize(light-ray))),14.);
   rgb+=glint*vec3(.149,.142,.133)*(.52+.48*wave*fade);
  }else{
-  rgb*=.93+.12*grain(vec2(p.x+p.z,p.y)*5.);
+  vec2 panelUV=vec2(p.x+p.z,p.y);
+  rgb*=.93+.12*grain(panelUV*5.);
+  if(abs(normal.y)<.22&&distanceEye<22.&&p.y<3.25){
+   float streaks=grain(panelUV*vec2(29.,2.7));
+   float patinaMask=grain(panelUV*vec2(5.2,1.2));
+   float flake=grain(panelUV*97.);
+   float rust=smoothstep(.71,.95,.43*patinaMask+.39*streaks+.18*flake+.19*(1.-smoothstep(.0,.37,p.y)));
+   float shadow=1.-smoothstep(.03,.41,p.y+.13*(patinaMask-.5));
+   rgb*=.91+.119*streaks+.087*patinaMask-.29*shadow;
+   rgb=mix(rgb,vec3(.368,.218,.148),.53*rust);
+   rgb+=.041*(flake-.5)*(1.-smoothstep(.003,.028,fwidth(panelUV.x)));
+  }
  }
  float lit=transmission(p,normal);
  vec3 indirect=mix(vec3(.56,.632,.728),vec3(.72,.802,.919),max(normal.y,0.));
@@ -612,7 +664,7 @@ const garageList=/*GARAGES*/
 // height, colour, driveway position and leaf design. Occluded stretches are estimated.
 const survey=[
 [
- [-320,-303,'sheet','285641',1.82,-311,'split'],
+ [-320,-315,'sheet','442926',1.77],[-315,-303,'sheet','43231f',1.83,-311,'split'],
  [-303,-294.03,'sheet','482422',1.87],[-294.03,-281,'point','95603a',1.45,-291,'picket'],
  [-281,-257,'sheet','441e21',2.05,-264,'split'],
  [-257,-237.6,'wine','7a3a31',1.76,-247,'arch'],
@@ -692,6 +744,10 @@ function planks(a,l,r,h,c,mode){
   const back=a+.038*Math.sign(a)
   for(const t of [q-b,q+b])face([[a,.03,t],[back,.03,t],[back,H,t+drift],[a,H,t+drift]],tint.map(v=>v*.68))
   if(mode==='aged'&&i%3===0)for(let y of [h*.22,h*.78])bolt(a,y,q+drift*y/H,Math.sign(a),[.22,.19,.16],.012)
+  if(mode==='aged'&&i%7===1){
+   const z=q+drift
+   face([[a-.002*Math.sign(a),H,z-.014],[a-.002*Math.sign(a),H,z+.002],[a-.002*Math.sign(a),H-.16-.08*variation,z+.011]],tint.map(t=>t*.34))
+  }
   face([[a,H,q-b+drift],[a,H,q+b+drift],[back,H,q+b+drift],[back,H,q-b+drift]],tint)
  }
  for(let y of [h*.22,h*.78])box(a+Math.sign(a)*.058,y,(l+r)*.5,.094,.084,r-l,metal)
@@ -787,10 +843,14 @@ function flatPanel(a,l,r,h,c,mode){
    }
   }
   if(mode!=='brick'){
+   for(let y of [.29,h-.25])box(a+s*.039,y,m,.063,.074,r-l,c.map(t=>t*.53))
    for(let z=l+.12;z<r-.09;z+=1.098){
     const base=.042+.032*Math.sin(1.33*z)
-    blade(a-s*.008,z-.012,z+.012,base,h-.02,c.map(v=>v*.68))
-    for(let y of [.29,1.29])if(y<h-.07)bolt(a-s*.011,y,z,s,zinc,.012)
+    const cover=a-s*.029
+    face([[a,base,z-.03],[cover,base,z-.012],[cover,h-.02,z-.012],[a,h-.02,z-.03]],c.map(v=>v*.67))
+    blade(cover,z-.012,z+.012,base,h-.02,c.map(v=>v*.95))
+    face([[cover,base,z+.012],[a,base,z+.03],[a,h-.02,z+.03],[cover,h-.02,z+.012]],c.map(v=>v*1.1))
+    for(let y of [.29,1.29])if(y<h-.07)bolt(cover,y,z,s,zinc,.012)
    }
   }
   box(a,h,m,mode==='brick'?.25:.072,.048,r-l,c.map(v=>v*.72))
@@ -935,6 +995,15 @@ function gateLeaf({a,g,k,h,c,style,w}){
   return
  }
  if(style==='oxide'||style==='timber'||style==='slats'){
+  if(g===-101.86){
+   for(const t of [-1,1]){
+    const z=g+t*w*.25
+    for(const y of [.194,H-.173])box(a+s*.051,y,z,.077,.071,w*.5-.07,iron)
+    face([[a+s*.086,.2,z-t*.55],[a+s*.086,.28,z-t*.55],[a+s*.086,H-.16,z+t*.55],[a+s*.086,H-.24,z+t*.55]],iron)
+    roundPost(a+s*.087,g+t*.118,.05,.016,.495,zinc)
+    for(let y of [.122,.364])box(a+s*.076,y,g+t*.118,.077,.043,.1,iron)
+   }
+  }
   const brown=rgbHex(g===-117.37?'58403a':'513330')
   for(const t of [-1,1]){
    const q=g+t*w*.25,d=w*.5-.024,top=H-.033+t*.016
@@ -963,7 +1032,21 @@ function gateLeaf({a,g,k,h,c,style,w}){
       for(let n=2;n<points.length;n++)face([P(points[0]),P(points[n-1]),P(points[n])],c.map(v=>v*(1.09+.19*Math.sin(13*j))),9)
      }
     }
-   }else box(a,.042,q,.042,top-.042,d,brown.map(v=>v*(1+t*.035)))
+   }else {
+    const tone=brown.map(v=>v*(1+t*.035))
+    box(a,.042,q,.042,top-.042,d,tone)
+    for(let y of [.22,top-.24]){
+     for(let v of [.047,.19])bolt(tip-s*.033,y+.028,q+t*(d*.5-v),s,metal,.014)
+     box(tip-s*.027,y-.031,q+t*(d*.5-.11),.014,.028,.206,iron)
+    }
+    for(let j=0;j<6;j++){
+     let z=q+(j-2.5)*d*.157
+     blade(a-s*.023,z-.026,z+.016,.047,.061+.081*Math.sin(j+g)**2,rgbHex('684431'))
+    }
+    const a0=q-t*(d*.5-.082)
+    box(a-s*.052,.084,a0,.087,.067,.135,iron)
+    bolt(a-s*.098,.115,a0,s,metal,.016)
+   }
    for(let b of [q-d/2,q+d/2])box(front,.045,b,.054,top-.036,.045,rim)
    for(let y of [.065,top-.034,...(g===-117.37?[.84]:[])])box(front,y,q,.056,.046,d,rim)
    for(let y of [.22,top-.24]){
@@ -1187,8 +1270,8 @@ for(const [a,b,w,d,type] of [
  [16,-314,13,3,1],[32,-291,4,14,0],[22,-280,21,3.8,1],[15,-278,10,3.3,1],
  [31,-267,5.3,12,0],[19,-256,22,3.6,0],[17,-237.8,17,2.4,1],[28,-219,25,5.7,0],
  [18.1,-201,18,8.35,1],[26.5,-185,15,4,0],[33.5,-169,5,11,0],[29,-150,8,14,1],
- [14.9,-123,12,6,0],[36.83,-109.4,8.85,15.46,1],[29.21,-105,6.38,6.76,0],
- [23.88,-100.36,13.8,1.94,1],[12.41,-96.86,8,2.72,0],[34,-55,5.46,4.3,0],[28,-29,7,9,0],
+ [14.9,-123,12,6,0],[28.94,-106.14,4.27,8.57,0],[18.66,-101.25,16.98,2.93,0],
+ [12.41,-96.86,8,2.72,0],[34,-55,5.46,4.3,0],[28,-29,7,9,0],
  [21,15,23,3.1,1],[26,37,14,4.6,1],[29,65,6,13.4,0],[19,118,20,7.63,0],
  [32,182,7,7,1],[21,215.28,24,3.29,1],[28,250,3.1,12,0],[25,282.7,29,4.2,0],
  [-26,-309,30,18.4,0],[-23,-263.2,23,14.18,0],[-22.4,-150.2,11,17,1],[-32,-116,6.1,20,0],
@@ -1206,7 +1289,21 @@ for(const [k,q,w] of portals){
  yardPad(s*(edge+depth/2),q,depth,w*.889,gravel6,.038)
 }
 yardPad(9.4,-109.62,2.55,1.14,slab6,.041)
-yardPad(30.17,-115.69,8.49,1.13,gravel6,.037)
+// The right gate at 18 opens onto an unroofed strip along the side wall.
+yardPad(29.35,-115.69,6.46,1.13,gravel6,.037)
+for(let t of [-1,1]){
+ for(let j=0;j<13;j++){
+  const x=11.04+j*1.41,z=-101.85+t*.758+.038*j
+  yardPad(x,z,1.39,.403+.036*Math.sin(j),[.533,.497,.451],.044+.002*Math.cos(j+t))
+ }
+}
+for(let j=0;j<11;j++){
+ yardPad(26.74,-116.27+j*1.23,.963,1.192,[.534,.511,.472].map(t=>t+.029*Math.cos(j)),.054)
+}
+for(const [x,z,len] of [[11.01,-113.18,7.26],[11.68,-105.63,4.72],[25.96,-109.86,14.31]]){
+ yardPad(x,z,.56,len,[.406,.394,.364],.062)
+ for(let b=z-len/2+.63;b<z+len/2;b+=1.13)yardPad(x,b,.538,.014,iron,.066)
+}
 for(const [k,z,w] of garageList)yardPad((k?-10.68:8.38),z,.75,w*.87,slab6,.04)
 for(const {k,g,w} of gates){
  const a=k?-10.4:8.1,s=k?-1:1
@@ -1252,11 +1349,49 @@ for(const [x,z,w,d] of [[37,-263,7.4,2.85],[29.3,-158.3,5.91,2.55],[36,-24.4,7.6
   box(X,1.72,z,.06,.048,.87,metal)
  }
 }
+// Secondary roofs beyond the rear boundaries. Approximate outlines from the
+// outer 21 m of the Yandex strip. Visible roof colours, estimated wall heights.
+for(const [x,z,d,w,h,paint,metallic] of [
+ [53.35,-154.1,16.3,11.38,3.46,'917868','65534b'],[51.2,-141.47,13.2,4.35,2.38,'826756','b4b1ac'],
+ [60.2,-128.8,6.03,13.4,2.7,'867260','b8b5ae'],[52.79,-129.3,9.3,9.7,3.26,'624b3a','726456'],
+ [46.02,-131.4,3.93,6.32,2.24,'8e7563','aaa9a1'],[60.34,-97.42,6.88,16.36,3.21,'907962','b1afaa'],
+ [53.44,-95.48,3.91,12.41,2.65,'785b4d','504a48'],[47.24,-92.89,5.64,13.54,2.74,'816a55','89877e'],
+ [60.13,-54.4,6.43,6.07,2.94,'795d48','6c6361'],
+ [-49.9,-157.84,10.96,4.37,2.64,'786051','bcb6af'],[-59.47,-151.82,5.98,9.55,3.3,'9a7958','73665d'],
+ [-55.73,-142.87,8.06,5.18,2.54,'704e3c','907566'],[-52.6,-133.7,10.2,7.58,2.65,'907966','72645d'],
+ [-47.48,-123.9,5.4,5.3,2.4,'98745e','938e84'],[-47.7,-112.39,4.21,14.18,2.46,'917a67','b4b3ad'],
+ [-59.36,-108.14,8.48,9.2,3.64,'96775d','858889'],[-56.22,-88.96,9.96,13.85,3.2,'675044','736962']
+]){
+ const r=rgbHex(metallic),wallColor=rgbHex(paint),side=Math.sign(x),a=x-d*.5-.24,b=x+d*.5+.24,l=z-w*.5-.22,u=z+w*.5+.22,peak=h+Math.min(2.6,.184*d)
+ box(x,0,z,d,h,w,wallColor)
+ for(let t of [a,b]){
+  face([[t,h,l],[x,peak,l],[x,peak,u],[t,h,u]],r,3)
+  for(let q of [l,u])face([[t,h,q],[x,peak,q],[x,h,q]],wallColor,9)
+ }
+ box(x,peak-.033,z,.152,.093,w+.51,metal)
+ const near=x-side*d*.5
+ for(let j=0;j<Math.floor(w/3.2);j++){
+  const q=z+(j-(Math.floor(w/3.2)-1)*.5)*3.2
+  blade(near-side*.024,q-.71,q+.71,.91,2.12,cement)
+  blade(near-side*.039,q-.64,q+.64,.97,2.06,metal,10)
+  box(near-side*.047,.99,q,.055,1.08,.054,cement)
+ }
+}
+// Broken woodland skyline outside the imagery. Never block the cross streets.
+const distantCrowns=[]
+for(const side of [-1,1])for(let i=0;i<165;i++){
+ let z=-313+i*3.77+1.61*Math.sin(i*1.828+side)
+ if(Math.abs(z+74)<15||Math.abs(z-46)<15)continue
+ const x=side*(74+19*Math.sin(i*1.94+side)**2+15*Math.cos(i*.151)**2)
+ distantCrowns.push([x,z,6.3+7.82*Math.sin(i*1.42+side)**2+3.03*Math.sin(i*.22)])
+}
 // Crown positions, not individual surveyed trees.
 for(const [x,z,h] of [
+ ...distantCrowns,[47,-120.57,5.13],[51.8,-119.34,6.66],[57.33,-116.52,4.21],[46.9,-101.25,4.81],
+ [-52.48,-99.13,5.6],[-54.52,-100.88,6.92],[-51.23,-128.5,4.52],[45,-135.3,3.49],
  [41.6,-317.8,5.2],[32,-301,3.7],[31,-282,6],[31,-265,4.1],[33,-255,4.2],[32,-230,6.4],
  [31,-213,5.3],[27,-207,4.5],[28,-184,6.6],[15,-181,5.44],[34,-166,3.8],[36,-137,4],
- [29,-118,4.2],[30,-102.3,4.3],[29.63,-92.24,4.7],[29,-81,5.6],[35,-68,4.7],[35.8,-49.4,3.4],
+ [29,-118,4.2],[29.63,-92.24,4.7],[29,-81,5.6],[35,-68,4.7],[35.8,-49.4,3.4],
  [26,-40,4],[28,-22.3,5.4],[32,-4,4],[32.44,14.9,6.5],[33,41,4.8],[30,55,3.2],[26,73,3],
  [33,86,4.8],[31,100,4],[34,105,6],[27,136.9,3],[36,159,5],[30,173,3.75],[31,203,4.6],
  [28,216,3.4],[30,235,5.5],[31,249,3.07],[33,257,4],[29,278,3.6],
@@ -1326,9 +1461,9 @@ for(let s of [1,-1]){
 for(let b of [-1,1]){face([[-400,-40,b*400],[400,-40,b*400],[400,400,b*400],[-400,400,b*400]],white,5);face([[b*400,-40,-400],[b*400,-40,400],[b*400,400,400],[b*400,400,-400]],white,5)}
 face([[-400,400,-400],[400,400,-400],[400,400,400],[-400,400,400]],white,5)
 // Leaf clusters around visible trees and hedges.
-for(let [a,b,h] of [[10.56,-51.03,4.52],[9.46,-57.12,3.8],[9.33,-68.41,5.75],[10.23,-79.64,5.65],[-10.88,-86.34,6.33],[-11.65,-67.31,3.71],[-9.05,179.1,2.7],[-8.75,177.1,2.08],[7.38,64.5,1.41],[7.53,56.31,1.09],[-16.33,309.92,1.58],[-17.01,309.77,1.15],[-15.72,309.75,.79],[-18.6,342,10],[-24,340,9],[-8.41,349,12],[10.28,342,11],[14.12,347,10],[-10.08,-81.69,5.25],[-10.1,-84,3.8],[7.19,-271.1,6.18],[7.25,-269,7.11],[9.78,-269,8],[7.22,-174.36,2.52],[7.13,-171.79,2.73],[7.23,-45.68,3.54],[7.32,-65.91,3.13],[7.11,101.99,3.02],[7.19,261.19,3.12],[-9.18,169.1,3.22],[-9.08,228.37,3.13],[-9.13,9.78,3.98],[10,-173,5],[9.85,-156.48,2.77],[10.61,-81.36,5.1],[9,-66,7],[10,9,8],[10,40,4],[10,105,6],[9,115,4],[10,238.7,2.28],[10,262,4],[-12,-147,4],[-12.36,-121.35,5.63],[-11.46,-118.22,5.95],[-12.37,-116.6,6.17],[-13.3,-112.2,6.65],[-13,-114.95,5.76],[-13.65,-123.04,4.23],[-12,-92,5],[-11.3,-102.1,5.4],[-13,-69,5],[-12,-37,4],[-13,-10.65,5.25],[-13,11,8],[-12,73,4],[-13,175,4],[-13,245,4],[-17,318,10],[16,317,10],[23,320,12],[-24,320,12]]){
+for(let [a,b,h] of [[10.56,-51.03,4.52],[9.46,-57.12,3.8],[9.33,-68.41,5.75],[10.23,-79.64,5.65],[-10.88,-86.34,6.33],[-11.65,-67.31,3.71],[-9.05,179.1,2.7],[-8.75,177.1,2.08],[7.38,64.5,1.41],[7.53,56.31,1.09],[-16.33,309.92,1.58],[-17.01,309.77,1.15],[-15.72,309.75,.79],[-18.6,342,10],[-24,340,9],[-8.41,349,12],[10.28,342,11],[14.12,347,10],[-10.08,-81.69,5.25],[-10.1,-84,3.8],[7.19,-271.1,6.18],[7.25,-269,7.11],[9.78,-269,8],[7.22,-174.36,2.52],[7.13,-171.79,2.73],[7.23,-45.68,3.54],[7.32,-65.91,3.13],[7.11,101.99,3.02],[7.19,261.19,3.12],[-9.18,169.1,3.22],[-9.08,228.37,3.13],[-9.13,9.78,3.98],[10,-173,5],[9.85,-156.48,2.77],[10.61,-81.36,5.1],[9,-66,7],[9.56,8.78,8.23],[10,40,4],[10,105,6],[9,115,4],[10,238.7,2.28],[10,262,4],[-12,-147,4],[-12.36,-121.35,4.53],[-11.46,-118.22,5.35],[-12.37,-116.6,5.37],[-13.3,-112.2,5.96],[-13,-114.95,5.16],[-13.65,-123.04,3.63],[-12,-92,5],[-11.3,-102.1,5.4],[-11.53,-89.2,4.31],[-11.39,-87.66,4.49],[-12.52,-85.91,3.8],[-13,-69,5],[-12,-37,4],[-13,-10.65,5.25],[-13,11,8],[-12,73,4],[-13,175,4],[-13,245,4],[-17,318,10],[16,317,10],[23,320,12],[-24,320,12]]){
  box(a,0,b,.18,h*.76,.18,[.29,.24,.18]);posts.push([a,b])
- if(b===9||b===-269||b===73){
+ if(b===8.78||b===-269||b===73){
   roundPost(a,b,.05,.156,h*.63,[.716,.683,.597])
   for(let i=0;i<24;i++){
    const Y=.17+i*h*.023
@@ -1350,6 +1485,21 @@ for(let [a,b,h] of [[10.56,-51.03,4.52],[9.46,-57.12,3.8],[9.33,-68.41,5.75],[10
 {
  const wood=[.157,.092,.078],siding=[.69,.58,.41],roof=[.285,.204,.188]
  const a=11.3,l=-117.4,r=-108.3,end=-102.1,b=25.55
+ // Short grass follows the board line, leaving the gate and the concrete patch clear.
+ for(let j=0;j<720;j++){
+  const q=-116.56+13.3*((.61803398875*j)%1),x=7.97-.76*Math.sin(j*4.183)**2
+  if(q> -110.19&&q< -108.71)continue
+  const y=level(x,q),h=.053+.16*Math.sin(q*2.7)**2+.066*Math.sin(j)**2
+  for(let u of [-1,1]){
+   const k=.061*Math.cos(j+u),v=.065*Math.sin(j+u)
+   face([[x-.012,y,q],[x+.013,y,q+.014],[x+k,y+h,q+v]],j%6?[.259,.338,.095]:[.535,.466,.206])
+  }
+ }
+ for(let j=0;j<188;j++){
+  const q=-117.69+17.61*((j*.61803398875)%1),x=32.49-(q> -107.85&&q< -101.89?2.06:0)-.12*Math.sin(j)**2
+  if(Math.abs(q+113.77)<.87||Math.abs(q+105.95)<.87)continue
+  face([[x-.027,.013,q],[x+.016,.012,q+.035],[x-.15,.125+.123*Math.sin(j)**2,q+.08*Math.cos(j)]],[.278,.316,.131])
+ }
  for(let z=-116.6;z< -103.23;z+=.156){
   if(z> -110.074&&z< -108.805)continue
   const tone=wood.map(t=>t*(1.38+.17*Math.sin(z*26))),h=1.79+.012*Math.sin(z*21)+.095*smooth((z+109)/5)
@@ -1504,7 +1654,12 @@ for(let [a,b] of [[-8.51,-82.31],[6.96,100.6]]){
  box(a-dir*.16,1.32,b,.54,.055,.06,metal);box(a-dir*.4,1.32,b,.18,.06,.085,blue)
  roundPost(a-dir*.35,b,.66,.041,.117,metal)
 }
-for(let [a,b,h] of [[7.64,-115.3,.91],[7.38,238.7,1.92],[7.44,240.3,2.1],[7.48,242,1.86],[7.4,243.5,1.89],[7.36,245,2.13],[7.45,-174,1.76],[7.42,-171.3,1.99],[-9.65,176.8,2],[-9.58,178.5,1.81],[7.24,-106.98,1.69],[7.31,-105.93,1.08],[7.24,-104.65,.91],[7.33,-103.77,.77],[7.15,-131,1.38],[7,-228,1.52],[7.1,-226,1.24],[7.25,-225.83,1.2],[7.15,-220,1.52],[7.29,189.16,1.04],[7.24,190.24,1.13],[-9.65,186,.81],[-9.3,190,.73],[7.14,234.94,1.15],[7.2,236,1.7],[7.2,237.8,1.63],[7,-172,1.61],[-9,-101,1.59],[-9,-97,1.32],[7,-155,1.4],[7,38,1.3],[7,114.56,1.53],[-9,201,1.72],[7,261,1.69]]){
+for(let [a,b,h] of [[7.64,-115.3,.91],[7.38,-114.41,1.14],[7.54,-116.33,1.28],[7.42,-105.19,1.31],[7.46,-103.86,1.18],
+ [7.3,245.69,2.14],[7.26,246.77,2.23],[7.41,247.86,2.18],[7.22,248.95,1.99],
+ [7.27,-159.91,1.68],[7.36,-158.62,1.69],[7.33,-156.03,1.36],[7.43,-154.81,1.14],
+ [-9.58,168.35,1.76],[-9.67,167.29,1.83],[-9.73,165.97,1.57],
+ [-10.49,-87.62,2.18],[-10.67,-85.67,2.33],[-10.81,-90.46,2.12],
+ [-11.23,-115.65,2.28],[-11.48,-113.56,2.78],[-11.23,-117.74,2.54],[-11.71,-119.27,2.51],[7.38,238.7,1.92],[7.44,240.3,2.1],[7.48,242,1.86],[7.4,243.5,1.89],[7.36,245,2.13],[7.45,-174,1.76],[7.42,-171.3,1.99],[-9.65,176.8,2],[-9.58,178.5,1.81],[7.24,-106.98,1.69],[7.31,-105.93,1.08],[7.24,-104.65,.91],[7.33,-103.77,.77],[7.15,-131,1.38],[7,-228,1.52],[7.1,-226,1.24],[7.25,-225.83,1.2],[7.15,-220,1.52],[7.29,189.16,1.04],[7.24,190.24,1.13],[-9.65,186,.81],[-9.3,190,.73],[7.14,234.94,1.15],[7.2,236,1.7],[7.2,237.8,1.63],[7,-172,1.61],[-9,-101,1.59],[-9,-97,1.32],[7,-155,1.4],[7,38,1.3],[7,114.56,1.53],[-9,201,1.72],[7,261,1.69]]){
  if(gates.some(o=>Math.sign(o.a)===Math.sign(a)&&Math.abs(o.g-b)<o.w/2+.24)||portals.some(([k,q,w])=>(k?-1:1)===Math.sign(a)&&Math.abs(q-b)<w*.5+.26))continue
  for(let j=0;j<7;j++){
   const dx=.34*Math.sin(j*2.4),dz=.37*Math.cos(j*2.4)
@@ -1716,8 +1871,8 @@ for(const z of [-155.23,-140.89])wall(8.1,z,8.86,z,1.62,metal)
   [-9,-332,-1,9.3,3.22,11,'724536','713233','barn'],[9.7,-333,-1,9.45,3.32,12,'865a45','463636','barn'],
   [22,-336,-1,9.5,3.34,11,'a47355','733d33','gable'],[37,-332,-1,11,3.14,9,'684230','65443d','barn'],
   [55,-334,-1,9.8,3.75,9,'936755','31443e','gable'],[-24,-334,-1,11,3.54,10,'815641','6f3334','gable'],
-  [-42,-337,-1,10.36,3.16,11,'ac8452','386e5b','gable'],[13,-318,1,6.6,3.19,7,'dbcea9','677366','flat'],
-  [31,-314,1,9.6,3.47,8,'d5b987','526546','hip'],[48,-317,1,11,3.3,12,'866652','305647','gable'],
+  [-42,-337,-1,10.36,3.16,11,'ac8452','386e5b','gable'],
+  [48,-317,1,11,3.3,12,'866652','305647','gable'],
   [-32,-316,1,11,4.76,9,'a5947b','4a7855','gable'],
   [-52,-318,1,10,3.6,10,'604331','81614a','barn'],[-8.8,-360,-1,9.8,3.4,8,'864c32','595148','gable'],
   [8.4,-358,-1,10.1,3.5,10,'c8ac85','514535','barn'],[0,-382,-1,13,4.6,12,'94624b','5b5744','gable'],
@@ -2172,7 +2327,7 @@ void main(){
  }
  c+=halo*(night?.124:sunset?.046:.029)*(1.-c*.61);
  float y=luma(c);
- c=mix(vec3(y),c,night?1.06:1.088);
+ c=mix(vec3(y),c,night?1.04:sunset?1.043:.94);
  c+=vec3(.007,.017,.031)*(1.-smoothstep(.056,.36,y));
  c+=.128*c*(1.-c)*(2.*c-.83);
  vec2 p=uv*2.-1.;
@@ -2223,7 +2378,7 @@ function streetDraw(){
  G.uniform2f(sceneLoc('resolution'),W,H)
  G.uniform1i(sceneLoc('reflection'),5)
  G.uniform2f(sceneLoc('lens'),sy/ratio,sy)
- const height=raised?22:1.69+walkingHeight(x,z)
+ const height=raised?flightHeight:1.69+walkingHeight(x,z)
  function renderTo(view,mirror){
   G.bindFramebuffer(G.FRAMEBUFFER,view.target)
   G.viewport(0,0,view.w,view.h)
@@ -2248,7 +2403,7 @@ function streetDraw(){
  G.uniform2f(uniform(finish,'climate'),season,hour)
  G.drawArrays(G.TRIANGLES,0,3)
  const score=([,a,b])=>Math.abs((b-z)*Math.cos(yaw)-(a-x)*Math.sin(yaw))+.2*Math.hypot(a-x,b-z)+(((a-x)*Math.cos(yaw)+(b-z)*Math.sin(yaw))<0?75:0)
- const home=doors.reduce((a,b)=>score(a)<score(b)?a:b)
+ const home=raised&&z>-119&&z< -99&&x>10?doors.find(v=>v[0]==='18'):doors.reduce((a,b)=>score(a)<score(b)?a:b)
  const atStop=Math.hypot(x-7.21,z-337.27)<6.5||Math.hypot(x-34.85,z-316.76)<6.5
  $('title').textContent=atStop?'Остановка «Телецентр»':'Юности, '+home[0]
  $('pin').textContent=Math.round(clamp(z+325,0,651))+(raised?' м · вид сверху':' м по улице · 3D')
