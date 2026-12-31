@@ -144,6 +144,7 @@ function updatePlayers(dt,now){
  simulate(hero,dt)
  if(split){
   const key=k=>keys[k]||0
+  secondPitch=clamp(secondPitch+dt*(key("PageUp")-key("PageDown")),-1.2,1.2)
   mate.yaw+=dt*2.15*(key('ArrowRight')-key('ArrowLeft'))
   mate.speed=mate.down?0:(key('ArrowUp')-key('ArrowDown'))*(key('ShiftRight')?5.4:1.75)
   const X=mate.x+dt*mate.speed*Math.cos(mate.yaw),Z=mate.z+dt*mate.speed*Math.sin(mate.yaw)
@@ -165,9 +166,11 @@ function syncPeer(now,dt){
  if(sending||now-lastSend<50)return
  sending=true;lastSend=now
  const packet={x,z,yaw,down:hero.down,joints:hero.joints}
+ if(lastLaunch)packet.shot=lastLaunch
  fetch('state',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({id:clientId,packet})})
  .then(r=>r.ok?r.json():Promise.reject()).then(reply=>{
   if(!remote&&reply.peer&&Math.hypot(x-reply.peer.x,z-reply.peer.z)<.35&&reply.slot===1&&streetFree(x,z+1.5))z+=1.5
+  if(reply.peer?.shot)receiveLaunch(reply.slot,reply.peer.shot)
   slot=reply.slot;peer=reply.peer;remote=!!peer
   $('credits').textContent=remote?'Друг в игре · '+Math.round(Math.hypot(x-peer.x,z-peer.z))+' м':'Ждём друга в локальной сети'
  }).catch(()=>{remote=false;peer=null;$('credits').textContent='Нет связи или оба места заняты'}).finally(()=>sending=false)

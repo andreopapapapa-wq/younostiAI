@@ -32,6 +32,10 @@ p{line-height:1.47;margin:10px 0 19px;text-shadow:0 1px 4px #000}
 @media(max-width:800px){#axis,#speed,#source,#yard,#where,#back{min-width:0;padding:8px 6px;font-size:12px}#buttons{gap:4px;max-width:calc(100vw - 175px);flex-wrap:wrap;justify-content:end}#place{max-width:155px}#where{width:64px}}
 #buttons{flex-wrap:wrap;justify-content:flex-end}
 @media(max-width:980px){#buttons{max-width:calc(100vw - 202px);gap:4px}#buttons>*{font-size:12px;padding:8px;min-width:0}#where{max-width:86px}#place{padding:7px}#title{font-size:15px}}
+#aim{pointer-events:none;position:fixed;inset:0;display:none}
+body.play:not(.clean) #aim:not([hidden]){display:block}
+#aim:before,#aim.dual:after{content:'';position:absolute;left:50%;top:50%;width:4px;height:4px;transform:translate(-50%,-50%);background:#fffefa;border-radius:50%;box-shadow:0 0 2px 1px #262526a8}
+#aim.dual:before{left:25%}#aim.dual:after{left:75%}
 </style>
 <canvas id="view"></canvas><canvas id="overhead" hidden></canvas>
 <div id="hud"><div id="place"><small id="label">БРАТСК　 /　 3D</small><div id="title"></div><div id="pin"></div></div>
@@ -44,7 +48,7 @@ p{line-height:1.47;margin:10px 0 19px;text-shadow:0 1px 4px #000}
 <p id="mobile">Двигайся джойстиком слева. Проведи пальцем справа, чтобы осмотреться. Два пальца — зум. «Фото» — панорама с ближайшей точки. Шаг возвращает в 3D. «Дворы» — вид сверху, ⇄ меняет снимок.</p>
 <button id="enter" disabled>Открываю улицу…</button></div></div>
 <div id="turn">Поверни телефон горизонтально</div>
-<script>
+<div id="aim"></div><script>
 'use strict'
 const compact=false
 const offline=false
@@ -71,7 +75,7 @@ all.push([314,0,'Переход у Янгеля',1.779],[-321,0,'Перекрё�
 const patchStop=all.push([-109.46,2.52,'Тротуар у № 18'])-1
 for(const [n,a,b] of sites)all.push([b,-Math.sign(a)*2.5,'Участок № '+n,a>0?0:PI])
 const streetDetails=all.length
-all.push([-84.4,-3.85,'Колонка под деревом',3.38,-.24],[-109.4,4,'Настил у калитки № 18',0,-.43],
+all.push([-148,0,'Гараж у № 22',0,.17],[-131.45,-1,'Зелёная крыша № 20',0,.18],[11.54,2.35,'Лавка под берёзой',0,-.08],[129.4,1.3,'Вдоль Юности',-1.42,-.036],[-84.4,-3.85,'Колонка под деревом',3.38,-.24],[-109.4,4,'Настил у калитки № 18',0,-.43],
  [-15,2,'Плиты у № 16Г',0,-.32],[39.6,1.45,'Бордюр у проезда',.59,-.34],
  [129,-.38,'Выбоины на дороге',-1.44,-.34],[-196,1.65,'Люк у обочины',0,-.54])
 let section
@@ -127,7 +131,7 @@ let currentPhoto=null,photoTex=null
 function bind(unit,t){G.activeTexture(G.TEXTURE0+unit);G.bindTexture(G.TEXTURE_2D,t)}
 // Orthophoto strips are aligned with the street, six pixels per metre.
 const layers=offline?[["План",assets["plan.jpeg"]]]:[["Google", "90.jpeg"], ["Esri", "91.jpeg"], ["Яндекс", "92.jpeg"]], overhead=$('overhead'), ctx=overhead.getContext('2d')
-let yard=false,raised=false,elevation=-.788, layer=offline?0:2, streetZoom=1, mapZoom=1
+let garageView=false,yard=false,raised=false,elevation=-.788, layer=offline?0:2, streetZoom=1, mapZoom=1
 const aerial=layers.map(([label,src])=>{
  const photo=new Image()
  photo.onload=()=>dirty=true
@@ -137,7 +141,7 @@ const aerial=layers.map(([label,src])=>{
 })
 if(offline){
  $('mode').textContent='Сверху'
- $('credits').textContent='3D-реконструкция · Юности XI'
+ $('credits').textContent='3D-реконструкция · Юности XII'
  $('desktop').innerHTML='WASD — шаг, мышь или стрелки — обзор, Shift — бег.<br>V — обзор дворов в 3D, E — план с номерами домов.<br>1 — дом № 18, 2 — перекрёстки, 3 — вдоль улицы, Esc — пауза.'
  $('mobile').textContent='Левый джойстик — шаг. Проведи пальцем справа, чтобы осмотреться. «Сверху» открывает объёмный вид дворов, «Дворы» — план улицы.'
 }
@@ -152,6 +156,7 @@ function footprint(X,Z){
  })
 }
 function switchView(){
+ garageView=false
  yard=!yard
  if(yard&&!streetFree(x,z))x=Math.sign(x)*5
  if(yard){
@@ -166,7 +171,7 @@ function switchView(){
  $('yard').textContent=yard?'На улицу':'Дворы'
  $('source').hidden=offline||!yard
  $('label').textContent=yard?(offline?'БРАТСК / ПЛАН':'БРАТСК　 /　 СПУТНИК'):solid?'БРАТСК / 3D':'БРАТСК　 /　 360°'
- $('credits').textContent=offline?'3D-реконструкция · Юности XI':'Панорамы © Яндекс'
+ $('credits').textContent=offline?'3D-реконструкция · Юности XII':'Панорамы © Яндекс'
  dirty=true
 }
 function changeLayer(){
@@ -212,18 +217,21 @@ function drawYard(){
  $('title').textContent='Рядом с № '+nearest[0]
  $('pin').textContent=name+'　·　'+Math.round(Math.abs(x))+' м от оси улицы'
  $('source').textContent=name+' ⇄'
- $('credits').textContent=offline?'План по модели · Юности XI':'Снимок © '+name+'　·　Север на 4° левее вертикали'
+ $('credits').textContent=offline?'План по модели · Юности XII':'Снимок © '+name+'　·　Север на 4° левее вертикали'
  $('point').style.left=((z+325)/651*100)+'%'
  dirty=false
 }
 
 /*MODEL*/
 if(!touch){
- $('desktop').innerHTML='WASD — шаг, Shift — бег, мышь — обзор, G — упасть или встать, B — свет и погода.<br>'+
- (network?'Игра по сети · откройте одну ссылку на двух ПК. T — к другу.':'P — второй игрок на этом ПК. Стрелки — ход и поворот, правый Shift — бег, L — падение, T — позвать к себе.')+
- '<br>E — план, V — '+(offline?'вид сверху':'фото')+', 1 — дом № 18, F — полный экран, Esc — меню.'
+ $('desktop').innerHTML='WASD — шаг, Shift — бег, мышь — обзор, G — падение, B — свет. ЛКМ или K — бросить камень.<br>'+
+ (network?'Игра по сети · откройте одну ссылку на двух ПК. T — к другу.':'P — второй игрок на этом ПК. Стрелки — ход и поворот, правый Shift — бег, L — падение, O — камень, Page Up/Down — прицел.')+
+ '<br>J — гараж за № 18, E — план, V — '+(offline?'вид сверху':'фото')+', 1 — дом № 18, F — полный экран, Esc — меню.'
 }
 function draw(){
+ $('aim').hidden=yard||raised||!solid
+ $('aim').className=split?'dual':''
+
  if(raised)return streetDraw()
  if(yard)return drawYard()
  if(solid)return streetDraw()
@@ -258,6 +266,7 @@ function axis(){
 }
 $('axis').onclick=axis
 function jump(i){
+ garageView=false
  if(!all[i])return
  hero.down=false
  goToPlace(i)
@@ -287,7 +296,7 @@ function pause(){
 }
 function play(){
  if(!ready)return
- active=true;document.body.classList.add('play');dirty=true
+ enableEffects();active=true;document.body.classList.add('play');dirty=true
  if(!touch)try{canvas.requestPointerLock?.()?.catch(()=>{})}catch{}
 }
 const points=new Map()
@@ -300,7 +309,7 @@ function stickMove(e){
 $('joy').onpointerdown=e=>{if(stick===null){stick=e.pointerId;$('joy').setPointerCapture(stick);stickMove(e)}}
 $('joy').onpointermove=e=>{if(stick===e.pointerId)stickMove(e)}
 $('joy').onlostpointercapture=$('joy').onpointerup=$('joy').onpointercancel=e=>{if(stick===e.pointerId){stick=null;sx=sy=0;$('nub').style.transform='none'}}
-canvas.onpointerdown=e=>{if(!active||document.pointerLockElement)return;canvas.setPointerCapture(e.pointerId);points.set(e.pointerId,[e.clientX,e.clientY])}
+canvas.onpointerdown=e=>{if(active&&document.pointerLockElement===canvas&&e.button===0){launch(hero);return}if(!active||document.pointerLockElement)return;canvas.setPointerCapture(e.pointerId);points.set(e.pointerId,[e.clientX,e.clientY])}
 canvas.onpointermove=e=>{
  if(!active)return
  if(document.pointerLockElement){look(e.movementX,e.movementY);return}
@@ -322,16 +331,19 @@ onkeydown=e=>{
  if(e.repeat)return
  if(e.target.tagName==='SELECT')return; if(!active){if(e.code==='Enter'||e.code==='Space'){e.preventDefault();play()}return}
  keys[e.code]=1
+ if(e.code==='KeyK')launch(hero)
+ if(e.code==='KeyO'&&split)launch(mate)
+ if(['PageUp','PageDown'].includes(e.code))e.preventDefault?.()
  if(e.code==='Escape')pause()
  if(e.code==='KeyP'&&!network){
   split=!split
   if(split){if(yard)switchView();if(!solid)toggleMode();regroup()}
-  $('credits').textContent=split?'Синий · WASD / G    |    Рыжий · стрелки / L':'Юности XI'
+  $('credits').textContent=split?'Синий · WASD / G    |    Рыжий · стрелки / L':'Юности XII'
   dirty=true
  }
  if(e.code==='KeyB'){
-  weatherMode=(weatherMode+1)%3;sunZ=Infinity;dirty=true
-  $('label').textContent=['БРАТСК / ДЕНЬ','БРАТСК / ЗАКАТ','БРАТСК / ПОСЛЕ ДОЖДЯ'][weatherMode]
+  weatherMode=(weatherMode+1)%4;sunZ=Infinity;dirty=true
+  $('label').textContent=['БРАТСК / ДЕНЬ','БРАТСК / ЗАКАТ','БРАТСК / ПОСЛЕ ДОЖДЯ','БРАТСК / ЛЕТНИЙ ВЕЧЕР'][weatherMode]
  }
  if(e.code==='KeyG'&&solid&&!yard){fall(hero);x=hero.x;z=hero.z;dirty=true}
  if(e.code==='KeyL'&&split&&solid&&!yard){fall(mate);dirty=true}
@@ -340,10 +352,18 @@ onkeydown=e=>{
   if(remote)for(const d of [1.5,-1.5,1,-1])if(streetFree(mate.x,mate.z+d)){hero.down=false;x=mate.x;z=mate.z+d;yaw=mate.yaw;break}
   dirty=true
  }
- if(e.code==='KeyV')toggleMode()
+ if(e.code==='KeyJ'){
+  if(garageView){switchView();jump(0);return}
+  jump(0);x=3;z=-109.5;yaw=0;elevation=-.611
+  if(!yard)switchView()
+  if(!raised)toggleMode()
+  garageView=true;elevation=-.61;yaw=-.64
+  dirty=true
+ }
+ if(e.code==='KeyV'){garageView=false;toggleMode()}
  if(e.code==='KeyE')switchView()
  if(e.code==='KeyQ')changeLayer()
- if(e.code==='Digit1')jump(0)
+ if(e.code==='Digit1'){if(yard)switchView();jump(0)}
  if(e.code==='Digit3')axis()
  if(e.code==='Digit2')jump(1+cycle++%4)
  if(e.code==='KeyH')document.body.classList.toggle('clean')
@@ -370,7 +390,7 @@ function frame(now){
   }
  }
  if(active){
-  updatePlayers(dt,now)
+  updatePlayers(dt,now);advanceImpacts(dt)
   if(!compact&&solid&&(!yard||raised)&&now-clockTime*1000>=32){clockTime=now/1000;dirty=true}
  }
  if(dirty)draw()

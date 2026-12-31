@@ -47,7 +47,7 @@ def bake(dest,packed,nodes):
     paint([(11,-117),(4.8,-109),(7,-98),(11,-101)],169)
     for l,end in [(-319,-79),(-69,41),(51,310)]:
         paint([(8.1,l),(6.42,l+1.15),(6.42,end+1.15),(8.1,end)],164)
-    for z in [-320,-291,-266,-235,-197,-168,-139,-113.25,-77,-48,-19.44,11,41.72,76,108,140,170,201,229,263,296,319]:
+    for z in [-320,-291,-266,-235,-197,-168,-139,-113.25,-77,-48,-19.44,18.19,41.72,76,105.6,140,170,201,229,263,296,319]:
         x=6.65+.28*math.sin(z)
         paint([(x,z-.14),(x,z+.14),(x-7.3,z+5.13),(x-7.3,z+4.85)],161)
     for x,z,h in [(-9.52,-86.73,8.4),(7,38.85,7.6),(10,-269,8),(10,-173,5),(9,-149,3),(10,-94,4),(9,-66,7),(10,9,8),(10,40,4),(10,105,6),(9,115,4),(10,235,5),(10,262,4)]:
@@ -114,4 +114,19 @@ def bake(dest,packed,nodes):
         pixels[:,192:320]+=detail/np.maximum(weight,1)
         tile=Image.fromarray(np.clip(pixels,0,255).astype('uint8'))
         wear.paste(tile,(512*strip,0))
-    Image.merge("RGB",(shade,wear,wear)).save(dest/'95.jpeg',quality=95,subsampling=0)
+    # Ambient contact shadows separate from the moving sun. Blue channel.
+    contact=Image.new("L",shade.size,255)
+    pen=ImageDraw.Draw(contact)
+    for strip in range(4):
+        def spot(x,z,rx,rz,value):
+            a,b=xy(x-rx,z-rz);c,d=xy(x+rx,z+rz)
+            pen.ellipse([a,b,c,d],fill=value)
+        for x,z in [(6.85,10.89),(7,38.85),(-9.52,-86.73),(-7.28,-10.65),(7.2,-85.86),(7.2,-79.61),(7.4,-105),(7.48,242),(7.45,127.6),(-8.16,-85.55)]:
+            spot(x,z,.92,1.17,161)
+            spot(x,z,.31,.39,77)
+        for x in [8.1,-10.4]:
+            for a,b in [(-319,-78.3),(-69.3,41.8),(50.3,316)]:
+                pen.line([xy(x,a),xy(x,b)],fill=74,width=13)
+        pen.line([xy(7.4,10),xy(7.4,13.2)],fill=61,width=13)
+    contact=Image.blend(contact.filter(ImageFilter.GaussianBlur(2.7)),contact.filter(ImageFilter.GaussianBlur(14)),.56)
+    Image.merge("RGB",(shade,wear,contact)).save(dest/'95.jpeg',quality=95,subsampling=0)

@@ -59,7 +59,7 @@ console.log('48 spawns, walk and stop OK')
 for(let i=patchStop+1;i<all.length;i++){jump(i);if(!streetFree(x,z))throw Error('site')}
 for(let i=streetDetails;i<all.length;i++){
  jump(i);draw()
- if(!streetFree(x,z)||pitch>=0)throw Error('street detail '+i)
+ if(!streetFree(x,z)||pitch!==all[i][4])throw Error('street detail '+i)
 }
 for(let z=-316;z<=315;z+=.2){
  const [l,r,h]=walkSection(z)
@@ -92,5 +92,35 @@ draw();press('KeyL');press('KeyG')
 if(hero.down||mate.down||!streetFree(x,z))throw Error('recovery')
 press('KeyT');press('KeyP')
 if(split||[hero,mate].some(a=>cameraFor(a)[0]!==a.x||cameraFor(a)[2]!==a.z))throw Error('camera')
-console.log('Two players, fall, recovery and 4 extra sites OK')
+console.log('Two players, fall and recovery OK')
+press('KeyJ');if(!raised||!yard)throw Error('rear garage view')
+press('Digit1');if(yard||raised)throw Error('return to street')
+jump(0)
+if(weatherMode!==3)throw Error('summer')
+for(let i=0;i<4;i++){press('KeyB');draw()}
+if(weatherMode!==3)throw Error('light cycle')
+for(const [a,b] of parked)if(streetFree(a,b)||!streetFree(5.1,b))throw Error('parked car')
+const sounds=[]
+soundContext={state:'running',currentTime:0,sampleRate:44100,destination:{},
+ createBuffer:(n,size,sr)=>{const a=new Float32Array(size);sounds.push(a);return {getChannelData:()=>a}},
+ createBufferSource:()=>({connect(){},start(){}}),createGain:()=>({gain:{},connect(){}}),
+ createStereoPanner:()=>({pan:{},connect(){}})}
+function trial(A,B,Y,Z,X){
+ x=A;z=B;hero.x=A;hero.z=B;hero.down=false
+ yaw=hero.yaw=Math.atan2(Z-B,X-A)
+ pitch=Math.atan2(Y-cameraFor(hero)[1],Math.hypot(X-A,Z-B))
+ press('KeyK')
+ for(let j=0;j<90;j++)advanceImpacts(1/60)
+}
+trial(-3.3,-110,4.7,-111.93,11.44)
+if(broken.size!==2||!shards.length)throw Error('glass pane')
+trial(4.92,-108.43,1.44,-108.43,7.88)
+if(lids.size!==1||dents.length!==1)throw Error('mailbox')
+trial(4.92,21,1.3,21,8.1)
+if(dents.length!==2)throw Error('metal')
+trial(4,-109.4,1.27,-109.4,8.1)
+if(broken.size!==2||dents.length!==2)throw Error('solid')
+if(sounds.length!==4||sounds.some(a=>!a.every(Number.isFinite)||!a.some(x=>Math.abs(x)>.01)))throw Error('sound')
+draw()
+console.log('Throw, glass, mailbox, dents, sound synthesis and four lighting modes OK')
 `)()

@@ -8,7 +8,10 @@ players={}
 lock=threading.Lock()
 def valid(p):
     def number(x):return type(x) in (float,int) and -500<x<500
-    return (isinstance(p,dict) and set(p)=={'x','z','yaw','down','joints'}
+    return (isinstance(p,dict) and set(p)-{'shot'}=={'x','z','yaw','down','joints'}
+        and ('shot' not in p or (isinstance(p['shot'],list) and len(p['shot'])==7
+            and type(p['shot'][0])==int and 0<p['shot'][0]<10000000
+            and all(map(number,p['shot'][1:])) and all(abs(v)<35 for v in p['shot'][4:])))
         and number(p['x']) and number(p['z']) and type(p['yaw']) in (int,float)
         and abs(p['yaw'])<1e8 and isinstance(p['down'],bool)
         and isinstance(p['joints'],list) and len(p['joints'])==17
