@@ -65,7 +65,7 @@ for(let [n,X,Z] of doors){
 const ends=all.length
 all.push([315.7,-17.8,'Переход у Янгеля',1.732],[-321,0,'Перекрёсток Мичурина',-.88],[-74,0,'Боковая улица у № 16',0],[46,0,'Примыкание у гаражей',Math.PI])
 const patchStop=all.push([-109.46,2.52,'Тротуар у № 18'])-1
-all.push([149,0,'Телевышка',Math.PI/2,.34],[330,-4,'Социальный магазин',2.29,.055],[315,-7.7,'Пункт выдачи у Янгеля',3.97,.104],[-127.34,-9.6,'Вход в магазин № 17',Math.PI,.083],[-82.31,-4.2,'Колонка под деревом',Math.PI,-.185])
+all.push([149,0,'Телевышка',Math.PI/2,.34],[330,-4,'Социальный магазин',2.29,.055],[315,-7.7,'Пункт выдачи у Янгеля',3.97,.104],[-127.34,-9.6,'Вход в магазин № 17',Math.PI,.083],[-55.49,3.34,'Электрошкаф у перекрёстка',.31,-.133],[332.59,7.67,'Телецентр · к вышке',1.664,-.017],[322.46,33.99,'Телецентр · обратно',-1.42,-.017],[-82.31,-4.2,'Колонка под деревом',Math.PI,-.185])
 let section
 all.forEach((v,i)=>{
  if(i===0||i===5||i===data.length){
@@ -318,6 +318,10 @@ onkeyup=e=>keys[e.code]=0
 function frame(now){
  const dt=clamp((now-last)/1000,0,.065);last=now
  if(active){
+  if(solid&&!yard&&!document.hidden){
+   breezeTime+=Math.min(.1,dt)
+   dirty=true
+  }
   let key=k=>keys[k]||0,dx=key('ArrowRight')-key('ArrowLeft'),dy=key('ArrowDown')-key('ArrowUp')
   if(dx||dy)look(dx*dt*640,dy*dt*530)
   const f=key('KeyW')-key('KeyS')-sy,r=key('KeyD')-key('KeyA')+sx,rate=(rush||keys.ShiftLeft?5.4:1.75)/Math.max(1,Math.hypot(f,r))
