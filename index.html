@@ -66,6 +66,9 @@ const ends=all.length
 all.push([315.7,-17.8,'Переход у Янгеля',1.732],[-321,0,'Перекрёсток Мичурина',-.88],[-74,0,'Боковая улица у № 16',0],[46,0,'Примыкание у гаражей',Math.PI])
 const patchStop=all.push([-109.46,2.52,'Тротуар у № 18'])-1
 all.push([149,0,'Телевышка',Math.PI/2,.34],[330,-4,'Социальный магазин',2.29,.055],[315,-7.7,'Пункт выдачи у Янгеля',3.97,.104],[-127.34,-9.6,'Вход в магазин № 17',Math.PI,.083],[-59.24,3.34,'Электрошкаф · первый зелёный забор после № 16',.31,-.133],[332.59,7.67,'Телецентр · к вышке',1.664,-.017],[322.46,33.99,'Телецентр · обратно',-1.42,-.017],[-82.31,-4.2,'Колонка под деревом',Math.PI,-.185],[-69.1,4.92,'От № 16 к зелёному забору',1.26,.067],[-60,-3,'Юности, 16Е · у гаража',.25,.075])
+const rearStop=all.push([-109.6,45.5,'№ 18 · со стороны задней ограды',Math.PI,-.858,22])-1
+const wingStop=all.push([-107.5,20.2,'№ 18 · постройка за домом',-.115,-.575,12])-1
+const gateStop=all.push([-101.83,4.61,'№ 18 · правые ворота',-.07,-.094])-1
 let section
 all.forEach((v,i)=>{
  if(i===0||i===5||i===data.length){
@@ -120,7 +123,7 @@ let currentPhoto=null,photoTex=null
 function bind(unit,t){G.activeTexture(G.TEXTURE0+unit);G.bindTexture(G.TEXTURE_2D,t)}
 // Orthophoto strips are aligned with the street, six pixels per metre.
 const layers=[["Google", "90.jpeg"], ["Esri", "91.jpeg"], ["Яндекс", "92.jpeg"]], overhead=$('overhead'), ctx=overhead.getContext('2d')
-let yard=false,raised=false,elevation=-.788, layer=2, streetZoom=1, mapZoom=1
+let flightHeight=22,yard=false,raised=false,elevation=-.788, layer=2, streetZoom=1, mapZoom=1
 const aerial=layers.map(([label,src])=>{
  const photo=new Image()
  photo.onload=()=>dirty=true
@@ -145,10 +148,13 @@ function switchView(){
   streetZoom=zoom;zoom=mapZoom
  }else{
   mapZoom=zoom;zoom=streetZoom
-  if(!streetFree(x,z)){yaw=x<0?PI:0;x=Math.sign(x)*5;pitch=-.09}
+  if(!streetFree(x,z)){
+   z=clamp(z,-318,318);yaw=x<0?PI:0;x=Math.sign(x)*5;pitch=-.09
+   if(!streetFree(x,z))x=0
+  }
  }
  velX=velZ=0
- raised=false;overhead.hidden=!yard
+ flightHeight=22;raised=false;overhead.hidden=!yard
  $('mode').textContent=yard?'Дворы 3D':solid?'Фото':'3D'
  $('yard').textContent=yard?'На улицу':'Дворы'
  $('source').hidden=!yard
@@ -233,7 +239,7 @@ function draw(){
  if(!ready){$('enter').disabled=false;$('enter').textContent='Начать прогулку';ready=true}
  dirty=false
 }
-function free(X,Z){return streetFree(X,Z)}
+function free(X,Z){return raised?Math.abs(X)<=55&&Math.abs(Z)<=351:streetFree(X,Z)}
 function axis(){
  yaw=z>318?1.5*PI:z< -318?PI*.5:Math.sin(yaw)>.86?1.5*PI:.5*PI
  pitch=-.055;zoom=1;dirty=true
@@ -241,6 +247,13 @@ function axis(){
 $('axis').onclick=axis
 function jump(i){
  const p=all[i];if(!p)return
+ if((i===rearStop||i===wingStop)&&p[5]){
+  if(!yard)switchView()
+  if(!raised)toggleMode()
+  z=p[0];x=p[1];yaw=p[3];elevation=p[4];flightHeight=p[5]
+  zoom=1;velX=velZ=0;dirty=true;return
+ }
+ if(raised){elevation=-.788;flightHeight=22}
  if(i>=ends){
   if(yard)switchView()
   if(!solid)toggleMode()
