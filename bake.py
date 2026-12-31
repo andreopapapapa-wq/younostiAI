@@ -64,6 +64,17 @@ if offline:
     materials(dest,atlas,packed)
     nodes=[]
     html=html.replace('const offline=false','const offline=true')
+# Weathered front and end boards at Yangel 103B.
+draw.rectangle((1,896,409,1013),fill='#d5d6cd',outline='#92958e',width=6)
+for dx,dy,col in [(2,3,'#696967'),(0,0,'#93918b')]:
+    draw.text((205+dx,951+dy),'Садовница',font=ImageFont.truetype('DejaVuSerif-Bold.ttf',57),anchor='mm',fill=col)
+for a in [11,396]:
+    for j in range(13):
+        b=a+int(4*np.sin(j));v=906+7*j
+        draw.ellipse((b-3,v-3,b+3,v+4),fill='#78786f')
+draw.rectangle((412,899,629,960),fill='#283859')
+draw.text((456,930),'Янгеля',font=small,fill='white',anchor='mm')
+draw.text((555,929),'103Б',font=font,fill='white',anchor='mm')
 atlas.save(dest/'93.jpeg',quality=94,subsampling=0)
 ground.bake(dest,packed,nodes)
 if "--lite" in sys.argv[3:]:

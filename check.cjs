@@ -110,6 +110,12 @@ if(split||[hero,mate].some(a=>cameraFor(a)[0]!==a.x||cameraFor(a)[2]!==a.z))thro
 console.log('Two players, fall and recovery OK')
 press('KeyJ');if(raised||yard||x<26||!streetFree(x,z)||streetFree(30.4,z)||streetFree(25.3,z))throw Error('garage walk')
 press('KeyJ');if(x>0)throw Error('return')
+jump(gardenShop)
+if(!streetFree(x,z)||streetFree(22.84,337.49)||streetFree(20,339.58)||!streetFree(25.33,341))throw Error('shop access')
+for(const [origin,delta,kind] of [[[17.2,1.43,339],[0,0,1],10],[[25,1.43,343.22],[-1,0,0],10],[[23,1.43,339],[0,0,1],18]]){
+ const hit=collide(origin,delta)
+ if(!hit||materials[hit.i/3]!==kind)throw Error('shop panel '+origin+' got '+(hit&&materials[hit.i/3]))
+}
 press('KeyN');if(z<328)throw Error('stop shortcut')
 for(const [a,b,d] of [[10.6,338.38,1],[41.8,314.07,-1]]){
  for(let q=1;q<11;q+=.1)if(!streetFree(a,b-q*d))throw Error('shelter blocked '+q)
