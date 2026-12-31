@@ -85,7 +85,11 @@ if(!gates.some(g=>g.g===-101.86))throw Error('18 gate')
 if(streetFree(8.1,-101.86)||!streetFree(7.5,-101.86)||!streetFree(7.46,-109.44))throw Error('18 approach')
 if(gates.some(o=>o.k===0&&o.g> -155.2&&o.g< -141))throw Error('22 double gate')
 for(let a=0;a<4;a++)for(let b=0;b<4;b++){climate(a,b);draw();if(season!==a||hour!==b||sunHour!==b)throw Error('climate')}
-for(let i=patchStop+1;i<all.length;i++){jump(i);draw();if(!streetFree(x,z))throw Error('landmark')}
+for(let i=patchStop+1;i<all.length;i++){jump(i);draw();if(all[i][5]){
+  if(!raised||!yard||flightHeight!==all[i][5]||x!==all[i][1]||!free(x+.2,z))throw Error('rear camera')
+  switchView()
+  if(!streetFree(x,z)||raised||yard)throw Error('return to street')
+ }else if(!streetFree(x,z))throw Error('landmark')}
 if(!bounds.some(([k])=>k===998))throw Error('tower')
 onkeydown({target:{},code:'KeyT'});onkeydown({target:{},code:'KeyY'})
 if(hour!==0||season!==0)throw Error('desktop climate shortcuts')
