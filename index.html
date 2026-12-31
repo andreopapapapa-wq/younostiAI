@@ -32,15 +32,25 @@ p{line-height:1.47;margin:10px 0 19px;text-shadow:0 1px 4px #000}
 @media(max-width:800px){#axis,#speed,#source,#yard,#where,#back{min-width:0;padding:8px 6px;font-size:12px}#buttons{gap:4px;max-width:calc(100vw - 175px);flex-wrap:wrap;justify-content:end}#place{max-width:155px}#where{width:64px}}
 #buttons{flex-wrap:wrap;justify-content:flex-end}
 @media(max-width:980px){#buttons{max-width:calc(100vw - 202px);gap:4px}#buttons>*{font-size:12px;padding:8px;min-width:0}#where{max-width:86px}#place{padding:7px}#title{font-size:15px}}
-option{color:white;background:#193332}#season,#hour{background:#613d28db}select{max-width:148px}#where{max-width:122px} @media(min-width:981px) and (max-width:1300px){#buttons>*{padding:10px;font-size:13px}}</style>
+option{color:white;background:#193332}#season,#hour{background:#613d28db}select{max-width:148px}#where{max-width:122px} @media(min-width:981px) and (max-width:1300px){#buttons>*{padding:10px;font-size:13px}}#tools{position:fixed;left:22px;bottom:67px;display:flex;align-items:center;gap:6px;max-width:95vw;flex-wrap:wrap}
+#tools button{padding:9px 13px;font-size:13px;border-radius:10px}
+#tools button.chosen{color:#152223;background:#ffe0a2}
+#tools #ink{width:30px;height:30px;border:2px solid #fff;border-radius:50%;box-shadow:0 2px 6px #0006}
+#toolHint{background:#0b141ccd;border-radius:8px;color:#ffebc5;font-size:12px;padding:7px 10px}
+#toolHint:empty,body:not(.play) #tools,body.clean #tools,#aim[hidden]{display:none}
+#aim{pointer-events:none;position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);border:1.5px solid white;box-shadow:0 0 2px #172331;border-radius:50%;width:9px;height:9px}
+@media(pointer:coarse){#tools{left:auto;right:16px;bottom:38px}#toolHint{display:none}}
+</style>
 <canvas id="view"></canvas><canvas id="overhead" hidden></canvas>
 <div id="hud"><div id="place"><small id="label">БРАТСК　 /　 3D</small><div id="title"></div><div id="pin"></div></div>
-<div id="buttons"><button id="mode">Фото</button><button id="source" hidden>Google ⇄</button><button id="yard">Дворы</button><button id="axis">Вдоль улицы</button><button id="speed">Бег</button><select id="season" aria-label="Время года"><option>Лето</option><option>Осень</option><option>Зима</option><option>Весна</option></select><select id="hour" aria-label="Время суток"><option>День</option><option>Вечер</option><option>Ночь</option><option>Утро</option></select><select id="where" aria-label="Перейти к месту"><option value="">Место</option></select><button id="back">Пауза</button></div>
+<div id="buttons"><button id="mode">Фото</button><button id="source" hidden>Google ⇄</button><button id="yard">Дворы</button><button id="axis">Вдоль улицы</button><button id="speed">Бег</button><select id="season" aria-label="Время года"><option>Лето</option><option>Осень</option><option>Зима</option><option>Весна</option></select><select id="hour" aria-label="Время суток"><option>День</option><option>Вечер</option><option>Ночь</option><option>Утро</option><option>Золотой час</option></select><select id="where" aria-label="Перейти к месту"><option value="">Место</option></select><button id="back">Пауза</button></div>
 <div id="credits">Панорамы © Яндекс</div></div>
+<div id="tools"><button id="spray" title="Взять или убрать баллончик">B · Баллончик</button><button id="ink" title="C · Сменить цвет" aria-label="Сменить цвет" hidden></button><button id="undo" hidden>Z · Отменить</button><button id="water">G · Жёлтая вода</button><span id="toolHint"></span></div>
+<div id="aim" hidden></div>
 <div id="route"><span>Мичурина</span><div id="progress"><div id="point"></div></div><span>Янгеля</span></div>
 <div id="joy"><div id="nub"></div></div>
 <div id="pause"><div id="intro"><small>БРАТСК　 /　 3D-ПРОГУЛКА</small><h1>Улица Юности</h1>
-<p id="desktop">WASD — шаг, Shift — бег, зажми мышь для обзора. M — свободный обзор мышью.<br>V — фото с ближайшей точки, шаг возвращает в 3D, E — дворы сверху, Q — сменить спутник.<br>1 — дом № 18, T — время суток, Y — сезон, H — скрыть меню, Esc — пауза.</p>
+<p id="desktop">WASD — шаг, Shift — бег, зажми мышь для обзора. M — свободный обзор мышью.<br>V — фото с ближайшей точки, шаг возвращает в 3D, E — дворы сверху, Q — сменить спутник.<br>1 — дом № 18, T — время суток, Y — сезон, H — скрыть меню, Esc — пауза.<br>B — баллончик, C — цвет, Z — отмена. G — жёлтая вода. Зажми ЛКМ для подачи, ПКМ для обзора. X — убрать.</p>
 <p id="mobile">Двигайся джойстиком слева. Проведи пальцем справа, чтобы осмотреться. Два пальца — зум. «Фото» — панорама с ближайшей точки. Шаг возвращает в 3D. «Дворы» — вид сверху, ⇄ меняет снимок.</p>
 <button id="enter" disabled>Открываю улицу…</button></div></div>
 <div id="turn">Поверни телефон горизонтально</div>
@@ -69,6 +79,9 @@ all.push([149,0,'Телевышка',Math.PI/2,.34],[330,-4,'Социальны�
 const rearStop=all.push([-109.6,45.5,'№ 18 · со стороны задней ограды',Math.PI,-.858,22])-1
 const wingStop=all.push([-107.5,20.2,'№ 18 · постройка за домом',-.115,-.575,12])-1
 const gateStop=all.push([-101.83,4.61,'№ 18 · правые ворота',-.07,-.094])-1
+const blindStop=all.push([-126.4,11.3,'№ 18 · стена со стороны № 20',1.033,-.31,7.2])-1
+const sideStop=all.push([-94.76,3.98,'№ 18 · со стороны № 16',-.578,.118])-1
+const blueStop=all.push([-100.88,11.78,'Между № 16 и № 18',.439,-.287,4.52])-1
 let section
 all.forEach((v,i)=>{
  if(i===0||i===5||i===data.length){
@@ -142,6 +155,7 @@ function footprint(X,Z){
  })
 }
 function switchView(){
+ tools3D.stop()
  yard=!yard
  if(yard&&!streetFree(x,z))x=Math.sign(x)*5
  if(yard){
@@ -246,8 +260,9 @@ function axis(){
 }
 $('axis').onclick=axis
 function jump(i){
+ tools3D.stop()
  const p=all[i];if(!p)return
- if((i===rearStop||i===wingStop)&&p[5]){
+ if(i>=ends&&p[5]){
   if(!yard)switchView()
   if(!raised)toggleMode()
   z=p[0];x=p[1];yaw=p[3];elevation=p[4];flightHeight=p[5]
@@ -268,7 +283,7 @@ function jump(i){
  }
  z=p[0];x=solid&&!yard?clamp(p[1],-6,6):p[1];pitch=.008;yaw=p[3]??(z===326?PI:0);zoom=1;velX=velZ=0;dirty=true
 }
-function reset(){keys={};sx=sy=velX=velZ=0;$('nub').style.transform='none';stick=null;points.clear()}
+function reset(){tools3D.stop();keys={};sx=sy=velX=velZ=0;$('nub').style.transform='none';stick=null;points.clear()}
 function pause(){
  active=false;reset();document.body.classList.remove('play','clean');$('enter').textContent='Продолжить'
  if(document.pointerLockElement)document.exitPointerLock()
@@ -288,9 +303,10 @@ function stickMove(e){
 $('joy').onpointerdown=e=>{if(stick===null){stick=e.pointerId;$('joy').setPointerCapture(stick);stickMove(e)}}
 $('joy').onpointermove=e=>{if(stick===e.pointerId)stickMove(e)}
 $('joy').onlostpointercapture=$('joy').onpointerup=$('joy').onpointercancel=e=>{if(stick===e.pointerId){stick=null;sx=sy=0;$('nub').style.transform='none'}}
-canvas.onpointerdown=e=>{if(!active||document.pointerLockElement)return;canvas.setPointerCapture(e.pointerId);points.set(e.pointerId,[e.clientX,e.clientY])}
+canvas.oncontextmenu=e=>e.preventDefault()
+canvas.onpointerdown=e=>{if(tools3D.press(e)||!active||document.pointerLockElement)return;canvas.setPointerCapture(e.pointerId);points.set(e.pointerId,[e.clientX,e.clientY])}
 canvas.onpointermove=e=>{
- if(!active)return
+ if(!active||tools3D.move(e))return
  if(document.pointerLockElement){look(e.movementX,e.movementY);return}
  let t=points.get(e.pointerId);if(!t)return
  let q=[e.clientX,e.clientY]
@@ -298,7 +314,7 @@ canvas.onpointermove=e=>{
  else{let b=[...points.values()].find(p=>p!==t),dist=k=>Math.hypot(b[0]-k[0],b[1]-k[1]);zoom=clamp(zoom*dist(q)/Math.max(1,dist(t)),1,2.4);dirty=true}
  points.set(e.pointerId,q)
 }
-canvas.onpointerup=canvas.onlostpointercapture=canvas.onpointercancel=e=>points.delete(e.pointerId)
+canvas.onpointerup=canvas.onlostpointercapture=canvas.onpointercancel=e=>{tools3D.release(e);points.delete(e.pointerId)}
 canvas.onwheel=e=>{e.preventDefault();zoom=clamp(zoom*Math.exp(-e.deltaY*.0011),1,2.4);dirty=true}
 $('where').onchange=e=>{if(e.target.value!=='')jump(+e.target.value);e.target.value='';e.target.blur()}
 $('speed').onclick=()=>{rush=!rush;$('speed').classList.toggle('on',rush);$('speed').textContent=rush?'Шаг':'Бег'}
@@ -309,13 +325,14 @@ onblur=()=>reset()
 onkeydown=e=>{
  if(e.repeat)return
  if(e.target.tagName==='SELECT')return; if(!active){if(e.code==='Enter'||e.code==='Space'){e.preventDefault();play()}return}
+ tools3D.key(e.code)
  keys[e.code]=1
  if(e.code==='Escape')pause()
  if(e.code==='KeyM'){
   if(document.pointerLockElement)document.exitPointerLock()
   else try{canvas.requestPointerLock?.()?.catch(()=>{})}catch{}
  }
- if(e.code==='KeyT')climate(season,(hour+1)%4)
+ if(e.code==='KeyT')climate(season,(hour+1)%5)
  if(e.code==='KeyY')climate((season+1)%4,hour)
  if(e.code==='KeyV')toggleMode()
  if(e.code==='KeyE')switchView()
@@ -325,7 +342,7 @@ onkeydown=e=>{
  if(e.code==='Digit2')jump(1+cycle++%4)
  if(e.code==='KeyH')document.body.classList.toggle('clean')
  if(e.code==='KeyF')document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen?.()
- if(e.code==='KeyR'){zoom=1;elevation=-.788;pitch=.008;dirty=true}
+ if(e.code==='KeyR'){flightHeight=22;zoom=1;elevation=-.788;pitch=.008;dirty=true}
 }
 onkeyup=e=>keys[e.code]=0
 function frame(now){
@@ -350,6 +367,8 @@ function frame(now){
    dirty=true
   }
  }
+ if(active)tools3D.tick(dt)
+ $('aim').hidden=!(active&&solid&&!yard&&tools3D.mode&&document.pointerLockElement)
  if(dirty)draw()
  requestAnimationFrame(frame)
 }
