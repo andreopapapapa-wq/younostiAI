@@ -43,10 +43,12 @@ for(const [a,b,u,v] of [[-4,-127.34,-13.49,-127.34],[-12.55,316,-12.55,309.92],[
  for(let j=0;j<=96;j++)if(!streetFree(a+(u-a)*j/96,b+(v-b)*j/96))throw Error("shop approach "+b+" "+j)
 }
 for(const [a,b] of [[-14,-127.34],[-13,308],[-10.48,337.5]])if(streetFree(a,b))throw Error("shop wall "+b)
-for(const [a,b,u,v] of [[5.14,-54.39,6.08,-54.39],[7.92,332,7.92,337.08],[34.05,322,34.05,316.94]]){
+const green=survey[0].find(([l,r,m,c])=>l>-74&&m==='sheet'&&c==='205346')
+if(!green||Math.abs(green[0]-(-62.14+4.78/2))>.01||cabinetZ-.543<green[0]||cabinetZ+.543>green[0]+2.3)throw Error('first green panel')
+for(const [a,b,u,v] of [[5.14,cabinetZ,6.08,cabinetZ],[7.92,332,7.92,337.08],[34.05,322,34.05,316.94]]){
  for(let j=0;j<=96;j++)if(!streetFree(a+(u-a)*j/96,b+(v-b)*j/96))throw Error('stop approach '+b+' '+j)
 }
-for(const [a,b] of [[6.79,-54.39],[7.21,337.64],[34.85,316.39]])if(streetFree(a,b))throw Error('cabinet / seat '+b)
+for(const [a,b] of [[6.79,cabinetZ],[7.21,337.64],[34.85,316.39]])if(streetFree(a,b))throw Error('cabinet / seat '+b)
 if(gates.some(o=>o.g===-60&&!o.k))throw Error('duplicate gate near 16E')
 atlas=asphalt=shadows=aerial3=true
 active=true
