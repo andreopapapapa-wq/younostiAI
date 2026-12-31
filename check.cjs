@@ -183,6 +183,32 @@ draw()
 keys.KeyU=0;advanceImpacts(.05)
 if(jets.size||waterAudio||sounds.length!==8||sounds.slice(4).some(s=>!s.every(Number.isFinite)||!s.some(v=>Math.abs(v)>.01)))throw Error('steps or water audio')
 setWeather(4)
+// Sweep an actual jet across two tiles of the sloped snowbank.
+stains.clear()
+hero.x=x=2.17;hero.z=z=80;hero.speed=0
+keys.KeyU=1
+for(let j=0;j<=96;j++){
+ hero.yaw=yaw=(j-48)*.011;pitch=-.716+.132*Math.cos(j*.17)
+ advanceImpacts(.03)
+ const end=jets.get(hero).at(-1)
+ if(!lastDrop.has(hero)||Math.abs(end[1]-snowHeight(end[0],end[2]))>.014)throw Error('missed snow '+j)
+}
+if(stains.size<2||![...stains.values()].every(t=>t.pixels.some(c=>c>142)))throw Error('stain density')
+keys.KeyU=0;advanceImpacts(.03)
+if(lastDrop.size)throw Error('water stroke release')
+const saved=stainVersion
+for(let i=0;i<320;i++)advanceImpacts(.05)
+if(!stains.size||stainVersion!==saved)throw Error('lost snow drawing')
+uploadStains(0,2,80);uploadStains(1,2,-200)
+if(!snowViews[0].versions.some(v=>v>0)||snowViews[1].versions.some(v=>v>0))throw Error('split texture')
+setWeather(3)
+if(stains.size)throw Error('summer drawing')
+setWeather(4)
+for(let i=0;i<4;i++){
+ const a=towerCorner(i,0,24,4),b=towerCorner(i,1,24,4)
+ if(Math.hypot(a[0]-b[0],a[2]-b[2])!==8||a[0]!==b[0]&&a[2]!==b[2])throw Error('tower profile')
+}
+console.log('Sloped snow, stroke persistence, split view and square trusses OK')
 const printCount=prints.length
 for(const actor of [hero,mate])for(let i=1;i<=3;i++){actor.phase=PI*(400+i);actor.speed=1.5;footstep(actor,true)}
 if(prints.length!==printCount+6||!sounds.at(-1).some(v=>Math.abs(v)>.04))throw Error('snow steps')

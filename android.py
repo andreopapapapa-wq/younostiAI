@@ -2,7 +2,7 @@
 import sys,io,zipfile,struct,hashlib,zlib
 from pathlib import Path
 from package_apk import sign,u,read
-PACKAGE='ru.yunosti.bratsk.walk18'
+PACKAGE='ru.yunosti.bratsk.walk19'
 URI='http://schemas.android.com/apk/res/android'
 URL='file:///android_asset/index.html'
 NONE=0xffffffff
@@ -35,9 +35,9 @@ def manifest():
             items+=words(ix(URI) if key in attrs else NONE,ix(key),value if kind==3 else NONE,8+(kind<<24),value)
         node(0x102,words(NONE,ix(tag))+h(20,20,len(kw),0,0,0)+items)
     def end(tag):node(0x103,words(NONE,ix(tag)))
-    start('manifest',package=PACKAGE,versionCode=(16,18),versionName='18.0')
+    start('manifest',package=PACKAGE,versionCode=(16,19),versionName='19.0')
     start('uses-sdk',minSdkVersion=(16,26),targetSdkVersion=(16,34));end('uses-sdk')
-    start('application',theme=(1,0x01030007),label='Юности XVIII',hardwareAccelerated=(18,NONE))
+    start('application',theme=(1,0x01030007),label='Юности XIX',hardwareAccelerated=(18,NONE))
     start('activity',name=PACKAGE+'.Walk',exported=(18,NONE),screenOrientation=(16,6))
     start('intent-filter')
     for tag,val in [('action','MAIN'),('category','LAUNCHER')]:

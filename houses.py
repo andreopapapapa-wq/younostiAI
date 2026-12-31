@@ -129,6 +129,21 @@ def roof(x,y,w,d,e,h,style,col,clad):
  L=x-w/2;R=x+w/2
  if style=='flat':
   block(x,y+d/2,e,w+.43,d+.42,h-e,col,3);return
+ if n=='22' and style=='cross':
+  # Sloped hips leave a short ridge, offset behind the timber dormer.
+  pts=[(L-.39,y-.53,e),(R+.39,y-.53,e),(R+.39,y+d+.4,e),(L-.39,y+d+.4,e)]
+  p=(x-2.27,y+3.46,h+.19);q=(x+2.27,y+3.46,h+.19)
+  for poly in [[pts[0],pts[1],q,p],[pts[1],pts[2],q],[pts[2],pts[3],p,q],[pts[3],pts[0],p]]:
+   face(poly,col,3)
+  for i,v in enumerate(pts):
+   rod(v,p if i in (0,3) else q,.051,'918c82')
+  for i in range(1,38):
+   t=i/38
+   rod((L-.39+(w+.78)*t,y-.53,e+.015),(x-2.27+t*4.54,y+3.46,h+.197),.018,'989285')
+  block(x,y-.51,e-.186,w+.84,.205,.189,'d9d4c7')
+  for u in (-3.82,3.54):
+   rod((x+u,2.4,h-.82),(x+u,2.4,h+.49),.062,'48413c')
+  return
  if style=='cross':
   for a,b in [(y-.4,y+d*.49),(y+d+.4,y+d*.49)]:
    face([(L-.31,a,e),(R+.31,a,e),(R+.31,b,h),(L-.31,b,h)],col,3)
@@ -146,10 +161,10 @@ def roof(x,y,w,d,e,h,style,col,clad):
    if side>0:block(v-.037,y+d/2,e-.03,.092,d,2.095,'40637a',9)
   for a,A in pts:
    if A>e:rod((a,y-lip,A-.15),(a,y+d+.29,A-.15),.066,'514839')
-  for j in range(35):
-   a=L+(j+.5)*w/35;top=min(h+.39+(a-x-w*.237)*(h+.39-e+.39)/(w*.737+.33),h+.39-(a-x-w*.237)*(h+.39-e-1.94)/(w*.263+.39))
+  for j in range(55):
+   a=L+(j+.5)*w/55;top=min(h+.39+(a-x-w*.237)*(h+.39-e+.39)/(w*.737+.33),h+.39-(a-x-w*.237)*(h+.39-e-1.94)/(w*.263+.39))
    if top>e+.22 and not any(abs(a-(x+w*u))<W/2+.1 for u,W,*_ in elevations['24']):
-    block(a,-.028,e,.036,.071,top-e-.18,'355569')
+    block(a,-.025,e,.023,.062,top-e-.18,'344f61' if j%5 else '70635b')
  if style=='barn':
   left,right,bend={'28':(.168,.205,.78),'8':(.209,.155,.73),'6':(.14,.11,.73),'7':(.206,.172,.75),'16А':(.11,.127,.58),'2':(.17,.203,.82),'13А':(.19,.18,.69),'4':(.21,.17,.81)}.get(n,(.145,.145,.64))
   pts[1:1]=[(L+w*left,e+(h-e)*bend)]
@@ -189,7 +204,7 @@ elevations={
  '16Г':[(.01,1.52,.54,4.72,'w')],
  '16А':[(.034,1.3,1.28,3.89,'w')],
  '16Е':[(-.14,1.06,1.62,3.87,'t'),(.147,.94,1.63,3.86,'t')],
- '24':[(-.015,1.03,1.51,3.95,'t'),(.299,2.17,1.43,3.98,'W')],
+ '24':[(.014,1.12,1.54,4.27,'t'),(.351,2.21,1.38,4.04,'W')],
  '28':[(-.175,1.18,1.61,3.87,'t'),(.164,1.12,1.61,3.87,'t')],
  '30':[(-.132,1.22,1.4,4.02,'w'),(.163,1.19,1.4,4.02,'w')],
  '32':[(-.145,1.12,1.48,3.94,'w'),(.156,1.22,1.48,3.94,'w')]
@@ -274,6 +289,118 @@ def clip(poly,axis,t,direction):
    out.append(tuple(a[j]+(b[j]-a[j])*u/(u-v) for j in range(3)))
   if v>=0:out.append(b)
  return out
+# Joinery family, finish, bar width (mm) and projection of the drip edge (cm).
+# Estimated construction details based on the individual elevation and wall finish.
+joinery={
+ '1':('board','846449',86,14),'1А':('board','745544',79,12),'1Б':('cap','694f43',73,19),
+ '2':('log','ad895f',103,17),'2Б':('fold','d8d6ca',51,12),'3':('fold','bbae8e',64,16),
+ '4':('cap','dedacf',83,15),'5':('brick','784738',68,16),'6':('brick','a87559',84,14),
+ '7':('cap','f0e4c9',67,17),'8':('fold','c6bda8',54,12),'9':('board','806c58',80,15),
+ '10':('fold','d9d4c6',59,14),'11':('log','d6d4c7',97,19),'12':('cap','786151',77,16),
+ '13':('board','775239',82,11),'13А':('cap','c99c68',63,17),'13Б':('board','635042',76,10),
+ '14':('fold','b1aa9c',47,11),'14Б':('fold','578e89',52,16),'15':('fold','a9aba3',41,13),
+ '15А':('log','7b6250',94,17),'15Б':('cap','637d5a',72,14),'15В':('cap','c1cbd2',81,18),
+ '15Г':('brick','8b4e39',79,16),'15Д':('fold','e2ded1',54,14),'15Е':('fold','d7cdb5',59,11),
+ '16':('log','806752',86,13),'16А':('log','886145',90,16),'16Б':('board','806953',88,17),
+ '16В':('board','ada188',83,11),'16Г':('brick','89422d',81,14),'16Д':('board','956844',77,16),
+ '16Е':('cap','bdb09d',71,13),'17':('store','65564e',65,24),'18':('fold','746754',33,11),
+ '20':('fold','9c9076',54,12),'21':('frame','846a4e',76,15),'22':('fold','d6d2c8',45,15),
+ '24':('board','5a5043',58,13),'26':('cap','dad8ca',78,14),'28':('log','976f4d',98,17),
+ '30':('brick','9b725a',76,18),'32':('brick','b98763',69,14),'34':('cap','537692',83,16),
+ '35':('shop','78614f',72,14),'36':('board','728697',94,16),'36А':('board','907256',90,14)}
+assert set(joinery)=={q[0] for q in doors}
+finished=set()
+def detail_front():
+ family,paint,mm,cm=joinery[n]
+ t=mm*.001;lip=cm*.01
+ first=len(faces)
+ # The front of a folded flashing has a return and two end dams.
+ for y,l,r,b,h in openings:
+  if y>1.16 or b<.6 or h-b<.62 or r-l<.51:continue
+  C=(l+r)/2;W=r-l
+  if family in ('board','cap','log'):
+   for side,u in [(-1,l),(1,r)]:
+    block(u+side*t*.52,y-.086,b-.056,t,.067,h-b+.112,paint,9)
+    block(u+side*t*.9,y-.127,b-.029,.017,.024,h-b+.047,'504239')
+   block(C,y-.102,h+.019,W+3*t,.089,t,paint,9)
+   if family=='cap':
+    block(C,y-.137,h+t+.016,W+4*t,.169,.035,'b5afa2')
+   if family=='log':
+    for u in (l-t*.63,r+t*.63):block(u,y-.124,h-.126,t+.039,.088,.166,paint,9)
+  if family=='brick':
+   # Soldier course set proud of the running bond.
+   count=round((W+.23)/.132)
+   for i in range(count):
+    u=l-.115+(i+.5)*(W+.23)/count
+    face([(u-.06,y-.059,h+.026),(u+.06,y-.059,h+.026),(u+.06,y-.059,h+.201),(u-.06,y-.059,h+.201)],paint if i%4 else '794937')
+  if family=='fold':
+   for u in (l-t*.51,r+t*.51):block(u,y-.041,b-.05,t,.074,h-b+.104,paint)
+   block(C,y-.047,h+.04,W+2*t,.104,.029,paint)
+  if family not in ('frame','store'):
+   block(C,y-lip*.54,b-.067,W+.14,lip+.067,.027,'aca99e')
+   block(C,y-lip-.031,b-.086,W+.14,.023,.042,'726c60')
+   for u in (l-.054,r+.054):block(u,y-lip*.5,b-.052,.021,lip+.062,.052,'bdbbb2')
+ if n=='13Б':
+  for sign in (-1,1):
+   for j in range(3):
+    u=6.39+sign*(.39+j*.682)
+    block(u,-2.433,.09,.028,.041,2.25,'666464')
+   for v in (.23,2.13):
+    block(6.39+sign*2.236,-2.48,v,.068,.081,.217,'3c3934')
+  block(6.39,-2.459,.762,.403,.068,.058,'4a4b49')
+  block(6.39,-2.511,.688,.079,.062,.141,'373430')
+ if family=='store':
+  for j in range(13):
+   u=-width/2+(j+.5)*width/13
+   block(u,-.108,4.964,width/13-.019,.206,.066,'98938a')
+   block(u-width/26,-.124,4.81,.041,.19,.228,'50483b')
+ if family=='frame':
+  for j in range(1,round(width/1.26),2):
+   u=-width/2+width*j/round(width/1.26)
+   for b in (1.32,3.53,5.93):block(u,-.51,b-.067,.107,.101,.142,'595654')
+   rod((u,-.489,3.53),(u+1.23,-.489,5.93),.026,'73583b')
+ if family=='shop':
+  for j in range(8):
+   for u in (11,16.7):block(u,-.227,.29+j*.37,.365,.071,.087,'292b2e')
+  for u in (13.66,14.04):block(u,-.27,1.31,.048,.119,.351,'steel')
+ if n=='18':
+  # Narrow horizontal laps under the two slopes, clipped clear of both windows.
+  for j in range(18):
+   z=3.62+j*.207
+   a=-7.76+(z-3.42)*.68 if z<5.96 else -6.03+(z-5.96)*1.76
+   v=1.24-(z-3.42)*.72 if z<6.12 else -.704-(z-6.12)*1.99
+   spans=[(a,v)] if not 3.92<z<5.94 else [(a,-6.18),(-4.32,-2.75),(-.89,v)]
+   for l,r in spans:
+    if r>l:face([(l,.5,z),(r,.5,z),(r,.474,z+.026),(l,.474,z+.026)],'b3a176')
+  rod((-7.09,.42,4.47),(-7.09,.42,4.96),.012,'dark')
+  block(-7.09,.387,4.47,.063,.078,.099,'dark')
+  block(-.9,.441,2.617,1.37,.132,.066,'372a25')
+ if n=='22':
+  for u in (-2.69,.06):block(u,-.046,3.42,.068,.102,1.96,'d3cec2')
+  for u in (-1.52,-1.06):block(u,-.301,6.04,.046,.09,.612,'886549')
+  block(-1.29,-.318,5.997,.563,.132,.075,'80644e')
+ if n=='24':
+  rod((4.67,-.13,4.66),(5.09,-.13,5.32),.053,'685141')
+  block(4.88,-.124,5.32,.68,.193,.068,'594639')
+  for j in range(10):
+   u=.16+j*.438
+   for k in range(4):
+    def pt(i):return (u+.1095*i,-.126,3.41-.117*math.sin(math.pi*i/4))
+    rod(pt(k),pt(k+1),.01,'514941')
+ if n=='20':
+  for u in [-3.24,-.72,1.8]:
+   for z in [1.96,3.61,5.29]:block(u,-.843,z-.048,.12,.074,.096,'4c4a46')
+  for j in (0,1):
+   a=-3.24+j*2.52
+   rod((a,-.837,3.63),(a+2.52,-.837,5.27),.019,'464549')
+   rod((a,-.837,5.27),(a+2.52,-.837,3.63),.019,'464549')
+ if n=='26':
+  for i in range(8):
+   u=-5.4+1.46*i
+   block(u,-.372,3.224,.043,.039,.693,'385348')
+ assert len(faces)>first,(n,'missing elevation')
+ finished.add(n)
+
 def cut_openings():
  # Subtract rectangular openings from each coplanar cladding polygon.
  old=[([verts[i] for i in f],m) for f,m in zip(faces,parts)]
@@ -349,9 +476,16 @@ def glazing(x,y,z,w,h,style,trim,outside=0):
   jamb((L,0,v),(R,0,v),(R,r,v),(L,r,v),'6b6156')
  # The frame, narrow rubber seal, and muntins all stay inside the cut.
  bars=[] if style in ('s','v','fixed') or w<=.67 else ([-.167*w,.167*w] if w>1.55 and style not in ['pair','pairT'] else [0.])
+ if n=='18' and not outside:bars=[-.108*w]
+ if n=='24' and not outside and z>3.7:bars=[-.077*w] if w<1.6 else [-.147*w,.07*w,.275*w]
  transom=style in ('t','T','W','pairT')
- for l,t in zip([L]+[a+.015 for a in bars],[a-.015 for a in bars]+[R]):
-  for lo,hi in ([(0,h*.65+.01),(h*.65+.034,h)] if transom else [(0,h)]):
+ splits=[]
+ for j,(l,t) in enumerate(zip([L]+[a+.015 for a in bars],[a-.015 for a in bars]+[R])):
+  cross=.65 if transom else 0
+  if n=='18':cross=.51 if z<3 and j==1 else 0
+  if n=='24' and z>3.7:cross=.69 if (w<1.6 and j==0 or w>1.6 and j==1) else 0
+  if cross:splits.append((l,t,h*cross))
+  for lo,hi in ([(0,h*cross+.01),(h*cross+.034,h)] if cross else [(0,h)]):
    plane(l,t,lo,hi,r,'glass',10)
  glassCount+=1
  def rail(l,t,b,u):
@@ -361,10 +495,8 @@ def glazing(x,y,z,w,h,style,trim,outside=0):
  for a in [L,R-.061]:rail(a,a+.061,0,h)
  for b in [0,h-.069]:
   plane(L+.06,R-.06,b,b+.069,.07,trim)
- if style not in ('s','v','fixed') and w>.67:
-  for a in ([-.167,.167] if w>1.55 and style not in ['pair','pairT'] else [0.]):rail(w*a-.025,w*a+.025,.063,h-.063)
- if style in ('t','T','W','pairT'):
-  plane(L+.06,R-.06,h*.65,h*.65+.045,.061,trim)
+ for a in bars:rail(a-.025,a+.025,.063,h-.063)
+ for l,t,v in splits:plane(l,t,v,v+.045,.061,trim)
  if outside==0 and w>.85:
   if n in ('18','22','24','7','16Г','4','16А','28','30') and bars:
    # Turn handle, mounting plate and hinge caps on the casement.
@@ -428,10 +560,10 @@ def mansard():
   face([(right-1.6,a,A),(end+.32,a,A),(end+.32,b,B),(right-1.6,b,B)],rc,3)
   face([(end,a,3.48),(end,b,3.48),(end,b,B),(end,a,A)],'b39a70',7)
   rod((end+.32,a,A),(end+.32,b,B),.081,'dark')
-  for j in range(1,16):
-   X0=right-.9+j*.46
-   rod((X0,a,A+.017),(X0,b,B+.017),.023,'65433f')
- for x,z,w,h in [(-5.47,4.04,1.64,1.77),(-1.99,4.04,1.64,1.77),(2.12,1.11,1.36,1.59),(5.38,1.11,1.36,1.59)]:
+  for j in range(1,36):
+   X0=right-.15+j*.189
+   rod((X0,a,A+.017),(X0,b,B+.017),.014,'574440')
+ for x,z,w,h in [(-5.25,4.04,1.61,1.77),(-1.82,4.04,1.61,1.77),(2.12,1.11,1.36,1.59),(5.38,1.11,1.36,1.59)]:
   reveal(x,front if x<0 else wing,z,w,h,'w' if x<0 else 't','d6ceba')
   for side in [-1,1]:block(x+side*(w/2+.054),(front if x<0 else wing)-.021,z-.06,.063,.046,h+.12,'635548')
   block(x,(front if x<0 else wing)-.026,z+h+.033,w+.17,.06,.062,'635548')
@@ -511,16 +643,31 @@ def garage(z,w,style,wallc,gate,kind):
  for q in [L,R]:block(q,y+.081,.01,.088,.21,H,trim)
  block(centre,y+.014,H-.04,opening+.18,.155,.112,trim)
  block(centre,y+.31,.028,opening,.094,H-.024,'dark')
+ # Recessed guides, sill angle and the turned lip above the opening.
+ block(centre,y-.038,H+.078,opening+.247,.238,.033,'736f65')
+ block(centre,y-.152,H+.043,opening+.247,.033,.052,'494844')
+ block(centre,y+.023,.068,opening+.084,.185,.049,'47413a')
+ for t in (-1,1):
+  A=centre+t*(opening/2-.071)
+  block(A,y+.064,.083,.045,.086,H-.13,'413b34')
+  if kind=='rolling':
+   for j in range(4):block(A,y+.011,.31+(H-.54)*j/3,.024,.021,.022,'aeaba4')
+  else:
+   for j in (.274,H-.456):
+    for k in (.074,.193):block(A-t*k,y+.052,j,.027,.02,.031,'918679')
+ if kind!='rolling':
+  block(centre,y+.031,.787,.269,.046,.054,'443e37')
+  block(centre+.016,y-.006,.731,.069,.038,.099,'7c7870')
  if kind=='rolling':
   rows={'16Г':15,'34':10,'10':12,'2Б':8}.get(n,11)
   for j in range(rows):
-   block(centre,y+.207,.034+j*(H-.062)/rows,opening-.08,.085,(H-.062)/rows-.013,gate)
+   block(centre,y+.207,.034+j*(H-.062)/rows,opening-.08,.085,(H-.062)/rows-.013,gate,17)
   block(centre,y+.139,.143,.32,.071,.047,'steel')
   block(centre,y+.126,.033,opening-.06,.029,.063,'dark')
  else:
   for t in [-1,1]:
    u=centre+t*opening*.25
-   block(u,y+.185,.04,opening/2-.022,.11,H-.084,gate)
+   block(u,y+.185,.04,opening/2-.022,.11,H-.084,gate,2 if n in ('6','7','16Е') else 17)
    for v in [.053,H-.106]:block(u,y+.114,v,opening*.5-.042,.048,.045,trim)
    for j in [.22,H-.51]:
     A=centre+t*(opening*.5-.081)
@@ -720,6 +867,11 @@ def make():
   A=x+j*w*.366
   block(A,-.079,.156,.41,.061,.16,'dark')
   for l in range(3):block(A,-.123,.17+.048*l,.423,.04,.019,'steel')
+ if n in ('1','13Б','16Д'):
+  for j in range(-16,17):
+   f=j/34
+   height=(h-e)*(1-2*abs(f))-.26
+   if height>.12:block(x+f*w,-.037,e,.038,.06,height,'68523c' if n=='1' else '594539')
  if typ!='cross':
   block(x,-.065,e-.08,w+.12,.14,.088,trim)
   if n in ['1','2','9','11','13','13А','13Б','15А','16','16А','16Е','24','28','36','36А']:
@@ -727,7 +879,7 @@ def make():
     for q in range(1,5):
      A=x+j*w*(.31+q*.029)
      block(A,-.058,e,.039,.096,(h-e)*(.95-2*(.31+q*.029)),finish)
-  if h-e>2.91 and n in ['4','6','7','8','12','14','16Г','20','24','28']:
+  if h-e>2.91 and n in ['4','6','7','8','12','14','16Г','28']:
    block(x,-.04,h-.86,.404,.18,.267,trim)
    for v in range(4):block(x,-.142,h-.821+.058*v,.317,.036,.03,'dark')
  if n in ['16','16В','20','11','24','5','15А','9','2Б']:
@@ -774,6 +926,10 @@ def make():
   ax=sign*w/2;front=-min(.86,max(.16,offset-(8.5 if s>0 else 10.8)))
   block(ax,d*.37+front,0,aw,d*.74,3.16,base,k)
   roof(ax,front,aw,d*.74,3.16,4.48,'gable' if ext.startswith('garage') else 'cross',rc,clad)
+  # Exposed return where the smaller wing meets the main wall.
+  for u in (-1,1):block(ax+u*(aw*.5-.037),front-.042,.19,.082,.118,2.947,'736657')
+  block(ax,front-.069,.187,aw+.1,.194,.079,'857c70')
+  block(ax,front-.116,3.012,aw+.22,.264,.071,'62554b')
   row('g' if ext.startswith('garage') else 'Wd' if ext=='shop' else 'ww',ax,aw,front,.12)
  if ext.startswith('bal'):
   a=0 if n=='16Б' else x+({'balL':-.285,'balR':.27,'balC':0}[ext])*w
@@ -781,7 +937,11 @@ def make():
   block(a,-.75,3.19,b,1.6,.18,'log')
   block(a,-1.47,4.28,b,.115,.118,'old')
   for j in range(14):block(a+(j/13-.5)*b,-1.47,3.35,.087,.09,.96,'old')
-  for A in [a-b/2,a+b/2]:block(A,-1.4,.08,.14,.15,4.25,'log')
+  for A in [a-b/2,a+b/2]:
+   block(A,-1.4,.08,.14,.15,4.25,'log')
+   rod((A,-1.4,2.59),(A,-.781,3.16),.046,'614838')
+   block(A,-1.4,.022,.211,.216,.139,'70665b')
+  block(a,-1.587,3.162,b+.126,.093,.087,'55412f')
   for A in [a-b/2,a+b/2]:block(A,-1.4,4.25,.12,.12,.97,'log')
   if n=='34':
    for j in range(21):block(a+(j-10)*b/21,-1.616,3.32,.031,.048,.951,'36768a')
@@ -802,7 +962,13 @@ def make():
    block(a,-.58,0,2.69,1.22,2.93,clad,7);window(a,-1.19,1,1.97,1.48,'W')
   else:
    for j in range(3):block(a,-.38-j*.36,0,1.86,.8,.42-.12*j,'concrete')
-   for A in [a-.94,a+.94]:block(A,-1.15,0,.115,.115,2.92,'log')
+   for side in (-1,1):
+    A=a+side*.94
+    block(A,-1.15,0,.115,.115,2.92,'log')
+    rod((A,-1.15,2.28),(A-side*.49,-1.15,2.778),.043,'775039')
+    block(A,-1.15,.016,.174,.181,.272,'60534b')
+   for j in range(3):block(a,-.761-j*.36,.394-.12*j,1.868,.068,.031,'8c8375')
+   block(a,-1.17,2.744,2.03,.168,.132,'674634')
   roof(a,-1.46,2.38,1.65,2.86,3.55,'gable',rc,clad)
  if ext=='frame':
   for j in range(1+round(w/1.82)):
@@ -810,7 +976,7 @@ def make():
    block(a,-.63,0,.107,.107,h+.13,'pine')
    if j%2==0:rod((a,-1.34,.1),(a+1,-.62,3.65),.058,'pine')
   for z in [1.12,3.3,5.68,6.81]:block(x,-.64,z,w,.17,.112,'pine')
- if n in ['11','22','30','36','15А','16','28','15Е','3','14Б','24','9','16А','6','20','32','1Б']:
+ if n in ['11','30','36','15А','16','28','15Е','3','14Б','24','9','16А','6','20','32','1Б']:
   stove(x+w*(.14 if n in ['11','24','32','9'] else -.14),d*.48,h-.17,'brick' if n in ['9','11','22','36','15Д','6','16А'] else 'flue')
  if n in ['30','32']:
   # Projecting cross dormer, recessed window, return walls over the brick storey.
@@ -962,6 +1128,13 @@ def yardbuilding(w,d,e,roofc,shape):
    face([(l,-.36,e),(r,-.36,e),(r,d+.26,e+.69),(l,d+.26,e+.69)],roofc if j%4 else '777977',3)
    rod((l,-.36,e+.02),(l,d+.26,e+.71),.022,'tin')
   block(0,-.331,e-.12,w+.54,.11,.14,'coal')
+  for i in range(17):
+   u=-8.38+i*1.045
+   block(u,-.161,e-.191,.073,.345,.129,'504940')
+  for u in (-8.46,-4.25,0,4.23,8.448):
+   block(u,-.045,.019,.182,.123,3.244,'867566',8)
+   block(u,-.078,.011,.217,.16,.32,'696154')
+  block(0,-.389,e-.035,w+.56,.049,.052,'b1a99c')
   # Red gates per resident. Bay count and clearances are estimates.
   for i,X in enumerate([-6.36,-2.14,2.1,6.32]):
    block(X,-.074,.025,3.852,.148,3.137,'392521')
@@ -978,6 +1151,11 @@ def yardbuilding(w,d,e,roofc,shape):
     rod((X+a*.166,-.342,1.06),(X+a*.166,-.342,1.33),.023,'steel')
    block(X,-.263,.937,.413,.078,.099,'3b3430')
    block(X,-.312,.846,.097,.049,.112,'steel')
+   block(X,-.348,.884,.024,.029,.031,'272421')
+   block(X,-.229,.042,3.718,.087,.044,'58352d')
+   for side in (-1,1):
+    for h in (.42,1.65,2.784):
+     for r in (1.63,1.788):block(X+side*r,-.293,h,.032,.029,.029,'836b5b')
    block(X,-.172,3.164,3.98,.31,.149,'807971')
    block(X,-1.403,.002,4.181,2.834,.048,'92897c',11)
    block(X,-.082,3.336,.395,.125,.129,'4b4945')
@@ -1004,7 +1182,29 @@ def yardbuilding(w,d,e,roofc,shape):
   block(0,d*.5,h-.041,.099,d+.54-2*inset,.082,roofc)
  x=-w*.225
  block(x,-.032,.04,1.08,.089,1.95,'493b31')
- block(x+.32,-.103,.94,.13,.06,.044,'tin')
+ # Keep eave caps on the actual roof planes. Vary door construction by outbuilding type.
+ if shape=='lean':
+  for a in [L,R]:rod((a,-.29,e),(a,d+.22,e+.56),.039,'59554f')
+ elif shape=='ridge':
+  for a in [L,R]:rod((a,-.27,e),(0,-.27,h),.043,'55483e')
+ else:
+  for a in [L,R]:
+   for v,pitch in [(-.27,inset),(d+.24,-inset)]:rod((a,v,e),(0,v+pitch,h),.045,'7e786e')
+ if not stone:
+  for i in range(7):
+   u=x-.528+.151*i
+   face([(u,-.082,.071),(u+.143,-.082,.071),(u+.143,-.082,1.965),(u,-.082,1.965)],'604937' if i%3 else '715744',9)
+  for q in [.34,1.697]:block(x,-.103,q,1.05,.043,.097,'4b3b31')
+  rod((x-.46,-.108,.43),(x+.46,-.108,1.685),.039,'594335')
+ else:
+  block(x,-.098,.131,.974,.044,1.721,'57524a',17)
+ for v in [.286,1.685]:block(x-.451,-.159,v,.23,.041,.067,'35332e')
+ block(x+.367,-.157,.923,.158,.066,.047,'a49a85')
+ block(x,-.192,.009,1.266,.446,.068,'776d60')
+ if w>=4.25:
+  a=w*.207;span=min(w*.27,1.6)
+  block(a,-.097,.956,span+.174,.224,.069,'a19a8e')
+  block(a,-.055,1.87,span+.19,.114,.061,'645c4e')
  for a in [-1,1]:
   block(a*(w*.5-.056),-.05,.14,.12,.097,e-.155,'52483f',9)
   block(x+a*.578,-.087,.07,.07,.065,1.99,'42352a')
@@ -1226,6 +1426,7 @@ for n,X,Z,poly in doors+[('Каркас у Янгеля',17.6,299.5,[(12.4,294.3
   reveal(-15.3,.75,2.57,1.11,1.75,'t','white')
   glazing(-13.15,3.21,2.6,1.85,1.56,'fixed','trim',1)
   gutter(-15.3,.75,4.3,5.6,4.99,'gable','green')
+ if n in joinery:detail_front()
  cut_openings()
  if transform:verts[:]=[transform(*p) for p in verts]
  openings.clear();sideOpenings.clear()
@@ -1247,6 +1448,8 @@ for n,X,Z,poly in doors+[('Каркас у Янгеля',17.6,299.5,[(12.4,294.3
   for j in tri.vertices:
    u,v,y=mesh.vertices[j].co
    out.extend(struct.pack('<hhhBBBB',round(s*(offset+v)*100),round(y*100),round((Z+s*u)*100),*tint,k))
+assert finished==set(joinery)
+print("Detailed facades:",len(finished))
 assert len(models)==len(doors)-1
 print('Recessed glazing:',glassCount)
 Path('houses.bin').write_bytes(out)
@@ -1258,4 +1461,4 @@ for screen in bpy.data.screens:
    view.shading.color_type='MATERIAL';view.shading.show_cavity=True
    view.region_3d.view_location=(0,-110,2)
    view.region_3d.view_distance=55
-bpy.ops.wm.save_as_mainfile(filepath=str(Path('Yunosti-XVIII.blend').resolve()),compress=True)
+bpy.ops.wm.save_as_mainfile(filepath=str(Path('Yunosti-XIX.blend').resolve()),compress=True)

@@ -32,7 +32,8 @@ void main(){
 in vec3 p,c;
 in vec2 st;
 in float k,dist;
-uniform sampler2D photos,sat,asphalt,shadows;
+uniform sampler2D photos,sat,asphalt,shadows,stainMap;
+uniform vec2 stainBase;
 uniform vec3 eye;
 out vec4 color;
 uniform highp sampler2DShadow sun;
@@ -133,17 +134,17 @@ void main(){
    color=vec4(vec3(.81,.89,1.)*(.44+.56*(1.-d*d)),1);return;
   }
   if(k>21.5){
-   // 5x7 pixel columns, around the entire cylinder: С НОВЫМ ГОДОМ! БРАТСК
+   // 5x7 pixel columns, on each flat display: С НОВЫМ ГОДОМ! БРАТСК
    const int letters[144]=int[144](62,65,65,65,34,0,0,0,0,0,0,0,127,8,8,8,127,0,62,65,65,65,62,0,127,73,73,73,54,0,127,72,48,0,127,0,127,2,12,2,127,0,0,0,0,0,0,0,127,1,1,1,1,0,62,65,65,65,62,0,96,63,33,63,96,0,62,65,65,65,62,0,127,2,12,2,127,0,0,0,95,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,127,73,73,73,49,0,127,9,9,9,6,0,126,9,9,9,126,0,1,1,127,1,1,0,62,65,65,65,34,0,127,8,20,34,65,0,0,0,0,0,0,0,0,0,0,0,0,0);
-   vec2 px=vec2(st.x*4.5+floor(clockTime*9.),(1.-st.y)*9.-1.);
+   vec2 px=vec2(st.x*5.25+floor(clockTime*9.),(1.-st.y)*9.-1.);
    int mask=letters[int(mod(floor(px.x),float(144)))];
    float on=px.y<0.||px.y>=7.?0.:float((mask>>int(px.y))&1);
    float dotLed=1.-smoothstep(.21,.64,length(fract(px)-.5));
    color=vec4(vec3(.041,.077,.155)+on*(.55+.67*dotLed)*vec3(.75,.926,1.),1);return;
   }
   if(k>20.5){
-   float power=p.y>54.?.83+.44*sin(3.*clockTime):1.;
-   if(p.y<45.6){
+   float power=p.y>54.9?.83+.44*sin(3.*clockTime):1.;
+   if(p.y<45.5){
     float edge=abs(st.x);
     if(edge>.83)discard;
     power=(.47+.38*pow(.5+.5*cos(p.y*8.-clockTime*3.),3.))*(1.16-1.11*smoothstep(.02,.65,edge));
@@ -190,7 +191,12 @@ void main(){
   rgb*=.923+.128*grain(p.xz*2.7+p.y*.41);
   rgb=mix(rgb,vec3(.39,.335,.263),.37*(1.-smoothstep(.18,.69,p.y+.13*grain(p.xz*6.))));
  }else if(k>16.5){
-  rgb*=.86+.25*grain(p.zy*27.);
+  vec2 panel=vec2(abs(normal.x)>.65?p.z:p.x,p.y);
+  float oxid=grain(panel*vec2(23.,1.16))*.41+grain(panel*vec2(5.,2.))*.38+.21*grain(panel*66.);
+  float lip=1.-smoothstep(.06,.48,p.y+.13*(oxid-.5));
+  rgb*=.79+.24*grain(panel*27.)+.18*oxid;
+  rgb=mix(rgb,vec3(.385,.226,.139),lip*smoothstep(.45,.71,oxid)*.72);
+  rgb+=.045*pow(1.-abs(dot(normal,ray)),3.);
  }else if(k>15.5){
   // The missing pieces reveal a recessed dark interior. Remaining glass is drawn separately.
   rgb=vec3(.039,.046,.054)+.026*grain(p.zy*5.);
@@ -229,7 +235,11 @@ void main(){
    vec3 refl=reflect(ray,normal);
    float sky=smoothstep(-.03,.22,refl.y+.034*grain(q*3.));
    rgb=mix(vec3(.115,.148,.154),vec3(.48,.57,.62),sky)*(.62+.37*grain(q*.62));
-   float curtains=.5+.5*cos(q.x*32.+1.2*sin(q.x*5.));
+   float room=noise(floor(vec2(q.x*.74,p.y*.312)));
+   float curtains=.5+.5*cos(q.x*(24.+room*13.)+1.2*sin(q.x*5.));
+   float fabric=smoothstep(.18,.37,abs(st.x-.5)+.055*sin(st.y*3.1+room*4.));
+   rgb*=.59+.25*room+.16*curtains*fabric;
+   rgb+=vec3(.177,.159,.129)*fabric*(.27+.73*curtains)*room;
    float shade=grain(vec2(q.x*.38, floor(q.y/3.3)));
    rgb*=.71+.41*shade;
    float treeLine=.081*grain(refl.xz*15.)+.04*grain(refl.xz*38.);
@@ -265,6 +275,13 @@ void main(){
    rgb=mix(rgb*(.78+weather+.25*noise(floor(b))),vec3(.64,.56,.47),mortar*(1.-smoothstep(.35,1.15,fwidth(b.y))));
   }else{
    float row=q.y*4.6083;
+   if(p.z< -168.&&p.z> -179.&&p.x>10.9&&p.x<12.5&&p.y>3.54){
+    float slat=floor(p.z*6.2);
+    float loss=grain(vec2(p.z*27.,p.y*.87))*.7+noise(vec2(slat,0.))*.3;
+    rgb=mix(rgb,vec3(.42,.326,.243),.85*smoothstep(.61,.86,loss));
+    rgb*=.67+.29*noise(vec2(slat,2.))+.18*grain(p.zy*vec2(52.,3.));
+    row=1.5;
+   }
    float wash=grain(q*vec2(4.,.66))*.16+grain(q*vec2(38.,3.))*.065;
    rgb*=.86+wash-.17*(1.-smoothstep(.27,.96,p.y+.13*wash));
    rgb*=.787+weather+.11*noise(vec2(floor(row),0.))+.108*fract(row)-.24*(1.-smoothstep(.0,.11,fract(row)))*(1.-smoothstep(.12,.95,fwidth(row)));
@@ -386,7 +403,10 @@ void main(){
   float rib=abs(N.x)>abs(N.z)?p.z:p.x;
   float fade=1.-smoothstep(.024,.141,fwidth(rib));
   float wave=sin(rib*47.);
-  rgb*=.89+.10*abs(N.y)+.13*wave*fade+.07*grain(p.xz*4.);
+  float sheet=fract(rib*1.12);
+  float overlap=1.-smoothstep(.0,.018+fwidth(rib),min(sheet,1.-sheet));
+  float dust=grain(vec2(rib*12.,p.y*.83))*.5+grain(p.xz*.87)*.5;
+  rgb*=.76+.10*abs(N.y)+.13*wave*fade+.07*grain(p.xz*4.)+.24*dust-.109*overlap*fade;
   if(p.x>10.&&p.x<27.&&p.z> -118.&&p.z< -101.&&p.y>3.)rgb*=vec3(.674,.744,.836);
   float glint=pow(max(0.,dot(normal,normalize(light-ray))),14.);
   rgb+=glint*vec3(.048,.045,.038)*(.52+.48*wave*fade);
@@ -454,13 +474,23 @@ void main(){
    float compacted=(1.-smoothstep(2.77,3.32,abs(p.x)+.31*grit))*(.21+.18*track+.092*grain(p.xz*vec2(8.,1.4)));
    float pools=.24*pow(.5+.5*cos(p.z*.206),5.)*(1.-smoothstep(1.,6.,abs(p.x-3.)));
    rgb=snow*(1.-compacted)+vec3(1.,.51,.124)*pools;
+   if(k>19.5){
+    vec2 uv=(p.xz-stainBase)/16.;
+    if(all(greaterThan(uv,vec2(0.)))&&all(lessThan(uv,vec2(1.)))){
+     float dye=texture(stainMap,uv).r;
+     float strength=smoothstep(.044,.69,dye*(.74+.42*grit));
+     vec3 yellow=mix(vec3(.926,.834,.315),vec3(.745,.569,.067),dye);
+     rgb=mix(rgb,yellow*(.68+.21*lit+.2*grit),strength*.94);
+    }
+   }
    if(k<.5)rgb*=.73+.27*smoothstep(-.046,.013,p.y);
   }else if(k>9.5&&k<10.5){
    float house=noise(floor(vec2(p.z*.093,p.x*.108)));
    float glow=grain(vec2(p.z*1.47,p.y*.25));
    rgb*=vec3(.48,.54,.67);
    if(house>.28||abs(p.z+110.)<8.){
-    float folds=.74+.14*cos((p.x+p.z)*23.)+.12*glow;
+    float folds=.64+.12*cos((p.x+p.z)*23.)+.19*glow+.071*sin(p.z*3.);
+    folds*=.81+.19*smoothstep(.1,.45,abs(st.x-.5));
     rgb=mix(rgb,vec3(1.,.612,.243)*folds,.78);
     float u=st.x*4.;
     float v=(st.y-.78+.105*sin(st.x*3.14159))*10.;
@@ -1195,7 +1225,16 @@ for(const [k,q,w,,back] of garageList){
  for(const sign of [-1,1]){
   const z=q+sign*w/2
   if(garageList.some(([side,u,d])=>side===k&&Math.abs(u-sign*d/2-z)<.001))continue
-  wall(a,z,a+Math.sign(a)*(back+.05),z,1.65,cement)
+  // Turn the actual fence into the reveal, matching the neighbouring panel.
+  const row=survey[k].find(([lo,hi])=>z+sign*.01>=lo&&z+sign*.01<hi)
+  const height=row?.[4]??1.65,shade=row?rgbHex(row[3]):cement
+  const to=a+Math.sign(a)*(back+.05),mid=(a+to)*.5
+  const wood=['point','aged','log','low'].includes(row?.[2])
+  wall(a,z,to,z,height,shade)
+  box(mid,.025,z,back+.05,height-.027,.034,shade,wood?9:row?.[2]==='brick'?8:2)
+  box(mid,height-.019,z,back+.081,.04,.067,wood?shade:metal)
+  box(a,.003,z,.078,height+.048,.078,wood?shade:metal)
+  for(const y of [.23,height-.26])box(mid,y,z-sign*.03,back+.046,.05,.034,metal)
  }
 }
 for(const portal of portals)pedestrian(portal)
@@ -1472,7 +1511,7 @@ for(let s of [1,-1]){
 for(let b of [-1,1]){face([[-400,-40,b*400],[400,-40,b*400],[400,400,b*400],[-400,400,b*400]],white,5);face([[b*400,-40,-400],[b*400,-40,400],[b*400,400,400],[b*400,400,-400]],white,5)}
 face([[-400,400,-400],[400,400,-400],[400,400,400],[-400,400,400]],white,5)
 // Leaf clusters around visible trees and hedges.
-for(let [a,b,h] of [[-9.52,-86.73,8.4],[7,38.85,7.6],[7.36,95.82,4.72],[9.46,103.67,4.12],[10,-269,8],[10.33,-175.37,3.54],[9,-149,3],[10,-94,4],[9,-66,7],[6.85,10.89,8.48],[10,40,4],[10,105,6],[9,115,4],[10,235,5],[10,262,4],[-12,-147,4],[-12,-127,4],[-13.3,-112.2,6.65],[-13,-114.95,5.76],[-13.65,-124,5.1],[-12,-92,5],[-11.3,-102.1,5.4],[-13,-69,5],[-12,-37,4],[-13,-10.65,5.25],[-13,11,8],[-12,73,4],[-13,175,4],[-13,245,4],[-17,318,10],[16,317,10],[23,320,12],[-24,320,12]]){
+for(let [a,b,h] of [[-9.52,-86.73,7.65],[7,38.85,7.6],[7.36,95.82,4.72],[9.46,103.67,4.12],[10,-269,8],[10.33,-175.37,3.54],[9,-149,1.63],[10,-94,4],[9,-66,7],[6.85,10.89,8.48],[10,40,4],[10,105,6],[9,115,4],[10,235,5],[10,262,4],[-12,-147,4],[-12,-127,4],[-13.3,-112.2,6.65],[-13,-114.95,5.76],[-13.65,-124,5.1],[-12,-92,5],[-11.3,-102.1,5.4],[-13,-69,5],[-12,-37,4],[-13,-10.65,5.25],[-13,11,8],[-12,73,4],[-13,175,4],[-13,245,4],[-17,318,10],[16,317,10],[23,320,12],[-24,320,12]]){
  if(b===10.89){
   roundPost(a,b,-.04,.122,5.1,[.728,.711,.638])
   for(let i=0;i<27;i++)roundPost(a,b,.11+i*.177,.124,.012+.013*(1+Math.sin(i*2.41)),[.24,.219,.191])
@@ -1487,7 +1526,7 @@ for(let [a,b,h] of [[-9.52,-86.73,8.4],[7,38.85,7.6],[7.36,95.82,4.72],[9.46,103
   face([[a-.066,y,b-.05],[a+.066,y,b+.05],[a+u,y+.215*h,b+v]],[.245,.19,.15])
  }
  for(let i=0;i<25;i++){
-  const r=h*(b===-10.65?.159:.25),u=a+r*.67*Math.sin(i*2.4),v=b+r*.67*Math.cos(i*2.4),y=h*((b< -100&&b> -124?.28:.39)+i*.019)
+  const r=h*(b===-10.65?.159:b===-86.73?.162:b< -110&&b> -128?.191:.25),u=a+r*.67*Math.sin(i*2.4),v=b+r*.67*Math.cos(i*2.4),y=h*((b< -100&&b> -124?.28:.39)+i*.019)
   const dx=r*Math.sin(i*1.41),dz=r*Math.cos(i*1.41)
   face([[u-dx,y-r,v-dz],[u+dx,y-r,v+dz],[u+dx,y+r,v+dz],[u-dx,y+r,v-dz]],[b===-102.1?2:1,.71+i*.021,.1],6,tex(0,1,1,0))
  }
@@ -1656,10 +1695,15 @@ for(let j=0;j<5;j++)box(-10.15,.011,-12.4-j*1.41,1.66,.038,1.39,[.48,.438,.388])
 // Gate numbers and the two small wall plates across from each other.
 for(let i=0;i<doors.length;i++){
  const [n,X,Z]=doors[i],s=Math.sign(X),g=gates.filter(o=>Math.sign(o.a)===s).sort((a,b)=>Math.abs(a.g-Z)-Math.abs(b.g-Z))[0]
+ if(n==='24'){
+  const u=i%8*128,v=Math.floor(i/8)*48
+  face([[11.288,3.71,-169.337],[11.311,3.71,-168.477],[11.311,3.986,-168.477],[11.288,3.986,-169.337]],white,1,tex(u+1,v+1,u+126,v+46))
+  continue
+ }
  if(n!=='18'&&n!=='17'&&(!g||Math.abs(g.g-Z)>12||g.number))continue
  if(n!=='18'&&n!=='17')g.number=n
- const a=n==='18'?11.21:n==='17'?-15.445:g.a-s*.15,b=n==='18'?-116.87:n==='17'?-106.34:g.g-s*.94
- const h=n==='18'?2.31:n==='17'?2.16:Math.min(1.46,g.h-.38),u=i%8*128,v=Math.floor(i/8)*48
+ const a=n==='18'?11.247:n==='17'?-15.445:g.a-s*.15,b=n==='18'?-116.37:n==='17'?-106.34:g.g-s*.94
+ const h=n==='18'?2.683:n==='17'?2.16:Math.min(1.46,g.h-.38),u=i%8*128,v=Math.floor(i/8)*48
  face([[a,h,b-.32*s],[a,h,b+.32*s],[a,h+.24,b+.32*s],[a,h+.24,b-.32*s]],white,1,tex(u+1,v+1,u+126,v+46))
 }
 // Group triangles once by distance along the street, then submit nearby sections only.
@@ -2257,37 +2301,44 @@ for(const [a,step] of [[3.1,.16],[-3.1,-.16],[5.98,.32],[-7.66,-.32]]){
   prev=row
  }
 }
-// Tower behind the shelter at Yangel. The cone, LED belt and beacon have separate materials.
+// Four planar trusses on the original site. All dimensions below are metres.
+const towerCorner=(side,t,y,r)=>{
+ const u=(2*t-1)*r
+ return [[-u,y,363-r],[-r,y,363+u],[u,y,363+r],[r,y,363-u]][side]
+}
 {
- const at=(i,y,r)=>[-.665*r*Math.cos(i*PI/16),.654*y,363+.665*r*Math.sin(i*PI/16)]
- const ring=(y,h,r,R,c,m)=>{
-  for(let i=0;i<32;i++)face([at(i,y,r),at(i+1,y,r),at(i+1,y+h,R),at(i,y+h,R)],c,m,[[i,0],[i+1,0],[i+1,1],[i,1]])
- }
- const steel=[.22,.216,.247],red=[.62,.08,.063]
- for(let j=0;j<20;j++){
-  const y=4*j,r=2.21-j*.085,R=r-.085
-  for(let i=0;i<32;i+=8){
-   const beam=(a,b,Y,H,u,v,w)=>face([at(a-w,Y,u),at(a+w,Y,u),at(b+w,H,v),at(b-w,H,v)],j%4<2?red:cement,23)
-   beam(i,i,y,y+4,r,R,.54)
-   beam(i,i+8,y,y+4,r,R,.28)
-   beam(i+8,i,y,y+4,r,R,.28)
+ const steel=[.19,.188,.207],red=[.63,.092,.072]
+ const half=y=>6.13-.106*y
+ for(let side=0;side<4;side++){
+  const at=(t,y,r=half(y))=>towerCorner(side,t,y,r)
+  function panel(y,h,r,R,c,m){
+   face([at(0,y,r),at(1,y,r),at(1,y+h,R),at(0,y+h,R)],c,m,[[0,0],[8,0],[8,1],[0,1]])
   }
-  if(j%4===0)ring(y,.37,r+.25,r+.25,steel,23)
- }
- ring(33,1.03,7.71,7.71,steel,23)
- ring(34,4.52,7.66,7.66,white,22)
- ring(38.52,.47,7.81,7.81,steel,23)
- ring(69,.8,2.95,2.95,steel,23)
- ring(69.8,2.35,2.89,2.89,[1,.06,.055],21)
- ring(72.15,2.07,2.86,2.14,[1,.93,.8],21)
- ring(74.22,.72,2.14,1.17,white,21)
- ring(74.94,11.4,.48,.21,cement,23)
- ring(84.8,1.29,.57,.45,[1,.05,.06],21)
- for(let i=0;i<32;i++){
-  const cable=(y,r,w)=>[at(i-w,y,r),at(i+w,y,r)]
-  for(const [a,b,col] of [[1,34,[1,.133,.121]],[38.52,57,[.164,.4,1]],[57,70,[.76,.89,1]]]){
-   const edge=y=>cable(y,12.88-.149*y,.39)
-   face([...edge(a),...edge(b).reverse()],col,21,[[-1,0],[1,0],[1,1],[-1,1]])
+  for(let j=0;j<14;j++){
+   const y=3.25*j,Y=y+3.25,col=j%4<2?red:cement
+   for(const t of [0,1]){
+    const f=t?-.019:.019
+    face([at(t,y),at(t+f,y),at(t+f,Y),at(t,Y)],col,23)
+    face([at(t,y+.086),at(1-t,Y),at(1-t,Y-.094),at(t,y)],col,23)
+   }
+   panel(y,.085,half(y),half(y+.085),steel,23)
+  }
+  // Slim horizontal LED boards and square service platforms.
+  panel(23.62,.24,4.07,4.07,steel,23)
+  panel(23.86,1.93,3.98,3.98,white,22)
+  panel(25.79,.16,4.07,4.07,steel,23)
+  panel(45.4,.33,1.7,1.7,steel,23)
+  panel(45.73,1.1,1.56,1.56,[1,.055,.046],21)
+  panel(46.83,1.28,1.51,1.28,[1,.95,.89],21)
+  panel(48.11,.16,1.32,1.32,steel,23)
+  panel(48.27,7.36,.293,.123,cement,23)
+  panel(54.97,.64,.29,.26,[1,.11,.08],21)
+  // Straight light strands fixed to the edges of each truss.
+  for(let j=0;j<8;j++){
+   const cable=(y,w)=>at((j+w)/8,y,half(y)+.084)
+   for(const [a,b,col] of [[.33,23.62,[.98,.17,.142]],[25.95,37.1,[.215,.39,1]],[37.1,45.4,[.79,.92,1]]]){
+    face([cable(a,-.135),cable(a,.135),cable(b,.135),cable(b,-.135)],col,21,[[-1,0],[1,0],[1,1],[-1,1]])
+   }
   }
  }
 }
@@ -2460,6 +2511,7 @@ function streetDraw(){
   const angle=a.yaw,viewPitch=raised?elevation:index===1?secondPitch:pitch
   const sy=zoom*Math.max(1.58,ratio*1.056)
   G.viewport(index*width,0,width,canvas.height)
+  if(weatherMode===4)uploadStains(index,camera[0],camera[2])
   G.uniform3f(sceneLoc('eye'),...camera)
   G.uniform4f(sceneLoc('rot'),Math.cos(angle),Math.sin(angle),Math.cos(viewPitch),Math.sin(viewPitch))
   G.uniform2f(sceneLoc('lens'),sy/ratio,sy)

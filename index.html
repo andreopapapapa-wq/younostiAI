@@ -103,6 +103,7 @@ const gardenShop=all.push([332.44,26.83,'Садовница · Янгеля, 103
 all.push([337.92,13.43,'Садовница · боковой вход',1.09,.027],[201.72,-1,'№ 7 · бетонный съезд',Math.PI,-.107],[222.7,1,'№ 4 · парные гаражи',0,-.139],[212,-1,'№ 5 · забор у колонки',Math.PI,-.054])
 const winterTower=all.push([311.8,1.12,'Новогодняя вышка · за остановкой',1.593,.437])-1
 all.push([-110,-3.3,'Зимний вечер · Юности, 18',0,.135],[288,2.45,'Снег на Юности',1.523,-.156])
+all.push([80,2.17,'Сугроб · рисунок струёй',0,-.76])
 let section
 all.forEach((v,i)=>{
  if(i===0||i===5||i===data.length||i===streetDetails){
@@ -166,7 +167,7 @@ const aerial=layers.map(([label,src])=>{
 })
 if(offline){
  $('mode').textContent='Сверху'
- $('credits').textContent='3D-реконструкция · Юности XVIII'
+ $('credits').textContent='3D-реконструкция · Юности XIX'
  $('desktop').innerHTML='WASD — шаг, мышь или стрелки — обзор, Shift — бег.<br>V — обзор дворов в 3D, E — план с номерами домов.<br>1 — дом № 18, 2 — перекрёстки, 3 — вдоль улицы, Esc — пауза.'
  $('mobile').textContent='Двигайся джойстиком, веди пальцем по экрану для обзора. Нажми «Камень», чтобы выбрать маркер или струю. «Свет» меняет сезон. Новогодняя вышка — в списке «Место».'
 }
@@ -196,7 +197,7 @@ function switchView(){
  $('yard').textContent=yard?'На улицу':'Дворы'
  $('source').hidden=offline||!yard
  $('label').textContent=yard?(offline?'БРАТСК / ПЛАН':'БРАТСК　 /　 СПУТНИК'):solid?'БРАТСК / 3D':'БРАТСК　 /　 360°'
- $('credits').textContent=offline?'3D-реконструкция · Юности XVIII':'Панорамы © Яндекс'
+ $('credits').textContent=offline?'3D-реконструкция · Юности XIX':'Панорамы © Яндекс'
  dirty=true
 }
 function changeLayer(){
@@ -242,7 +243,7 @@ function drawYard(){
  $('title').textContent='Рядом с № '+nearest[0]
  $('pin').textContent=name+'　·　'+Math.round(Math.abs(x))+' м от оси улицы'
  $('source').textContent=name+' ⇄'
- $('credits').textContent=offline?'План по модели · Юности XVIII':'Снимок © '+name+'　·　Север на 4° левее вертикали'
+ $('credits').textContent=offline?'План по модели · Юности XIX':'Снимок © '+name+'　·　Север на 4° левее вертикали'
  $('point').style.left=((z+325)/651*100)+'%'
  dirty=false
 }
@@ -292,7 +293,7 @@ function axis(){
 }
 $('axis').onclick=axis
 function setWeather(mode){
- if(mode!==4)prints.length=0
+ if(mode!==4){prints.length=0;stains.clear();lastDrop.clear()}
  weatherMode=mode;sunZ=Infinity;dirty=true
  $('label').textContent=['БРАТСК / ДЕНЬ','БРАТСК / ЗАКАТ','БРАТСК / ПОСЛЕ ДОЖДЯ','БРАТСК / ЛЕТНИЙ ВЕЧЕР','БРАТСК / НОВЫЙ ГОД'][mode]
 }
@@ -377,7 +378,7 @@ onkeydown=e=>{
  if(e.code==='KeyP'&&!network){
   split=!split
   if(split){if(yard)switchView();if(!solid)toggleMode();regroup()}
-  $('credits').textContent=split?'Синий · WASD / G    |    Рыжий · стрелки / L':'Юности XVIII'
+  $('credits').textContent=split?'Синий · WASD / G    |    Рыжий · стрелки / L':'Юности XIX'
   dirty=true
  }
  if(e.code==='KeyB')setWeather((weatherMode+1)%5)

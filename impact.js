@@ -274,7 +274,7 @@ function drawImpacts(){
   }else tri(add3(p,v),add3(p,v,-.72),add3(p,u),[f*.84,f,f*1.075])
  }
  if(weatherMode===4)snowTracks((a,b,c,t)=>{for(const p of [a,b,c])vertices.push(...p,0,0,...t,25)})
- renderTools(tri)
+ renderTools(tri,weatherMode===4?(a,b,c,t)=>{for(const p of [a,b,c])vertices.push(...p,0,0,...t,25)}:tri)
  G.bindVertexArray(personVAO);G.bindBuffer(G.ARRAY_BUFFER,personBuffer)
  G.bufferData(G.ARRAY_BUFFER,new Float32Array(vertices),G.DYNAMIC_DRAW)
  G.drawArrays(G.TRIANGLES,0,vertices.length/9)
@@ -325,29 +325,97 @@ function waterSound(on){
  src.connect(filter);filter.connect(g);g.connect(ctx.destination);src.start()
  waterAudio=[ctx,src,g]
 }
+// A world-space stain mask. Only occupied 4 m tiles live on the CPU.
+// Each viewport caches its own 16 m square, including both sides of tile seams.
+const stains=new Map(),lastDrop=new Map(),snowViews=[]
+const tileKey=(x,z)=>x+z*1024
+let stainVersion=0
+function snowDab(x,z,amount){
+ const X=x*32-.5,Z=z*32-.5
+ for(let j=Math.floor(Z)-2;j<=Z+3;j++)for(let i=Math.floor(X)-2;i<=X+3;i++){
+  const falloff=1-((i-X)**2+(j-Z)**2)/6.76
+  if(falloff<=0)continue
+  const key=tileKey(Math.floor(i/128),Math.floor(j/128))
+  let tile=stains.get(key)
+  if(!tile){
+   if(stains.size>=256)stains.delete(stains.keys().next().value)
+   tile={pixels:new Uint8Array(16384)}
+   stains.set(key,tile)
+  }
+  const pos=(i&127)+128*(j&127)
+  tile.pixels[pos]=Math.min(255,tile.pixels[pos]+Math.round(amount*falloff*falloff))
+  tile.version=++stainVersion
+ }
+}
+function snowStroke(actor,p){
+ const old=lastDrop.get(actor),dist=old?Math.hypot(...sub3(p,old)):Infinity
+ if(dist<.64){
+  const n=Math.ceil(dist*40)
+  for(let i=1;i<n;i++)snowDab(old[0]+(p[0]-old[0])*i/n,old[2]+(p[2]-old[2])*i/n,138)
+ }
+ snowDab(p[0],p[2],dist<.018?59:186)
+ lastDrop.set(actor,p)
+}
+const blankTile=new Uint8Array(16384)
+function uploadStains(view,x,z){
+ let cache=snowViews[view]
+ if(!cache){
+  cache=snowViews[view]={tex:G.createTexture(),versions:[]}
+  bind(5,cache.tex)
+  G.texImage2D(G.TEXTURE_2D,0,G.R8,512,512,0,G.RED,G.UNSIGNED_BYTE,null)
+  for(const param of [G.TEXTURE_MIN_FILTER,G.TEXTURE_MAG_FILTER])G.texParameteri(G.TEXTURE_2D,param,G.LINEAR)
+  for(const param of [G.TEXTURE_WRAP_S,G.TEXTURE_WRAP_T])G.texParameteri(G.TEXTURE_2D,param,G.CLAMP_TO_EDGE)
+ }else bind(5,cache.tex)
+ const X=Math.floor(x/4)-2,Z=Math.floor(z/4)-2
+ G.uniform1i(sceneLoc('stainMap'),5)
+ G.uniform2f(sceneLoc('stainBase'),X*4,Z*4)
+ for(let j=0;j<4;j++)for(let i=0;i<4;i++){
+  const tile=stains.get(tileKey(X+i,Z+j)),slot=j*4+i,version=tile?.version||0
+  if((cache.versions[slot]||0)===version)continue
+  G.texSubImage2D(G.TEXTURE_2D,0,128*i,128*j,128,128,G.RED,G.UNSIGNED_BYTE,tile?.pixels||blankTile)
+  cache.versions[slot]=version
+ }
+}
 function emitWater(a,r){
- const v=clamp(r+.18,-.56,.53),c=Math.cos(a.yaw),s=Math.sin(a.yaw)
+ const v=clamp(r+(weatherMode===4?.38:.18),-.78,.53),c=Math.cos(a.yaw),s=Math.sin(a.yaw)
  const start=[a.x+.265*c,level(a.x,a.z)+.921,a.z+.265*s]
- const speed=4.36+.13*Math.sin(flowTime*18)
+ const speed=4.36+.039*Math.sin(flowTime*18)
  const point=t=>[start[0]+c*speed*Math.cos(v)*t,start[1]+speed*Math.sin(v)*t-4.905*t*t,start[2]+s*speed*Math.cos(v)*t]
  const path=[start]
- let normal=[0,1,0],end=start
+ let normal=[0,1,0],end=start,onSnow=false
  for(let j=1;j<=27;j++){
   const prev=end;end=point(j*.033)
   const hit=collide(prev,sub3(end,prev))
-  const ground=level(end[0],end[2])+.016
+  // Test the snow before a wall behind it. Bisect at first contact to avoid
+  // skipping from one side of a ridge to the other at low frame rates.
+  const limit=hit?hit.p:end
+  if(limit[1]<=level(limit[0],limit[2])+.009){
+   let lo=prev,hi=limit
+   for(let i=0;i<8;i++){
+    const m=add3(lo,sub3(hi,lo),.5)
+    if(m[1]>level(m[0],m[2])+.009)lo=m
+    else hi=m
+   }
+   end=hi
+   const [x,,z]=end
+   normal=unit3([level(x-.02,z)-level(x+.02,z),.04,level(x,z-.02)-level(x,z+.02)])
+   onSnow=weatherMode===4&&snowHeight(x,z)>baseLevel(x,z)+.003
+   path.push(end);break
+  }
   if(hit){
    normal=surfaceNormal(hit.i)
    if(normal[0]*c+normal[2]*s>0)normal=normal.map(t=>-t)
    end=add3(hit.p,normal,.012)
-  }else if(end[1]<=ground)end[1]=ground
+   path.push(end);break
+  }
   path.push(end)
-  if(hit||end[1]<=ground)break
  }
+ if(onSnow)snowStroke(a,end)
+ else lastDrop.delete(a)
  jets.set(a,path)
- const spot=wetSpots.find(b=>Math.hypot(...sub3(end,b.p))<.094)
+ const spot=wetSpots.find(b=>b.onSnow===onSnow&&Math.hypot(...sub3(end,b.p))<.094)
  if(spot){spot.age=0;spot.r=Math.min(.29,spot.r+.006)}
- else wetSpots.push({p:end,n:normal,r:.055,age:0})
+ else wetSpots.push({p:end,n:normal,r:.055,age:0,onSnow})
  if(wetSpots.length>112)wetSpots.shift()
  for(let j=0;j<3;j++){
   const velocity=add3([Math.random()-.5,.33+Math.random(),Math.random()-.5],normal,.38)
@@ -368,7 +436,7 @@ function advanceTools(dt){
  if(step)jetStep%=1/40
  for(const [a,run,r] of opts){
   if(run&&step)emitWater(a,r)
-  if(!run&&jets.delete(a))dirty=true
+  if(!run){lastDrop.delete(a);if(jets.delete(a))dirty=true}
  }
  waterSound(jets.size>0)
  if(spray.length||wetSpots.length||jets.size)dirty=true
@@ -378,7 +446,7 @@ function advanceTools(dt){
  }
  for(let i=wetSpots.length-1;i>=0;i--)if((wetSpots[i].age+=dt)>15)wetSpots.splice(i,1)
 }
-function renderTools(tri){
+function renderTools(tri,liquid){
  const basis=n=>unit3(cross3(n,Math.abs(n[1])>.8?[1,0,0]:[0,1,0]))
  function disk(p,n,r,c,count,wet=false){
   const u=basis(n),v=cross3(u,n)
@@ -394,7 +462,7 @@ function renderTools(tri){
   const l=add3(a,side,.016),r=add3(a,side,-.016),L=add3(b,side,.016),R=add3(b,side,-.016)
   tri(l,r,R,colour);tri(l,R,L,colour);disk(b,n,.016,colour,6)
  }
- for(const {p,n,r,age} of wetSpots)disk(p,n,r*Math.min(1,(15-age)/4),[.394,.32,.151],23,true)
+ for(const {p,n,r,age,onSnow} of wetSpots)if(!onSnow)disk(p,n,r*Math.min(1,(15-age)/4),[.394,.32,.151],23,true)
  for(const path of jets.values()){
   const u=unit3(cross3(sub3(path[1],path[0]),[0,1,0]))
   let ring
@@ -404,12 +472,12 @@ function renderTools(tri){
    const next=Array.from({length:7},(_,j)=>add3(add3(p,u,radius*Math.cos(j*2*PI/7)),v,radius*Math.sin(j*2*PI/7)))
    if(ring)for(let j=0;j<7;j++){
     const k=(j+1)%7,c=j===3?[1,.963,.517]:[.91,.713,.118]
-    tri(ring[j],next[j],ring[k],c);tri(next[j],next[k],ring[k],c)
+    liquid(ring[j],next[j],ring[k],c);liquid(next[j],next[k],ring[k],c)
    }
    ring=next
   }
  }
- for(const {p} of spray)tri(add3(p,[.011,0,.009]),add3(p,[-.011,0,-.009]),add3(p,[0,.03,0]),[1,.837,.292])
+ for(const {p} of spray)liquid(add3(p,[.011,0,.009]),add3(p,[-.011,0,-.009]),add3(p,[0,.03,0]),[1,.837,.292])
 }
 
 // Use the same stride phase as the character animation.
