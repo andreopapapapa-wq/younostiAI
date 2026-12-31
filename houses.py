@@ -15,9 +15,9 @@ models={
 '2Б':('gable',4.1,7.5,'ivory','tin','www','W','garageL'),
 '3':('cross',3.4,5.8,'sand','wine','wwd','','chim'),
 '4':('barn',3.2,7.0,'white','wine','wwww','wW','plain'),
-'5':('cross',3.1,5.7,'brick','tin','wwd','','shedL'),
+'5':('gable',4.93,6.88,'b97437','743e2f','wwd','w','shedL'),
 '6':('barn',3.7,7.35,'sand','coal','wwW','ww','brick'),
-'7':('barn',3.85,7.25,'cream','brown','wdw','ww','porch'),
+'7':('barn',3.49,7.22,'cream','brown','wdw','ww','plain'),
 '8':('barn',3.48,7.94,'wheat','brown','ww','ww','garageL'),
 '9':('cross',3.4,6.45,'taupe','tin','wwd','','balR'),
 '10':('barn',3.4,6.9,'wheat','blue','wwd','ww','garageR'),
@@ -37,9 +37,9 @@ models={
 '15':('cross',3.0,5.3,'log','brown','wdw','','shedL'),
 '16Г':('gable',3.65,6.6,'brick','brown','wwW','s','garageL'),
 '16Д':('gable',3.36,6.51,'amber','brown','ww','','plain'),
-'16':('gable',3.22,6.38,'log','rust','www','','trim'),
+'16':('gable',3.22,6.84,'log','6d463c','www','','trim'),
 '16А':('barn',3.25,6.8,'log','tin','www','w','white'),
-'16Е':('barn',3.2,7.15,'brownwood','coal','wWd','t','white'),
+'16Е':('barn',3.2,7.15,'brownwood','752e3b','wWd','t','white'),
 '16В':('barn',3.32,6.53,'brownwood','wine','www','ww','plain'),
 '16Б':('gable',3.18,7.23,'log','tin','Www','w','balC'),
 '17':('flat',3.95,4.25,'masonry','tin','WdW','', 'store'),
@@ -166,6 +166,7 @@ elevations={
  '2Б':[(.053,1.82,1.33,4.34,'w')],
  '4':[(-.184,1.35,1.26,3.76,'w'),(.117,2.1,1.26,3.76,'w')],
  '6':[(-.141,1.21,.97,4.02,'w'),(.147,1.26,.97,4.02,'w')],
+ '5':[(.07,1.52,1.5,3.18,'fixed')],
  '7':[(-.143,1.42,1.47,4.12,'w'),(.126,1.36,1.47,4.12,'fixed')],
  '8':[(-.157,1.39,1.54,4.19,'w'),(.149,1.41,1.56,4.19,'w')],
  '10':[(-.127,1.61,1.22,3.99,'w'),(.116,1.56,1.22,3.99,'w')],
@@ -590,7 +591,7 @@ garages={
  '10':[(170.45,4.37,'flat','brick','5e3a32','rolling')],
  '8':[(183.35,5.75,'slope','wheat','34333a','wicket')],
  '7':[(201.72,4.65,'flat','brick','503533','split')],
- '16Е':[(-54.94,4.78,'flat','old','583627','split')],
+ '16Е':[(-62.14,4.78,'gable','old','583627','split')],
  '6':[(206.06,4.38,'slope','brick','262529','split')],
  '4':[(220.88,4.49,'raw','514e48','383634','rolling'),(225.25,4.25,'gable','brick','355673','split')],
  '2Б':[(266.1,4.58,'gable','ivory','683434','rolling')],
@@ -918,7 +919,7 @@ def make():
 # Parcel edges are independent of changes in street fence material.
 # z at frontage, z at rear, height, finish. Back lines are approximate.
 lotEdges={
- 1:[(-319,-319,1.8,'green'),(-312,-311.9,1.72,'old'),(-300.28,-299.8,1.84,'brown'),(-281,-279,1.73,'pine'),(-257,-258,1.97,'wine'),(-236.65,-236.6,1.8,'brick'),(-215.2,-214,1.9,'green'),(-183.5,-182,1.52,'old'),(-161,-160,1.71,'concrete'),(-138,-138.9,1.87,'old'),(-119,-118.4,1.91,'brown'),(-99,-98,1.64,'log'),(-78.3,-78.3,1.65,'old'),(-69.3,-69.3,1.66,'old'),(-39,-42.2,1.67,'steel'),(-20,-20.4,1.83,'brown'),(-2,-2.5,1.61,'old'),(19.77,19.74,1.78,'wine'),(41.8,41.8,1.76,'wine'),(50.3,50.3,1.74,'blue'),(78.4,79,1.66,'pine'),(103,104,1.43,'old'),(138,138.9,1.72,'steel'),(160,159.8,1.34,'log'),(179,177,1.87,'brick'),(202,202.4,1.76,'brick'),(217.87,218.15,1.8,'wine'),(242,241,1.89,'green'),(261.85,262,1.77,'log'),(287,286.1,1.93,'white'),(318,318,1.86,'tin')],
+ 1:[(-319,-319,1.8,'green'),(-312,-311.9,1.72,'old'),(-300.28,-299.8,1.84,'brown'),(-281,-279,1.73,'pine'),(-257,-258,1.97,'wine'),(-236.65,-236.6,1.8,'brick'),(-215.2,-214,1.9,'green'),(-183.5,-182,1.52,'old'),(-161,-160,1.71,'concrete'),(-138,-138.9,1.87,'old'),(-119,-118.4,1.91,'brown'),(-99,-98,1.64,'log'),(-78.3,-78.3,1.65,'old'),(-69.3,-69.3,1.66,'old'),(-39,-42.2,1.67,'steel'),(-20,-20.4,1.83,'brown'),(-2,-2.5,1.61,'old'),(19.77,19.74,1.78,'wine'),(41.8,41.8,1.76,'wine'),(50.3,50.3,1.74,'blue'),(78.4,79,1.66,'pine'),(103,104,1.43,'old'),(138,138.9,1.72,'steel'),(160,159.8,1.34,'log'),(179,177,1.87,'brick'),(202,202.4,1.76,'brick'),(217.87,218.15,1.8,'wine'),(242,241,1.89,'green'),(261.85,262,1.77,'log'),(287,286.1,1.93,'white'),(314.47,314.47,1.86,'tin')],
  -1:[(-319,-319,1.85,'concrete'),(-287.51,-287.51,1.79,'log'),(-254,-255,1.87,'steel'),(-208,-208,1.68,'old'),(-172,-171,1.72,'tin'),(-134,-133,1.8,'wine'),(-103,-103,1.91,'brown'),(-78.4,-78.4,1.75,'wine'),(-69.4,-69.4,1.79,'old'),(-44,-44.3,1.47,'brick'),(-24,-23,1.87,'log'),(-2,-2.4,1.48,'old'),(12.7,15,1.86,'green'),(41.7,41.7,1.67,'green'),(50,50,1.62,'old'),(79,78,1.76,'old'),(101.29,102.2,1.87,'steel'),(119.4,120.8,1.77,'brown'),(145,144.1,1.48,'blue'),(163,162.6,1.69,'old'),(181,182,1.7,'green'),(204.55,204,1.66,'brick'),(221,220,1.53,'blue'),(242,242.6,1.76,'old'),(258,257,1.78,'brown'),(275,273.9,1.82,'log'),(288.2,287.9,1.74,'steel'),(313,313,1.31,'green')]
 }
 for side,edges in lotEdges.items():
@@ -928,7 +929,7 @@ for side,edges in lotEdges.items():
   for end in (0,1):
    assert any(a[end]<Z<b[end] for a,b in zip(edges,edges[1:])),name
 def rearDepth(z):
- return 47 if s<0 and z in (-287.51,-254) else 43
+ return 37 if s>0 and z==314.47 else 47 if s<0 and z in (-287.51,-254) else 43
 def divider(z0,z1,h,matName):
  global Z,offset
  Z=z0;offset=8.1 if s==1 else 20.25 if z0==313 else 10.4
@@ -1120,6 +1121,20 @@ for n,X,Z,poly in doors+[('Телебашня',1,368,[(0,365),(1,371)]),('Кар
  elif n=="17":storefront()
  elif n=="18":mansard()
  else:make()
+ if n=='5':
+  # Red window surround and the recessed side addition in panorama 19.
+  A=.825+.07*(width-1.65)
+  for t in [-1,1]:
+   block(A+t*.872,-.053,3,.196,.146,1.84,'692535')
+  for H in [3,4.69]:block(A,-.059,H,1.92,.17,.146,'67232c')
+  block(-3.06,-.88,2.52,3.64,1.82,.122,'5e3a32')
+  for t in [-4.78,-1.34]:block(t,-1.66,.08,.102,.136,2.46,'533330')
+  face([(-4.99,-1.96,2.68),(-1.11,-1.96,2.68),(-1.11,.03,3.19),(-4.99,.03,3.19)],'763f37',3)
+ if n=='7':
+  block(0,-.8,.02,1.74,1.57,2.61,'d0bfa4',7)
+  reveal(0,-1.585,.12,1.19,2.35,'d','brown')
+  roof(0,-1.58,1.78,1.61,2.63,3.53,'gable','7a4930','b99772')
+  for t in [-.848,.848]:block(t,-1.59,.01,.096,.156,2.64,'723d2c')
  if n=='16':
   # Chamfered trim follows the dark attic opening.
   for u in [-1,1]:
@@ -1130,6 +1145,12 @@ for n,X,Z,poly in doors+[('Телебашня',1,368,[(0,365),(1,371)]),('Кар
     rod((u*A,-.043,3.32),(u*(A-.46),-.043,3.71+(4.5-A)*.44),.029,'665849')
   block(0,-.045,5.018,1.25,.134,.125,'837c68')
   face([(-5.57,-.76,3.047),(5.57,-.76,3.047),(5.57,0,3.256),(-5.57,0,3.256)],'6c5142',3)
+  # Narrow guard bars and projecting hood under the attic ridge.
+  for u in [-.56,-.28,0,.28,.56]:block(u,-.19,3.19,.042,.053,.84,'9b9285')
+  block(0,-.19,4.02,1.68,.084,.085,'9b9285')
+  for i in [-1,1]:
+   rod((0,-.26,5.64),(i*.97,-.26,4.87),.086,'806f5e')
+   rod((i*.97,-.26,4.87),(i*.81,-.26,4.65),.058,'806f5e')
   # Patchwork lean-to set deeper beside the veranda.
   garageBay(-8.98,5.91,2.16,6.66,2.25,'785245','674032','74645a',9)
   for j,c in enumerate(['90725f','a38568','6c8694','9e603b','af9076','865847']):
@@ -1233,7 +1254,7 @@ for n,X,Z,poly in doors+[('Телебашня',1,368,[(0,365),(1,371)]),('Кар
   dx,w,d,h,style={
    '22':(2.6,6.43,.78,3.02,'block'),'24':(2.92,4.14,2.65,3.04,'plank'),
    '16Д':(-5.41,4.92,1.9,2.76,'open'),'15Г':(1.47,6.64,6.38,2.68,'green'),
-   '15А':(3.92,4.75,2.35,2.77,'plank'),'16':(-3.06,5.09,2.07,2.69,'open'),
+   '15А':(4.26,4.54,2.35,2.86,'plank'),'16':(-3.06,5.09,2.07,2.69,'open'),
    '13Б':(6.39,5.41,2.26,3.19,'plank'),'11':(4.29,3.37,2.81,2.54,'open')}[n]
   left=dx-w/2;right=dx+w/2
   paint={'block':'918675','plank':'776353','doors':'573b2c','green':'21503d','open':'654432'}[style]
@@ -1258,6 +1279,12 @@ for n,X,Z,poly in doors+[('Телебашня',1,368,[(0,365),(1,371)]),('Кар
     face([(a,-d,h),(a,0,h),(a,0,h+.66)],paint,9)
    face([(left-.2,-d-.36,h),(right+.2,-d-.36,h),(right+.2,.21,h+.78),(left-.2,.21,h+.78)],'green' if style=='green' else 'tin',3)
    block(dx,-d-.35,h-.1,w+.41,.18,.16,'green' if style=='green' else 'dark')
+  if n=='15А':
+   for u in [3.15,4.39]:
+    reveal(u,-d,1.02,1.08,1.44,'w','786656')
+    for t in [-1,1]:block(u+t*.566,-d-.073,.87,.074,.125,1.66,'54473c')
+   block(3.77,-d-.101,.888,2.57,.156,.085,'49372e')
+   for j in range(7):block(5.96,-d-.068,.21+j*.358,.834,.092,.064,'453a31')
   if style=='doors':
    for j in [-1,1]:
     block(dx+j*1.14,-d-.09,.06,2.21,.1,2.46,'6a5b4b')
@@ -1462,7 +1489,7 @@ for screen in bpy.data.screens:
    view.shading.color_type='MATERIAL';view.shading.show_cavity=True
    view.region_3d.view_location=(0,-110,2)
    view.region_3d.view_distance=55
-bpy.ops.wm.save_as_mainfile(filepath=str(Path('Yunosti-v13.blend').resolve()),compress=True)
+bpy.ops.wm.save_as_mainfile(filepath=str(Path('Yunosti-v14.blend').resolve()),compress=True)
 
 def audit_scene():
  # Compare separate buildings, yards and boundaries. Adjacent fence ends meet.
