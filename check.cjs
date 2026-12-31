@@ -121,6 +121,20 @@ if(dents.length!==2)throw Error('metal')
 trial(4,-109.4,1.27,-109.4,8.1)
 if(broken.size!==2||dents.length!==2)throw Error('solid')
 if(sounds.length!==4||sounds.some(a=>!a.every(Number.isFinite)||!a.some(x=>Math.abs(x)>.01)))throw Error('sound')
+hero.x=x=6;hero.z=z=20.7;hero.yaw=yaw=0;pitch=-.13
+press('KeyM');keys.KeyK=1
+for(let n=0;n<10;n++){hero.yaw=yaw=.01*n;advanceImpacts(.03)}
+keys.KeyK=0;press('KeyM');advanceImpacts(.03)
+if(ink.length<5||penMode)throw Error('marker')
+soundContext.createBiquadFilter=()=>({connect(){},frequency:{},Q:{}})
+soundContext.createGain=()=>({gain:{setTargetAtTime(){}},connect(){}})
+soundContext.createBufferSource=()=>({connect(){},start(){},stop(){}})
+for(let i=0;i<3;i++)footstep({x:[1,3.8,7][i],z:2,speed:1.75,phase:100+i*4},true)
+hero.x=x=1;hero.z=z=-110;hero.yaw=yaw=0;pitch=-.54;keys.KeyU=1
+for(let n=0;n<8;n++)advanceImpacts(.03)
+if(!wetSpots.length||!jets.has(hero)||!spray.length)throw Error('water')
 draw()
-console.log('Throw, glass, mailbox, dents, sound synthesis and four lighting modes OK')
+keys.KeyU=0;advanceImpacts(.05)
+if(jets.size||waterAudio||sounds.length!==8||sounds.slice(4).some(s=>!s.every(Number.isFinite)||!s.some(v=>Math.abs(v)>.01)))throw Error('steps or water audio')
+console.log('Marker, flow, throw, glass, mailbox, dents, sound synthesis and four lighting modes OK')
 `)()

@@ -133,19 +133,8 @@ void main(){
  if(k>16.5){
   rgb*=.86+.25*grain(p.zy*27.);
  }else if(k>15.5){
-  // UV is measured in metres from the actual impact in the plane of this pane.
-  float r=length(st),angle=atan(st.y,st.x);
-  float tip=.185+.079*sin(5.*angle)+.048*sin(13.*angle)+.021*sin(27.*angle);
-  float spoke=angle*2.22817+.042*sin(r*43.+angle*7.);
-  float cut=abs(fract(spoke)-.5)*r*.43;
-  float ring=abs(fract(r*7.7+.088*sin(9.*angle)+.033*sin(23.*angle))-.5)*.13;
-  float line=min(cut,mix(.09,ring,step(.38,noise(floor(vec2(spoke,r*7.7))))));
-  float crack=(1.-smoothstep(.0006,.0017+min(.008,fwidth(r)),line))*(1.-smoothstep(.38,.93,r));
-  vec3 reflectDir=reflect(ray,normal);
-  rgb=mix(vec3(.115,.151,.184),skyColor(reflectDir),.25+.13*noise(floor(vec2(spoke,r*7.7))));
-  rgb=mix(rgb,vec3(.912,.954,1.),crack);
-  if(r<tip)rgb=vec3(.044,.045,.053)+.013*grain(p.zy*23.);
-  if(abs(r-tip)<.006)rgb=vec3(.79,.858,.9);
+  // The missing pieces reveal a recessed dark interior. Remaining glass is drawn separately.
+  rgb=vec3(.039,.046,.054)+.026*grain(p.zy*5.);
  }else if(k>14.5){
   float t=1.-st.y;
   float u=st.x*16.+.71*t*sin(13.*st.x+p.z*2.+clockTime*.92);
@@ -275,6 +264,13 @@ void main(){
   if(roadEdge<2.96){
    float worn=smoothstep(.012,.053,-p.y+.006*grain(p.xz*33.));
    float grit=grain(p.xz*65.);
+   float drift=.16*(grain(vec2(.1,p.z*.08))-.5);
+   float path=abs(abs(roadEdge-1.54+drift)-.77);
+   float polish=(1.-smoothstep(.06,.32,path))*(.4+.6*grain(p.xz*vec2(4.,.23)));
+   rgb*=1.-.085*polish;
+   rgb+=vec3(.076,.071,.062)*smoothstep(.74,.97,grit)*(1.-smoothstep(4.,14.,distanceEye));
+   float crumble=smoothstep(2.64,3.04,roadEdge+.29*(grain(p.xz*7.)-.5));
+   rgb=mix(rgb,vec3(.49,.435,.352)*(.59+.8*grit),crumble*.68);
    rgb=mix(rgb,vec3(.546,.47,.38)*(.59+.77*grit),worn);
    rgb*=1.-.33*exp(-abs(p.y+.017)*180.);
   }
@@ -1485,6 +1481,16 @@ for(let i=0;i<5400;i++){
  if(portals.some(([k,q])=>side===(k?-1:1)&&Math.abs(b-q)<.74))continue
  if(side>0&&(b>106&&b<118||b>129&&b<135))continue
  const a=side*(side>0?6.28+.86*(1+Math.sin(i*3.88)):6.84+1.66*(1+Math.sin(i*2.17)))
+ if(side>0&&i%4!==0){
+  const [l,r,h]=walkSection(b)
+  if(h>.06&&Math.sin(.67*b)+Math.cos(b*2.35)>.26){
+   const u=l-.117-.05*Math.cos(i),base=level(u,b)-.016
+   for(let k=0;k<2;k++){
+    const dx=.113*Math.cos(i+k*1.57),dz=.113*Math.sin(i+k*1.57),top=base+.135+.053*Math.sin(i*3)
+    face([[u-dx,base,b-dz],[u+dx,base,b+dz],[u+dx+.02,top,b+dz],[u-dx+.02,top,b-dz]],[.44,.463,.17],15,tex(0,0,1,1))
+   }
+  }
+ }
  const strength=.56+.25*Math.sin(b*1.72)+.19*Math.sin(b*.33)
  for(let j=0;j<3;j++){
   const X=a+.14*Math.cos(j+i),B=b+.21*Math.sin(i+j),H=(.09+.18*strength)*(.77+.27*Math.cos(i+j))
@@ -1720,6 +1726,8 @@ for(let i=0;i<5400;i++){
   }
   face([[7.77,H,a],[7.77,H,b],[9.69,H+.42,b],[9.69,H+.42,a]],[.553,.531,.48],3)
   box(7.797,H-.128,z,.109,.131,w,[.194,.153,.102])
+  for(let u=a+.042;u<b;u+=.151)box(7.772,H-.046,u,.08,.056,.084,[.57,.553,.512])
+  for(let u=a+.24;u<b;u+=.74)box(7.91,H-.213,u,.33,.079,.084,[.246,.221,.184])
  }
  for(const v of [-151.87,-148.28]){
   box(8.01,.463,v,.036,1.47,2.24,[.236,.221,.209])
@@ -1736,6 +1744,14 @@ for(let i=0;i<5400;i++){
  }
  for(let sign of [-1,1])box(8.007,0,-142.87+sign*.736,.132,2.645,1.463,[.233,.173,.147],17)
  box(7.934,2.65,-142.87,.17,.13,3.21,metal)
+ for(const side of [-1,1]){
+  const z=-142.87+side*1.434
+  for(const y of [.37,2.15]){
+   roundPost(7.927,z,y,.043,.194,iron)
+   box(7.938,y+.089,z-side*.113,.047,.061,.282,[.251,.204,.167])
+  }
+ }
+ latch(7.911,1.08,-142.71,1)
  barriers.push([8.01,-155.64,8.01,-140.3])
  approach(0,-142.87,3.15,'brick')
 }

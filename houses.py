@@ -306,18 +306,6 @@ def gutter(x,y,w,d,e,style,rc):
   for j in range(1,round((Vector(end)-Vector(start)).length/1.45)):
    p=Vector(start).lerp(Vector(end),j*1.45/(Vector(end)-Vector(start)).length)
    block(p.x,p.y,p.z-.114,.055 if style=='cross' else .2,.2 if style=='cross' else .055,.047,metal)
-  if side==1 and n in ['36А','13Б','5','15','11','24','9','3','1','15А','16','35']:continue
-  if style=='cross':z+=.13
-  top=(x+side*(w/2-.2),y-.53,z) if style=='cross' else (a,y-.43,z)
-  low=(x+side*(w/2-.2),y-.135,z-.68)
-  X0,Y0,_=low
-  pipe([top,(top[0],top[1],z-.21),low,(X0,Y0,.45),(X0,Y0-.19,.25),(X0,Y0-.43,.195)],.068,metal)
-  pipe([(top[0],top[1],z+.02),(top[0],top[1],z-.16)],.117,metal)
-  for Z0 in [.66,(z-.1)*.52,z-.82]:
-   if Z0<.45:continue
-   block(X0,Y0+.069,Z0,.065,.199,.044,'dark')
-   pipe([(X0,Y0,Z0),(X0,Y0,Z0+.054)],.085,'65605c')
-  block(X0,Y0-.36,.015,.39,.66,.07,'concrete')
 def glazing(x,y,z,w,h,style,trim,outside=0):
  # Local normal points into the room. Glazing is one plane 14 cm behind siding.
  global glassCount
@@ -733,7 +721,6 @@ def make():
  if wing and n not in garages:
   ax=sign*w/2;front=-min(.86,max(.16,offset-(8.5 if s>0 else 10.8)))
   block(ax,d*.37+front,0,aw,d*.74,3.16,base,k)
-  gutter(ax,front,aw,d*.74,3.16,"gable" if ext.startswith("garage") else "cross",rc)
   roof(ax,front,aw,d*.74,3.16,4.48,'gable' if ext.startswith('garage') else 'cross',rc,clad)
   row('g' if ext.startswith('garage') else 'Wd' if ext=='shop' else 'ww',ax,aw,front,.12)
  if ext.startswith('bal'):
@@ -928,7 +915,19 @@ def yardbuilding(w,d,e,roofc,shape):
     block(X+a*.826,-.056,.049,1.63,.118,2.32,'53453c',2)
     for z in [.21,2.16]:block(X+a*.83,-.132,z,1.62,.054,.074,'steel')
     block(X+a*.127,-.154,1,.047,.067,.26,'steel')
+    for y0 in [.43,1.89]:
+     block(X+a*1.548,-.154,y0,.28,.05,.077,'333733')
+     rod((X+a*1.601,-.201,y0-.079),(X+a*1.601,-.201,y0+.112),.031,'steel')
+   block(X,-.187,2.4,3.54,.18,.102,'58554e')
+   block(X,-.362,.016,3.34,.73,.079,'concrete')
+  for X in [-3.61,1.04,7.94]:
+   block(X,-.063,1.935,.51,.133,.216,'4b4945')
+   for j in range(4):block(X,-.147,1.955+j*.05,.47,.06,.021,'tin')
   block(2.24,-.05,.05,1.026,.111,2.12,'725642',9)
+  block(2.24,-.41,.016,1.26,.83,.131,'concrete')
+  block(2.24,-.328,2.24,1.48,.728,.078,'555751',3)
+  block(2.58,-.161,1.01,.167,.085,.057,'steel')
+  for X in [1.73,2.75]:rod((X,-.07,1.88),(X,-.535,2.2),.023,'steel')
   glazing(5.61,0,1.33,2.34,.73,'pair','trim')
   return
  stone=shape=='hip' or d>10
@@ -953,6 +952,10 @@ def yardbuilding(w,d,e,roofc,shape):
  x=-w*.225
  block(x,-.032,.04,1.08,.089,1.95,'493b31')
  block(x+.32,-.103,.94,.13,.06,.044,'tin')
+ for a in [-1,1]:
+  block(a*(w*.5-.056),-.05,.14,.12,.097,e-.155,'52483f',9)
+  block(x+a*.578,-.087,.07,.07,.065,1.99,'42352a')
+ block(x,-.116,2.015,1.253,.269,.079,'4b443c')
  if w>=4.25:glazing(w*.207,0,1.01,min(w*.27,1.6),.86,'w','b6b4a2')
  if shape=='hip':
   glazing(w*.5,d*.45,1.07,1.5,1.46,'w','trim',1)
@@ -1013,6 +1016,16 @@ for n,X,Z,poly in doors+[('Каркас у Янгеля',17.6,299.5,[(12.4,294.3
   for j in range(5):block(-5.552,-1.51+j*.335,1.31,.119,.052,1.32,'white')
   block(-3.64,-1.746,2.75,4.06,.39,.093,'trim')
   roof(-3.64,-1.92,3.98,2.21,2.83,3.155,'gable','blue','teal')
+ if n in ['18','20','22','16','16А','16Б','16В','16Д','16Е','15А','24','26','28','30','34']:
+  for y0,l,r,b,t in list(openings):
+   if y0>1.3 or b<.67 or (r-l)<.66:continue
+   center=(l+r)/2
+   block(center,y0-.087,b-.056,r-l+.176,.215,.039,'878682')
+   for a in [l+.073,r-.073]:
+    block(a,y0-.086,b-.107,.053,.141,.064,'66635d')
+   if n in ['16','16А','16Б','16В','24','28']:
+    block(center,y0-.084,t+.068,r-l+.236,.148,.057,'867052',9)
+    for a in [l-.061,r+.061]:block(a,y0-.039,b-.101,.097,.097,t-b+.18,'72573d',9)
  if n=='18':
   for j in range(3):block(-.95,-.31-j*.28,0,1.49,.62,.27-.068*j,'concrete')
  if n=='15А':
@@ -1184,4 +1197,4 @@ for screen in bpy.data.screens:
    view.shading.color_type='MATERIAL';view.shading.show_cavity=True
    view.region_3d.view_location=(0,-110,2)
    view.region_3d.view_distance=55
-bpy.ops.wm.save_as_mainfile(filepath=str(Path('Yunosti-XII.blend').resolve()),compress=True)
+bpy.ops.wm.save_as_mainfile(filepath=str(Path('Yunosti-XIII.blend').resolve()),compress=True)

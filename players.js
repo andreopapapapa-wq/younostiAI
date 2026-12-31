@@ -128,7 +128,7 @@ function cameraFor(a){
  if(!a.down){
   const x=a.x,z=a.z
   const y=(4*level(x,z)+level(x+.16,z)+level(x-.16,z)+level(x,z+.16)+level(x,z-.16))/8
-  return [x,y+1.69,z]
+  return [x,y+1.69+.012*Math.min(1,a.speed/1.7)*Math.sin(2*a.phase),z]
  }
  const [u,h,v]=a.joints[2]
  return [u,Math.max(h,level(u,v)+.17),v]
@@ -167,9 +167,17 @@ function syncPeer(now,dt){
  sending=true;lastSend=now
  const packet={x,z,yaw,down:hero.down,joints:hero.joints}
  if(lastLaunch)packet.shot=lastLaunch
+ if(active&&solid&&!yard&&!hero.down&&keys.KeyU)packet.flow=pitch
+ if(penEvents.length)packet.ink=penEvents
  fetch('state',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({id:clientId,packet})})
  .then(r=>r.ok?r.json():Promise.reject()).then(reply=>{
   if(!remote&&reply.peer&&Math.hypot(x-reply.peer.x,z-reply.peer.z)<.35&&reply.slot===1&&streetFree(x,z+1.5))z+=1.5
+  if(!reply.peer)remoteSeq=0
+  for(const event of reply.peer?.ink||[]){
+   if(event[0]<=remoteSeq)continue
+   remoteSeq=event[0]
+   writeLine(event.slice(1,4),event.slice(4,7),event.slice(7,10),event[10])
+  }
   if(reply.peer?.shot)receiveLaunch(reply.slot,reply.peer.shot)
   slot=reply.slot;peer=reply.peer;remote=!!peer
   $('credits').textContent=remote?'Друг в игре · '+Math.round(Math.hypot(x-peer.x,z-peer.z))+' м':'Ждём друга в локальной сети'
