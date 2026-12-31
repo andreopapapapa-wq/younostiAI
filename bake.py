@@ -42,7 +42,7 @@ if not offline:
     py=315+(1-v)*(253-20*u+24*u*(1-u))+v*(301-24*u+56*u*(1-u))
     patch=np.asarray(photo.convert('RGB'))[np.rint(py).astype(int),np.rint(px).astype(int)]
     atlas.paste(Image.fromarray(patch),(408,324))
-for l,r,label in [(0,245,"ПРОДУКТЫ"),(255,638,"СОЦИАЛЬНЫЙ   •   ПРОДУКТЫ"),(646,888,"ПАВИЛЬОН")]:
+for l,r,label in [(0,245,"ПРОДУКТЫ"),(255,638,"СОЦИАЛЬНЫЙ   •   ПРОДУКТЫ"),(646,888,"САДОВНИЦА")]:
     draw.rectangle((l,288,r,320),fill='#efe3c9')
     draw.text(((l+r)//2,304),label,anchor="mm",fill='#913c27' if l<600 else '#247284',font=ImageFont.truetype("DejaVuSans-Bold.ttf",20))
 if not offline:

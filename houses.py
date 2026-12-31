@@ -408,7 +408,7 @@ def mansard():
  for a in [-4.26,-2.76]:
   block(a,.472,6.17,.19,.076,.175,'dark')
   for j in range(3):block(a,.425,6.2+j*.042,.177,.024,.014,'steel')
- block(-3.48,.46,0,.045,.099,7.18,'c0ac88')
+ # Continuous siding between the loft windows.
  cladding_ribs(-3.25,front,9.1,e,c);cladding_ribs(4.41,wing,6.22,e,'af976d')
  for X in [-5.64,-2.36,3.53]:rear_glass(X,back,1.21,1.31,1.41)
  gutter(-3.25,front,9.1,14.25,e,'barn',rc)
@@ -566,7 +566,12 @@ def frame_building(w,d,e,stage):
      for z in [.26,3.74]:block(x,y,z,span,.18,2.46,'393b3e')
     block(x,y,2.99,span,.224,.47,'67564a')
   block(X,d*.5,3.11,.25,d,.39,'steel')
-  for j in range(5):block(X,(j+.5)*d/5,3.55,.24,d/5-.48,2.65,'b4a07c' if stage=='shell' else 'steel')
+  if stage=='shell':
+   block(X,d*.5,6.12,.278,d,.91,'baa783',9)
+   for j in range(18):block(X+side*.151,(j+.5)*d/18,6.1,.059,.074,.96,'554c40')
+   for j in range(4):block(X+side*.215,(j+.5)*d/4,.01,.063,.071,6.58,'525565')
+  else:
+   for j in range(5):block(X,(j+.5)*d/5,3.55,.24,d/5-.48,2.65,'steel')
   if stage=='form':
    for j in range(7):block(X,(j+.5)*d/7,.12,.19,d/7-.1,3.05,'steel')
  for j in range(1+round(w/1.26)):
@@ -618,11 +623,13 @@ def make():
   for a,t,W in [(-.363,'w',1.43),(-.094,'w',1.45),(.106,'d',.94),(.244,'w',1.31),(.426,'d',.92)]:
    window(x+a*w,0,.33 if t=='d' else 1.07,W,2.38 if t=='d' else 1.64,t,'trim')
  elif n=='20':
-  for j in [-1.77,.16]:glazing(x+j,0,1.51,.91,.72,'fixed','49382b')
+  for j in [-2.49,.07,2.61]:glazing(x+j,0,1.21,.86,.65,'fixed','49382b')
  elif n=='22':
   for j in [-.304,0,.304]:
    glazing(x+w*j,0,3.54,1.48,1.59,'w','e1dfd1')
    block(x+w*j,-.08,3.5,1.66,.25,.081,'trim')
+   for u in [-.812,.812]:block(x+w*j+u,-.05,3.51,.093,.132,1.69,'e2dece')
+   block(x+w*j,-.057,5.17,1.73,.14,.089,'dedcca')
  elif n=='16Г':
   for j,W in [(-.329,1.02),(-.109,.99),(.203,2.52)]:
    glazing(x+w*j,0,1.07,W,1.63,'w' if W<2 else 'W','e0dcd2')
@@ -643,6 +650,9 @@ def make():
    rod((u,-.069,4.93),(x+sign0*.64,-.069,5.27),.083,'918572')
    rod((u,-.6,4.29),(u,0,4.29),.033,'776451')
   block(x,-.072,5.24,1.37,.115,.118,'938775')
+  for j in range(7):
+   for a in [-1,1]:
+    rod((x+a*(.99+.12*j),-.107,3.64),(x+a*(1.46+.12*j),-.107,4.47),.019,'756859')
   for j in range(-18,19):
    u=j*.243
    if abs(u)<1.07:continue
@@ -790,7 +800,7 @@ def make():
 # Parcel edges are independent of changes in street fence material.
 # z at frontage, z at rear, height, finish. Back lines are approximate.
 lotEdges={
- 1:[(-319,-319,1.8,'green'),(-312,-311.9,1.72,'old'),(-300.28,-299.8,1.84,'brown'),(-281,-279,1.73,'pine'),(-257,-258,1.97,'wine'),(-236.65,-236.6,1.8,'brick'),(-215.2,-214,1.9,'green'),(-183.5,-182,1.52,'old'),(-161,-160,1.71,'concrete'),(-138,-138.9,1.87,'old'),(-119.55,-118.4,1.91,'brown'),(-99,-98,1.64,'log'),(-78.3,-78.3,1.65,'old'),(-69.3,-69.3,1.66,'old'),(-39,-42.2,1.67,'steel'),(-20,-20.4,1.83,'brown'),(-2,-2.5,1.61,'old'),(19.77,19.74,1.78,'wine'),(41.8,41.8,1.76,'wine'),(50.3,50.3,1.74,'blue'),(78.4,79,1.66,'pine'),(103,104,1.43,'old'),(138,138.9,1.72,'steel'),(160,159.8,1.34,'log'),(179,177,1.87,'brick'),(202,202.4,1.76,'brick'),(217.87,218.15,1.8,'wine'),(242,241,1.89,'green'),(261.85,262,1.77,'log'),(287,286.1,1.93,'white'),(318,318,1.86,'tin')],
+ 1:[(-319,-319,1.8,'green'),(-312,-311.9,1.72,'old'),(-300.28,-299.8,1.84,'brown'),(-281,-279,1.73,'pine'),(-257,-258,1.97,'wine'),(-236.65,-236.6,1.8,'brick'),(-215.2,-214,1.9,'green'),(-183.5,-182,1.52,'old'),(-161,-160,1.71,'concrete'),(-138,-138.9,1.87,'old'),(-119.55,-118.4,1.91,'brown'),(-99,-98,1.64,'log'),(-78.3,-78.3,1.65,'old'),(-69.3,-69.3,1.66,'old'),(-39,-42.2,1.67,'steel'),(-20,-20.4,1.83,'brown'),(-2,-2.5,1.61,'old'),(19.77,19.74,1.78,'wine'),(41.8,41.8,1.76,'wine'),(50.3,50.3,1.74,'blue'),(78.4,79,1.66,'pine'),(103,104,1.43,'old'),(138,138.9,1.72,'steel'),(160,159.8,1.34,'log'),(179,177,1.87,'brick'),(202,202.4,1.76,'brick'),(217.87,218.15,1.8,'wine'),(242,241,1.89,'green'),(261.85,262,1.77,'log'),(287,286.1,1.93,'white'),(306.2,306.2,1.86,'tin')],
  -1:[(-319,-319,1.85,'concrete'),(-287.51,-287.51,1.79,'log'),(-251,-250,1.87,'steel'),(-208,-208,1.68,'old'),(-172,-171,1.72,'tin'),(-134,-133,1.8,'wine'),(-103,-103,1.91,'brown'),(-78.4,-78.4,1.75,'wine'),(-69.4,-69.4,1.79,'old'),(-44,-44.3,1.47,'brick'),(-24,-23,1.87,'log'),(-2,-2.4,1.48,'old'),(12,14,1.86,'green'),(53,53,1.62,'old'),(79,78,1.76,'old'),(102.82,103.26,1.87,'steel'),(119.4,120.8,1.77,'brown'),(145,144.1,1.48,'blue'),(163,162.6,1.69,'old'),(181,182,1.7,'green'),(204.55,204,1.66,'brick'),(221,220,1.53,'blue'),(242,242.6,1.76,'old'),(258,257,1.78,'brown'),(275,273.9,1.82,'log'),(288.2,287.9,1.74,'steel'),(313,313,1.31,'green')]
 }
 for side,edges in lotEdges.items():
@@ -860,7 +870,7 @@ def divider(z0,z1,h,matName):
 # Roof centres in the same grid as 92.jpeg (6 px/m). Use secondary strips
 # only where an outline is unclear. Roof pitches and doors are estimates.
 yardRoofs=[
- (34.08,-109.49,17.42,7.44,2.64,'868682','garage18'),
+ (34.08,-109.49,17.42,7.44,3.54,'868682','garage18'),
  # transverse x, street station z, width along street, depth, eave, roof colour, type
  (37,-304.7,5.9,4.7,2.4,'777c76','lean'),(39,-289,13.7,5.1,2.5,'636b6b','lean'),
  (36.8,-269.1,8.7,5.8,2.36,'87837b','ridge'),(37.8,-253.65,7.3,5.9,2.38,'b7b7aa','lean'),
@@ -910,25 +920,26 @@ def yardbuilding(w,d,e,roofc,shape):
    face([(l,-.36,e),(r,-.36,e),(r,d+.26,e+.69),(l,d+.26,e+.69)],roofc if j%4 else '777977',3)
    rod((l,-.36,e+.02),(l,d+.26,e+.71),.022,'tin')
   block(0,-.331,e-.12,w+.54,.11,.14,'coal')
-  for X in [-5.5,-1.62]:
+  # Red gates per resident. Bay count and clearances are estimates.
+  for i,X in enumerate([-6.36,-2.14,2.1,6.32]):
+   block(X,-.074,.025,3.852,.148,3.137,'392521')
    for a in [-1,1]:
-    block(X+a*.826,-.056,.049,1.63,.118,2.32,'53453c',2)
-    for z in [.21,2.16]:block(X+a*.83,-.132,z,1.62,.054,.074,'steel')
-    block(X+a*.127,-.154,1,.047,.067,.26,'steel')
-    for y0 in [.43,1.89]:
-     block(X+a*1.548,-.154,y0,.28,.05,.077,'333733')
-     rod((X+a*1.601,-.201,y0-.079),(X+a*1.601,-.201,y0+.112),.031,'steel')
-   block(X,-.187,2.4,3.54,.18,.102,'58554e')
-   block(X,-.362,.016,3.34,.73,.079,'concrete')
-  for X in [-3.61,1.04,7.94]:
-   block(X,-.063,1.935,.51,.133,.216,'4b4945')
-   for j in range(4):block(X,-.147,1.955+j*.05,.47,.06,.021,'tin')
-  block(2.24,-.05,.05,1.026,.111,2.12,'725642',9)
-  block(2.24,-.41,.016,1.26,.83,.131,'concrete')
-  block(2.24,-.328,2.24,1.48,.728,.078,'555751',3)
-  block(2.58,-.161,1.01,.167,.085,.057,'steel')
-  for X in [1.73,2.75]:rod((X,-.07,1.88),(X,-.535,2.2),.023,'steel')
-  glazing(5.61,0,1.33,2.34,.73,'pair','trim')
+    C=X+a*.926
+    paint=['ab3227','9e251d','ad2b20','97291f'][i]
+    block(C,-.159,.062,1.825,.091,3.017,paint,2)
+    for dz in [.084,1.5,3.004]:block(C,-.221,dz,1.826,.056,.063,'74211a')
+    for u in [-.879,.879]:block(C+u,-.218,.066,.059,.067,2.992,'76201d')
+    for z in [.38,1.61,2.744]:
+     block(X+a*1.737,-.248,z,.304,.072,.087,'4a302c')
+     pipe([(X+a*1.85,-.261,z-.117),(X+a*1.85,-.261,z+.117)],.043,'413333')
+    for z in [1.06,1.33]:rod((X+a*.166,-.249,z),(X+a*.166,-.342,z),.023,'steel')
+    rod((X+a*.166,-.342,1.06),(X+a*.166,-.342,1.33),.023,'steel')
+   block(X,-.263,.937,.413,.078,.099,'3b3430')
+   block(X,-.312,.846,.097,.049,.112,'steel')
+   block(X,-.172,3.164,3.98,.31,.149,'807971')
+   block(X,-1.403,.002,4.181,2.834,.048,'92897c',11)
+   block(X,-.082,3.336,.395,.125,.129,'4b4945')
+   for j in range(3):block(X,-.154,3.35+j*.043,.39,.04,.019,'tin')
   return
  stone=shape=='hip' or d>10
  wall='b3a68e' if stone else '89725b' if shape=='ridge' else '756858'
@@ -1057,8 +1068,8 @@ for n,X,Z,poly in doors+[('Каркас у Янгеля',17.6,299.5,[(12.4,294.3
    block(u,-.799,-.09,.056,.055,5.63,'374656')
    for j in range(3):
     a=1.67*j+.29
-    rod((u,-.793,a),(u+2.52,-.793,a+1.67),.017,'594e44')
-    rod((u,-.793,a+1.67),(u+2.52,-.793,a),.017,'594e44')
+    if j==1:rod((u,-.793,a),(u+2.52,-.793,a+1.67),.017,'594e44')
+
     block(u+1.26,-.799,a,2.57,.087,.074,'574636')
   block(4.32,-.8,0,.062,.059,4.76,'384552')
   # Exposed sheathing on the unfinished mansard facing the street.
@@ -1197,4 +1208,4 @@ for screen in bpy.data.screens:
    view.shading.color_type='MATERIAL';view.shading.show_cavity=True
    view.region_3d.view_location=(0,-110,2)
    view.region_3d.view_distance=55
-bpy.ops.wm.save_as_mainfile(filepath=str(Path('Yunosti-XIII.blend').resolve()),compress=True)
+bpy.ops.wm.save_as_mainfile(filepath=str(Path('Yunosti-XIV.blend').resolve()),compress=True)
