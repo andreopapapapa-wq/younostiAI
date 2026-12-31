@@ -2,8 +2,9 @@ const fs=require('fs')
 const entry=process.argv[2]||'web'
 let body=fs.readFileSync(entry.endsWith('.html')?entry:entry+'/index.html','utf8').split('<script>')[1].split('</script>')[0]
 global.atob=global.atob||require('buffer').atob;let gl=new Proxy({},{get:(t,k)=>k==='bufferData'?((target,data)=>{if(typeof data==='number')global.geom=new Float32Array(data/4)}):k==='bufferSubData'?((target,offset,data)=>geom.set(data,offset/4)):()=>true})
-let el={getContext:()=>gl,append(){},style:{},classList:{add(){}}}
-Object.assign(global,{document:{getElementById:()=>el,createElement:()=>({...el})},Image:class{},Option:class{},matchMedia:()=>({}),requestAnimationFrame(){},innerWidth:960,innerHeight:540,devicePixelRatio:1,onresize:null,onblur:null,onkeydown:null,onkeyup:null,fs})
+let el={getContext:()=>gl,append(){},style:{},setPointerCapture(){},classList:{add(){},remove(){},toggle(){}}}
+const mockNodes={}
+Object.assign(global,{document:{getElementById:id=>mockNodes[id]??={...el,style:{}},createElement:()=>({...el})},Image:class{},Option:class{},matchMedia:()=>({}),requestAnimationFrame(){},innerWidth:960,innerHeight:540,devicePixelRatio:1,onresize:null,onblur:null,onkeydown:null,onkeyup:null,fs})
 new Function(body+`
 if(typeof embedded!=='undefined'){
  for(let name of [...data.map(p=>p.jpg),...layers.map(p=>p[1]),'93.jpeg','94.jpeg','95.jpeg']){
@@ -84,12 +85,13 @@ for(const [a,b,w,d,h] of scars)if(rut(a,b)>-.8*h)throw Error('road wear')
 if(!gates.some(g=>g.g===-101.86))throw Error('18 gate')
 if(streetFree(8.1,-101.86)||!streetFree(7.5,-101.86)||!streetFree(7.46,-109.44))throw Error('18 approach')
 if(gates.some(o=>o.k===0&&o.g> -155.2&&o.g< -141))throw Error('22 double gate')
-for(let a=0;a<4;a++)for(let b=0;b<4;b++){climate(a,b);draw();if(season!==a||hour!==b||sunHour!==b)throw Error('climate')}
+for(let a=0;a<4;a++)for(let b=0;b<5;b++){climate(a,b);draw();if(season!==a||hour!==b||sunHour!==b)throw Error('climate')}
 for(let i=patchStop+1;i<all.length;i++){jump(i);draw();if(all[i][5]){
   if(!raised||!yard||flightHeight!==all[i][5]||x!==all[i][1]||!free(x+.2,z))throw Error('rear camera')
   switchView()
   if(!streetFree(x,z)||raised||yard)throw Error('return to street')
  }else if(!streetFree(x,z))throw Error('landmark')}
+if(!streetFree(all[sideStop][1],all[sideStop][0]))throw Error('side viewpoint')
 if(!bounds.some(([k])=>k===998))throw Error('tower')
 onkeydown({target:{},code:'KeyT'});onkeydown({target:{},code:'KeyY'})
 if(hour!==0||season!==0)throw Error('desktop climate shortcuts')
@@ -98,6 +100,29 @@ for(const [k,q,w] of spansBySide){
  if(posts.some(([a,b])=>(a<0?1:0)===k&&Math.abs(a)<(k?10.4:8.1)&&Math.abs(b-q)<w/2+.39))throw Error('post at entrance '+q)
 }
 for(const [a,b,r,h] of collars)if(h>.4&&streetFree(a,b))throw Error('service cover')
+// Tool input uses the same scene geometry as the street walk.
+jump(gateStop)
+const mouse={button:0,pointerId:9,clientX:480,clientY:270}
+if(!surfaceGrid.hit([4.61,1.23,-101.86],[4,0,0]))throw Error('missing gate geometry')
+if(!surfaceGrid.hit([0,2,-110],[0,-3,0]))throw Error('road geometry')
+tools3D.key('KeyB');canvas.onpointerdown(mouse)
+for(let i=0;i<20;i++){canvas.onpointermove({...mouse,clientX:456+i*3});tools3D.tick(1/60)}
+canvas.onpointerup(mouse);draw()
+const count=tools3D.stats()[0]
+if(count<8||tools3D.stats()[3]===0)throw Error('no spray stroke')
+tools3D.tick(.08)
+if(tools3D.stats()[0]!==count)throw Error('spray still running')
+tools3D.key('KeyZ')
+if(tools3D.stats()[0])throw Error('undo')
+tools3D.key('KeyG');canvas.onpointerdown(mouse)
+for(let i=0;i<68;i++)tools3D.tick(1/60)
+canvas.onpointerup(mouse);draw()
+if(!tools3D.stats()[1]||!tools3D.stats()[2])throw Error('jet impact')
+for(let i=0;i<145;i++)tools3D.tick(1/60)
+if(tools3D.stats()[2])throw Error('jet still running')
+tools3D.key('KeyX')
+if(tools3D.mode)throw Error('tool exit')
+console.log('paint, undo, water, release OK')
 console.log('checked approaches',spansBySide.length)
 console.log('48 spawns, photo transition, walk and stop OK')
 `)()
