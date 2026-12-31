@@ -391,7 +391,7 @@ def mansard():
  ext='mansard'
  # Two offset wings, each with a closed roof, its own rainwater run and flashing.
  front=.5;right=1.30;L=-7.8;end=7.52;back=14.75
- e=3.56;c='d3bf8a';rc='574343'
+ e=3.56;c='cab887';rc='473838'
  block(-3.25,7.625,-.08,9.1,14.25,.44,'concrete')
  block(-3.25,7.625,.36,9.1,14.25,e-.36,c,7)
  ridge=[(L-.25,3.44),(-6.31,5.98),(-3.43,7.54),(-.62,6.12),(right+.25,3.44)]
@@ -422,19 +422,18 @@ def mansard():
   for j in range(3):block(a,.425,6.2+j*.042,.177,.024,.014,'steel')
  # Continuous siding between the loft windows.
  cladding_ribs(-3.25,front,9.1,e,c);cladding_ribs(4.41,wing,6.22,e,'af976d')
- for X in [-5.64,-2.36,3.53]:rear_glass(X,back,1.21,1.31,1.41)
+ block(-3.48,.473,.36,.069,.084,7.065,'e2d4b8')
+ block(-7.09,.397,1.51,.343,.215,.465,'676260')
+ block(-7.09,.274,1.55,.305,.04,.388,'999790')
+ block(-7.09,.248,1.807,.18,.018,.068,'dark')
+ rod((-7.09,.399,1.97),(-7.09,.399,4.52),.019,'dark')
  gutter(-3.25,front,9.1,14.25,e,'barn',rc)
  gutter(4.41,wing,6.22,13.61,e,'cross',rc)
- pipe([(7.44,.61,3.43),(7.44,.61,3.15),(7.44,1,2.83),(7.44,1,.41),(7.44,.66,.13)],.071,'dark')
+ pipe([(1.35,.04,3.43),(1.35,.04,3.15),(1.35,.436,2.83),(1.35,.436,.41),(1.35,.14,.13)],.071,rc)
  for z in [.63,1.75,2.71]:
-  block(7.44,1.027,z,.182,.194,.049,'tin')
-  block(7.44,1.1,z,.257,.076,.056,'dark')
+  block(1.35,.436,z,.16,.164,.036,'5c4740')
  for u in [-7.8,1.3,7.52]:
   block(u,front if u<2 else wing,.35,.092,.11,3.14,'9f895f')
- for a in [L,end]:
-  for j in (3.85,7.8,11.3):
-   f=1 if a>0 else -1
-   glazing(a,j,1.22,1.38,1.45,'w','trim',f)
 def roofpanel(a,b,A,B,y,Y,col):
  # Solid roof edges with a visible underside and standing seams
  face([(a,y,A),(b,y,B),(b,Y,B),(a,Y,A)],col,3)
@@ -1027,7 +1026,10 @@ for n,X,Z,poly in doors+[('Каркас у Янгеля',17.6,299.5,[(12.4,294.3
  elif n=='Каркас у Янгеля':worksite()
  elif n=='21':frame_building(width,depth,7.42,'form')
  elif n=="17":storefront()
- elif n=="18":mansard()
+ elif n=="18":
+  before=glassCount
+  mansard()
+  assert glassCount-before==4
  else:make()
  if n=='16Б':
   # Low asymmetric right volume and enclosed gable balcony.
@@ -1061,7 +1063,7 @@ for n,X,Z,poly in doors+[('Каркас у Янгеля',17.6,299.5,[(12.4,294.3
     block(center,y0-.084,t+.068,r-l+.236,.148,.057,'867052',9)
     for a in [l-.061,r+.061]:block(a,y0-.039,b-.101,.097,.097,t-b+.18,'72573d',9)
  if n=='18':
-  for j in range(3):block(-.95,-.31-j*.28,0,1.49,.62,.27-.068*j,'concrete')
+  for j in range(3):block(-.95,.21-j*.28,0,1.49,.62,.27-.068*j,'concrete')
  if n=='15А':
   for u in [-3.61,-1.23,1.23,3.61]:
    for t in [-1,1]:block(u+t*.68,-.168,1.01,.31,.061,1.53,'655346',9)
@@ -1236,4 +1238,4 @@ for screen in bpy.data.screens:
    view.shading.color_type='MATERIAL';view.shading.show_cavity=True
    view.region_3d.view_location=(0,-110,2)
    view.region_3d.view_distance=55
-bpy.ops.wm.save_as_mainfile(filepath=str(Path('Yunosti-XVI.blend').resolve()),compress=True)
+bpy.ops.wm.save_as_mainfile(filepath=str(Path('Yunosti-XVII.blend').resolve()),compress=True)

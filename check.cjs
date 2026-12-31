@@ -110,6 +110,17 @@ if(split||[hero,mate].some(a=>cameraFor(a)[0]!==a.x||cameraFor(a)[2]!==a.z))thro
 console.log('Two players, fall and recovery OK')
 press('KeyJ');if(raised||yard||x<26||!streetFree(x,z)||streetFree(30.4,z)||streetFree(25.3,z))throw Error('garage walk')
 press('KeyJ');if(x>0)throw Error('return')
+for(let b=338.98;b<344.17;b+=.08)if(!streetFree(13.96,b))throw Error('shop path '+b)
+if(streetFree(15.56,342.2)||level(14.92,342.2)!==.155||level(20,339.13)>.05)throw Error('shop step')
+if(streetFree(...pump5)||!streetFree(-7.93,218))throw Error('pump 5')
+for(const [A,B,C,D] of aprons){
+ const y=level((A[0]+C[0])/2,(A[2]+C[2])/2)
+ if(y<(A[1]+C[1])/2-.001)throw Error('below slab '+A)
+}
+if(level(-9,201.72)-level(-4,201.72)<.105)throw Error('garage ramp')
+for(const [k,q,w] of spansBySide){
+ if(posts.some(([a,b])=>Math.sign(a)===(k?-1:1)&&Math.abs(b-q)<w*.5+.15&&Math.abs(a)<(k?10.4:8.1)))throw Error('obstructed entrance '+q)
+}
 jump(gardenShop)
 if(!streetFree(x,z)||streetFree(22.84,337.49)||streetFree(20,339.58)||!streetFree(25.33,341))throw Error('shop access')
 for(const [origin,delta,kind] of [[[17.2,1.43,339],[0,0,1],10],[[25,1.43,343.22],[-1,0,0],10],[[23,1.43,339],[0,0,1],18]]){
