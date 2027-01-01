@@ -43,7 +43,7 @@ for i in [0,1,2,3,4,6,7,8,9,10,11,12,13,14,17,18,19,20,21,22,23,26,27,28]:
     mat.set_editor_property('two_sided',True)
     if i in (6,19):mat.set_editor_property('blend_mode',u.BlendMode.BLEND_MASKED)
     tint=node(u.MaterialExpressionVertexColor,-910,-300)
-    key='T'+str({3:2,12:11,13:4,14:4,17:4,18:7,20:0,23:4,27:11,28:4}.get(i,i))
+    key='T'+str({3:2,12:11,13:4,14:4,18:7,20:0,23:4,27:11,28:4}.get(i,i))
     rgb=tint
     if key in textures:
         sample=node(u.MaterialExpressionTextureSample,-900,-50,texture=textures[key],sampler_type=u.MaterialSamplerType.SAMPLERTYPE_COLOR)
@@ -57,7 +57,12 @@ for i in [0,1,2,3,4,6,7,8,9,10,11,12,13,14,17,18,19,20,21,22,23,26,27,28]:
         bump=node(u.MaterialExpressionTextureSample,-640,510,texture=textures[key+'_N'],sampler_type=u.MaterialSamplerType.SAMPLERTYPE_NORMAL)
         output(bump,P.MP_NORMAL)
     rough={2:.46,3:.63,10:.18,13:.27,14:.15,17:.35,23:.47,28:.19}.get(i,.84)
-    output(node(u.MaterialExpressionConstant,-320,260,r=rough),P.MP_ROUGHNESS)
+    if i in (9,17):
+        # The imported roughness texture is sRGB decoded by the colour sampler.
+        roughmap=node(u.MaterialExpressionTextureSample,-900,780,texture=textures['T'+str(100+i)],sampler_type=u.MaterialSamplerType.SAMPLERTYPE_COLOR)
+        output(roughmap,P.MP_ROUGHNESS,'R')
+    else:
+        output(node(u.MaterialExpressionConstant,-320,260,r=rough),P.MP_ROUGHNESS)
     if i in (2,3,13,17,23):output(node(u.MaterialExpressionConstant,-310,400,r=.53),P.MP_METALLIC)
     if i in (10,19,21,22):
         gain=node(u.MaterialExpressionConstant,-360,20,r={10:4.,19:16.,21:6.,22:8.}[i])

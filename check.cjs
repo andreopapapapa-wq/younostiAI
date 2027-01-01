@@ -86,7 +86,7 @@ if(streetFree(...pump)||!streetFree(pump[0]+.65,pump[1]))throw Error('pump appro
 if(level(5,-109.44)<.077||level(7.5,-109.44)<.11)throw Error('18 step')
 console.log('Pavement, covers, pump and detail views OK')
 jump(0)
-const press=code=>onkeydown({code,target:{tagName:'BODY'}})
+const press=code=>onkeydown({code,target:{tagName:'BODY'},preventDefault(){}})
 press('KeyP')
 if(!split)throw Error('split')
 let before=mate.x
@@ -225,6 +225,21 @@ for(let i=0;i<16;i++)frame(last+1000/120)
 if(Math.abs(yaw-angleBefore-.205)>1e-5)throw Error('mouse response')
 const height=cameraFor(hero)[1];hero.phase+=1.3;hero.speed=4
 if(cameraFor(hero)[1]!==height)throw Error('camera bob')
+press('F2');if(renderMode!==1||resolution>.72)throw Error('fast')
+press('F2');if(renderMode!==2||resolution!==1)throw Error('high')
+press('F2');press('F3');if(renderMode||showStats)throw Error('auto')
+// Generate visible points in camera space for oblique, split and overhead views.
+for(let i=0;i<800;i++){
+ const yaw=i*.271,pitch=1.47*Math.sin(i*.071),lx=i%2?1.056:1.88,ly=1.74
+ const eye=[2,1.69,-110],planes=viewPlanes(yaw,pitch,lx,ly)
+ const z=1+i%90,side=z*Math.sin(i)/lx,up=z*Math.cos(3*i)/ly
+ const f=z*Math.cos(pitch)-up*Math.sin(pitch)
+ const X=eye[0]+f*Math.cos(yaw)-side*Math.sin(yaw)
+ const Y=eye[1]+z*Math.sin(pitch)+up*Math.cos(pitch)
+ const Z=eye[2]+f*Math.sin(yaw)+side*Math.cos(yaw)
+ if(!inView([X-.01,X+.01,Z-.01,Z+.01,Y-.01,Y+.01],planes,eye))throw Error('visible point rejected '+i)
+}
+console.log('800 camera samples and graphics modes OK')
 console.log('Gate layout, culling bounds, mouse filtering and stable eye OK')
 console.log('Marker, flow, throw, glass, mailbox, dents, sound synthesis and five lighting modes OK')
 `)()

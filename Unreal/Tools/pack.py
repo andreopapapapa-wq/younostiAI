@@ -115,11 +115,26 @@ def save(i,c,h=None,alpha=None):
         v=np.stack([-dx,-dy,np.ones_like(dx)],2)
         Image.fromarray((128+126*v/np.linalg.norm(v,axis=2)[:,:,None]).astype('uint8')).save(tex/f'T{i}_N.png')
 d=rng.normal(size=X.shape)
-grain=np.sin(147*X+2*np.sin(12*Y)+5*np.sin(50*X)+d*.4)
+# Tileable wood fibres bending around knots in the surface.
+knot=np.zeros_like(X)
+curl=np.zeros_like(X)
+for x0,y0,scale in [(.15,.23,1.3),(.72,.63,.88),(.43,.88,1.08)]:
+    dx=(X-x0+.5)%1-.5
+    dy=(Y-y0+.5)%1-.5
+    dist=np.hypot(dx*1.72,dy)*scale
+    knot+=np.exp(-dist**2*630)*(.62+.38*np.cos(248*dist))
+    curl+=np.exp(-dist**2*94)*np.sin(35*dx)
+phase=2*np.pi*(37*X+.18*np.sin(4*np.pi*Y)+.36*np.sin(10*np.pi*X)+1.85*curl)
+grain=.7*np.sin(phase+.17*d)+.3*np.sin(phase*3+.46*d)
 rib=np.clip(np.cos(14*X*6.283)*3,0,1)
 bolt=((X*7-.5)%1-.5)**2+(((Y-.145)*2+.5)%1-.5)**2*12<.002
 save(2,202+42*rib+d*6-65*bolt,2*rib+d*.03+bolt*.8)
-save(9,204+24*grain+d*13+13*np.sin(56*X),grain*.24+d*.09)
+save(9,212+28*grain+d*9-88*knot+9*np.sin(18*np.pi*X),grain*.22+d*.04-knot*.65)
+# Oxidation breaks up reflections on ironwork and fasteners.
+patina=np.clip(.45*np.cos(8*np.pi*X+np.sin(4*np.pi*Y))+.27*np.sin(22*np.pi*Y)+.25*d-.38,0,1)
+save(17,(227+d*8)[:,:,None]-patina[:,:,None]*[44,87,119],d*.05+patina*.47)
+save(117,152+patina*101+d*9)
+save(109,196+24*grain+23*knot+d*7)
 save(7,199+44*(Y*12%1)+d*6,1.8*(Y*12%1)+d*.035)
 row=np.floor(Y*24)
 brick=((Y*24%1)>.105)&(((X*8+row*.5)%1)>.04)

@@ -43,6 +43,7 @@ float transmission(vec3 pos,vec3 normal){
  vec3 v=pos+normal*.037;
  vec2 uv=(v.xz+v.y*sunSlope()-vec2(0.,centerZ))/64.+.5;
  float d=1.-(v.y+.016)*.0625;
+ if(max(abs(uv.x-.5),abs(uv.y-.5))>=.489)return 1.;
  vec2 r=vec2(.54/2048.,0.);
  float s=texture(sun,vec3(uv+r.xy,d))+texture(sun,vec3(uv+r.yx,d))+
          texture(sun,vec3(uv-r.xy,d))+texture(sun,vec3(uv-r.yx,d));
@@ -179,6 +180,10 @@ void main(){
   if(winter){
    if(t<1.122||p.z>340.&&abs(p.x)<9.&&t<1.265)discard;
    rgb=mix(vec3(.092,.13,.154),vec3(.48,.558,.652),smoothstep(1.14,1.59,t));
+   if(p.y<1.95){
+    float cap=smoothstep(.22,.82,st.y+.16*(detail-.5));
+    rgb=mix(vec3(.074,.093,.119),rgb,cap);
+   }
   }
   color=vec4(mix(rgb,haze,smoothstep(30.,180.,distanceEye)),1);return;
  }
@@ -204,18 +209,19 @@ void main(){
   rgb=vec3(.039,.046,.054)+.026*grain(p.zy*5.);
  }else if(k>14.5){
   float t=1.-st.y;
-  float u=st.x*16.+.71*t*sin(13.*st.x+p.z*2.+clockTime*.92);
+  float u=st.x*19.+t*t*(1.3*sin(13.*st.x+p.z*2.+clockTime*.92)+.78*cos(37.*st.x+p.z*13.));
   float blade=noise(vec2(floor(u),floor(p.z)));
   if(abs(fract(u)-.5)>.49-.39*t||t>.46+.54*blade)discard;
-  rgb*=.52+.58*t+.21*blade;
+  rgb*=.39+.65*t+.26*blade;
  }else if(k>12.5){
   vec3 refl=reflect(ray,normal);
   float fres=pow(1.-abs(dot(normal,ray)),4.);
   vec3 env=mix(vec3(.113,.14,.123),skyColor(refl),smoothstep(.04,.31,refl.y+.07*grain(refl.xz*17.)));
   rgb=mix(rgb,env,(k>13.5?.437:.078)+.29*fres);
  }else if(k>10.5){
-  float fine=grain(p.xz*89.);
-  rgb*=.73+.24*fine+.21*grain(p.xz*4.2)+.11*grain(p.xz*16.);
+  vec2 concrete=abs(normal.y)>.6?p.xz:vec2(abs(normal.x)>.6?p.z:p.x,p.y);
+  float fine=grain(concrete*89.);
+  rgb*=.73+.24*fine+.21*grain(concrete*4.2)+.11*grain(concrete*16.);
   if(k>11.5){
    vec2 tile=p.xz*vec2(4.,8.);
    tile.x+=mod(floor(tile.y),2.)*.5;
@@ -253,13 +259,23 @@ void main(){
    rgb=mix(rgb,skyColor(refl),sky*fresnel);
    rgb+=vec3(.86,.74,.54)*pow(max(0.,dot(refl,light)),175.);
   }else if(k>8.5){
+   // Avoid painting extra seams on the actual individual boards.
+   bool boards=abs(p.x)<10.97&&p.y<2.22;
+   if(abs(n.y)>.68)q=p.xz;
    float j=q.x*6.;
    if(distanceEye<9.){
     float warp=grain(q*vec2(8.,2.));
+    if(boards){
+     vec2 knots=fract(q*vec2(4.,1.24))-.5;
+     knots.x+=.19*sin(floor(q.y*1.24)*17.+floor(q.x*4.));
+     float d=length(knots*vec2(.78,2.3));
+     warp+=.42*exp(-d*d*39.)*sin(d*52.);
+     rgb*=1.-.33*(1.-smoothstep(.028,.12,d));
+    }
     float fibre=grain(vec2(q.x*153.+warp*2.7,q.y*3.2));
     float cut=.5+.5*sin(q.x*345.+warp*13.);
     rgb*=1.+(.5-fibre)*.43+(.5-cut)*.12;
-    if(p.y<2.1&&abs(p.x)<10.9){
+    if(p.y<2.1&&abs(p.x)<10.9&&abs(n.y)<.68){
      float rot=grain(q*vec2(9.,2.15))*.48+grain(q*vec2(65.,12.))*.31+fibre*.21;
      float moss=1.-smoothstep(.06,.43,p.y+.54*(rot-.51));
      rgb=mix(rgb,vec3(.187,.155,.095)*(.71+.53*rot),moss*.71);
@@ -267,7 +283,7 @@ void main(){
     }
     rgb+=vec3(.11,.092,.063)*smoothstep(.72,.91,fibre)*(.5+warp);
    }
-   rgb*=.72+weather+.21*noise(vec2(floor(j),1.))+.09*grain(q*vec2(34.,1.4))-.22*(1.-smoothstep(.0,.08,fract(j)))*(1.-smoothstep(.1,.8,fwidth(j)));
+   rgb*=.72+weather+.21*noise(vec2(floor(j),1.))+.09*grain(q*vec2(34.,1.4))-(boards?0.:.22)*(1.-smoothstep(.0,.08,fract(j)))*(1.-smoothstep(.1,.8,fwidth(j)));
   }else if(k>7.5){
    vec2 b=q*vec2(3.96,12.);
    b.x+=.5*mod(floor(b.y),2.);
@@ -288,7 +304,9 @@ void main(){
    rgb*=.86+wash-.17*(1.-smoothstep(.27,.96,p.y+.13*wash));
    rgb*=.787+weather+.11*noise(vec2(floor(row),0.))+.108*fract(row)-.24*(1.-smoothstep(.0,.11,fract(row)))*(1.-smoothstep(.12,.95,fwidth(row)));
   }
-  rgb*=.74+.26*smoothstep(.35,2.9,p.y);
+  if(k>8.5&&k<9.5&&abs(n.y)>.68)rgb*=1.22;else rgb*=.74+.26*smoothstep(.35,2.9,p.y);
+ }else if(k<.5 && winter){
+  rgb=vec3(1.); // Snow replaces all underlying asphalt colour.
  }else if(k<.5){
   float wornEdge=smoothstep(2.59,3.3,abs(st.x))*(1.-smoothstep(3.41,4.27,abs(st.x)));
   float laneX=st.x+wornEdge*(.19*sin(p.z*.64)+.25*(grain(p.xz*3.)-.5));
@@ -366,7 +384,13 @@ void main(){
    rgb*=1.-.33*exp(-abs(p.y+.017)*180.);
   }
   rgb*=1.-.27*smoothstep(6.6,8.35,roadEdge)*(1.-smoothstep(8.35,10.,roadEdge));
-  if(abs(p.z+109.42)<.65 && p.x>5.85 && p.x<8.1)rgb*=vec3(1.12,.87,.79);
+  if(abs(p.z+109.44)<4.2 && p.x>5.85 && p.x<8.1){
+   float weeds=grain(p.xz*4.83)*.6+grain(p.xz*38.)*.4;
+   float path=1.-smoothstep(.42,.79,abs(p.z+109.44+.13*sin(p.x*3.))+.38*(weeds-.5));
+   vec3 earth=vec3(.447,.359,.278)*(.53+.45*weeds+.47*grain(p.xz*98.));
+   rgb=mix(rgb,mix(garden*.92,earth,path),smoothstep(5.96,6.17,p.x));
+   rgb*=.59+.41*smoothstep(.66,.93,length(p.xz-vec2(7.49,-109.44)));
+  }
  }else if(k<2.5){
   if(k<1.5)rgb=texture(photos,st/vec2(1024.,1024.)).rgb*c;
   else {
@@ -495,7 +519,14 @@ void main(){
    if(house>.28||abs(p.z+110.)<8.){
     float folds=.64+.12*cos((p.x+p.z)*23.)+.19*glow+.071*sin(p.z*3.);
     folds*=.81+.19*smoothstep(.1,.45,abs(st.x-.5));
-    rgb=mix(rgb,vec3(1.34,.752,.302)*folds,.86);
+    // Curtains with a cooler, translucent rim of frost at the frame.
+    float rim=min(min(st.x,1.-st.x),min(st.y,1.-st.y));
+    vec2 q=vec2(p.x+p.z,p.y);
+    float lace=grain(q*vec2(63.,94.))*.65+grain(q*18.)*.35;
+    float ice=1.-smoothstep(.0,.13,rim+.125*(lace-.48));
+    float shadow=mix(.66,1.,smoothstep(.0,.21,st.y));
+    rgb=mix(rgb,vec3(1.34,.752,.302)*folds*shadow,.86);
+    rgb=mix(rgb,vec3(.62,.741,.881)*(.65+.45*lace),ice*.58);
     float u=st.x*4.;
     float v=(st.y-.78+.105*sin(st.x*3.14159))*10.;
     float d=length(vec2(fract(u)-.5,v));
@@ -536,11 +567,15 @@ const verts={push(x,y,z,u,v,r,g,b,m){
  triangle[used++]=u;triangle[used++]=v;triangle[used++]=r
  triangle[used++]=g;triangle[used++]=b;triangle[used++]=m
  if(used<27)return
- const k=m===5||m>=21?999:Math.floor((triangle[2]+triangle[11]+triangle[20])/96)
+ // Separate the carriageway, each frontage, and distant scenery. Keep
+ // moving flakes and the skyline independent of their source positions.
+ const cx=(triangle[0]+triangle[9]+triangle[18])/3
+ const band=cx< -27?0:cx< -6?1:cx<6?2:cx<27?3:4
+ const k=m===5||m>=21?999:Math.floor((triangle[2]+triangle[11]+triangle[20])/60)*8+band
  let parts=chunks.get(k)
  if(!parts)chunks.set(k,parts=[])
  let part=parts[parts.length-1]
- if(!part||part.n===part.arr.length)parts.push(part={arr:new Float32Array(27*2048),n:0})
+ if(!part||part.n===part.arr.length)parts.push(part={arr:new Float32Array(27*512),n:0})
  part.arr.set(triangle,part.n);part.n+=27;total+=27;used=0
 }}
 const barriers=[],gates=[],posts=[],metal=[.22,.21,.19],cement=[.59,.55,.49]
@@ -1058,13 +1093,28 @@ function pedestrian([k,z,w,H,hex,mode,cap]){
  const f=a-s*.059
  if(z===-119.09){
   box(a,.032,z,.064,H-.032,w-.048,c)
-  box(f,.94,z,.032,.285,.283,rim)
+  box(f,.94,z,.032,.285,.283,rim,17)
   box(f-.019,1.142,z,.022,.023,.24,zinc)
   bolt(f-.021,.998,z,1,brass,.016)
  }else if(mode==='pale')planks(a,l+.023,r-.023,H,c,'point')
  else if(mode==='slat')for(let j=0;j<14;j++)box(a,.045+(H-.045)*j/14,z,.083,(H-.045)/14-.008,w-.038,c)
  else if(mode==='bar')for(let j=0;j<9;j++)box(a,0,l+.08+j*(w-.16)/8,.031,H,.033,rim)
- else blade(a,l+.019,r-.019,.034,H,c,mode==='plank'?9:mode==='sheet'?2:4)
+ else if(mode==='plank'){
+  const N=Math.round((w-.12)/.126),d=(w-.12)/N
+  for(let i=0;i<N;i++){
+   const u=l+.06+d*(i+.5),tone=c.map(v=>v*(.94+.107*Math.cos(z+i*2.7)))
+   box(a,.074,u,.052,H-.102+.005*Math.cos(u*14),d-.006,tone,9)
+   for(let y of [.269,H-.259])bolt(a-s*.027,y,u,s,iron,.008)
+  }
+  for(const y of [.236,H-.292])box(a+s*.052,y,z,.052,.082,w-.14,rim,9)
+ }else if(mode==='sheet'){
+  blade(a,l+.049,r-.049,.056,H-.023,c,2)
+  for(const t of [-1,1]){
+   const u=z+t*(w/2-.078)
+   box(a-s*.016,.056,u,.045,H-.07,.041,rim,17)
+   for(const y of [.143,H/2,H-.138])bolt(a-s*.043,y,u,s,zinc,.011)
+  }
+ }else box(a,.043,z,.041,H-.058,w-.113,c,17)
  for(let b of [l,r]){
   if([187.43,208.98,-50.84,194.44,-244.11].includes(z))pillar(a,b,H+.06,rgbHex('954a34'),.26)
   else box(a,0,b,.119,H+.07,.093,rim)
@@ -1074,7 +1124,7 @@ function pedestrian([k,z,w,H,hex,mode,cap]){
  for(let y of [.21,H-.31]){
   const q=z-s*(w*.5-.041)
   roundPost(f-s*.043,q,y,.019,.13,iron)
-  box(f,y+.03,q+s*.104,.061,.063,.221,rim)
+  box(f,y+.03,q+s*.104,.061,.063,.221,rim,17)
   bolt(f-s*.032,y+.061,q+s*.167,s)
  }
  if(cap==='bow')for(let j=0;j<14;j++){
@@ -1082,12 +1132,20 @@ function pedestrian([k,z,w,H,hex,mode,cap]){
   face([[a,h(j),l+j*w/14],[a,h(j+1),l+(j+1)*w/14],[a,h(j+1)+.038,l+(j+1)*w/14],[a,h(j)+.038,l+j*w/14]],rim)
   if(j%2===0)box(a,H,l+j*w/14,.023,h(j)-H,.021,rim)
  }
- if(cap==='rail')box(a,H+.042,z,.095,.07,w+.113,rim)
+ if(cap==='rail'){
+  box(a,H+.042,z,.095,.07,w+.113,rim,17)
+  for(const t of [-1,1])box(a,H+.113,z+t*w/2,.143,.017,.127,iron,17)
+ }
  if(cap==='hood'){
   for(let t of [-1,1]){
    const b=z+t*(w*.5+.29)
    face([[a-.53,H+.04,b],[a+.53,H+.04,b],[a+.53,H+.451,z],[a-.53,H+.451,z]],rim,3)
    box(a,H,l+(t+1)*w/2,.081,.217,.088,rim)
+   box(a,H+.009,b,1.08,.045,.054,rim,17)
+   for(const sign of [-1,1]){
+    const x=a+sign*.515
+    face([[x,H-.02,b],[x,H+.04,b],[x,H+.451,z],[x,H+.387,z]],rim,17)
+   }
   }
  }
  latch(f-s*.028,Math.min(.997,H*.61),z+s*(w*.5-.188),s)
@@ -1594,41 +1652,92 @@ for(let [a,b,h] of [[-9.52,-86.73,7.65],[7,38.85,7.6],[7.36,95.82,4.72],[9.46,10
   face([[8.0575,h,z-.066],[8.1225,h,z-.066],[8.1225,h,z+.066],[8.0575,h,z+.066]],tone)
  }
  for(let y of [.34,1.49])for(let [l,r] of [[-116.6,-110.04],[-108.84,-103.18]])box(8.17,y,(l+r)*.5,.06,.085,r-l,wood)
- for(let t of [-1,1]){
-  const z=-109.44+t*.6
-  roundPost(8.01,z,-.06,.038,2.025,wood)
-  const pt=(j,r)=>[7.975,1.965+r*Math.sin(j*PI/16),-109.44+t*(.49+r*Math.cos(j*PI/16))]
-  for(let i=0;i<8;i++)face([pt(i,.074),pt(i,.147),pt(i+1,.147),pt(i+1,.074)],wood)
+ // The two radiused hoops are tubes, not a flat arch over a solid door.
+ const middle=-109.44,paint=rgbHex('57342d'),frame=rgbHex('39201f')
+ function tube(x,z,y,half,r,thick,c){
+  const ring=(t,angle,i)=>{
+   const u=PI*i/4,R=r+thick*Math.cos(u)
+   return [x+thick*Math.sin(u),y+R*Math.sin(angle),z+t*(half-r+R*Math.cos(angle))]
+  }
+  for(const t of [-1,1]){
+   roundPost(x,z+t*half,t===1?.021:.017,thick,y-(t===1?.021:.017),c)
+   for(let j=0;j<6;j++)for(let i=0;i<8;i++){
+    const pt=(J,I)=>ring(t,J*PI/12,I)
+    face([pt(j,i),pt(j+1,i),pt(j+1,i+1),pt(j,i+1)],c,17)
+   }
+  }
+  for(let i=0;i<8;i++){
+   const pt=(t,j)=>ring(t,PI/2,j)
+   face([pt(-1,i),pt(1,i),pt(1,i+1),pt(-1,i+1)],c,17)
+  }
  }
- box(8.01,2.039,-109.44,.071,.071,.98,wood)
- for(const [l,r] of [[-110.152,-110.056],[-108.82,-108.728]])blade(8.066,l,r,.028,1.802,wood,9)
- for(let j=0;j<9;j++){
-  const z=-110.003+j*.125
-  box(8.062,.026,z+.061,.067,1.793,.119,wood.map(v=>v*(1.11+.095*Math.sin(j*39))),9)
+ tube(8.028,middle,1.926,.61,.09,.033,paint)
+ tube(8.048,middle,1.902,.548,.046,.017,frame)
+ for(const [l,r] of [[-110.152,-110.076],[-108.815,-108.728]])blade(8.066,l,r,.16,1.802,wood,9)
+ for(let j=0;j<8;j++){
+  const z=middle+(j-3.5)*.136
+  const shade=wood.map(v=>v*(1.21+.068*Math.sin(j*39)))
+  const gap=.124+.002*Math.cos(23*j)
+  box(8.018,.097,z,.036,1.693+.003*Math.cos(j),gap,shade,9)
+  for(const y of [.338,1.53])bolt(7.997,y,z,1,iron,.006)
  }
- box(8.114,.061,-109.44,.024,1.71,1.145,wood)
- box(8.01,1.787,-109.44,.095,.044,1.21,iron)
- latch(8.017,1.115,-108.96,1)
- bolt(7.936,1.117,-108.96,1,rgbHex('ddd8bc'),.039)
- for(let y of [.34,1.49]){
-  box(8.011,y,-109.81,.041,.071,.45,iron)
-  roundPost(7.965,-110.00,y-.045,.029,.16,metal)
-  for(let z=-116.6;z< -103.23;z+=.156)if(z< -110.11||z> -108.77)bolt(8.054,y+.041,z,1,metal,.009)
+ for(const y of [.307,1.51]){
+  box(8.066,y,middle,.039,.061,1.116,frame,17)
+  roundPost(7.981,-110.013,y-.028,.019,.13,iron)
  }
- // Folded lid, mail slot, cylinder and bottom drain holes.
- mailboxes.push([7.95,1.31,-108.43,.39,.32])
- box(7.864,1.536,-108.43,.016,.042,.25,[.042,.039,.037])
- box(7.863,1.363,-108.43,.021,.134,.277,[.287,.30,.297])
- bolt(7.849,1.445,-108.43,1,brass,.019)
- for(let j=-2;j<=2;j++)box(7.851,1.384,-108.43+.036*j,.006,.014,.021,iron)
- box(7.97,1.31,-108.43,.2,.39,.32,metal)
- box(7.85,1.56,-108.43,.05,.034,.24,cement)
- // A round timber cover directly in front of the wicket.
- roundPost(7.5,-109.44,-.076,.69,.131,metal)
- for(let i=0;i<8;i++){
-  const a=6.9+i*.15,y=.123+.035*(a-7.57),d=1.48*Math.sqrt(1-((a-7.45)/.72)**2)
-  box(a,.046,-109.44,.143,y-.046,d,[.44+.046*Math.cos(i),.361,.287])
-  for(let t of [-1,1])roundPost(a,-109.44+t*d*.35,y,.012,.005,metal)
+ // Porcelain pull with metal spindle and separate lock plate.
+ const knob=-109.003
+ box(7.989,.928,knob,.023,.141,.058,iron,17)
+ box(7.954,.984,knob,.07,.022,.021,zinc,17)
+ const sphere=(i,j)=>{
+  const u=i*PI/6,v=j*PI/6
+  return [7.921-.031*Math.cos(v),.996+.041*Math.sin(v)*Math.sin(u),knob+.041*Math.sin(v)*Math.cos(u)]
+ }
+ for(let i=0;i<12;i++)for(let j=0;j<6;j++)
+  face([sphere(i,j),sphere(i+1,j),sphere(i+1,j+1),sphere(i,j+1)],rgbHex('ddd8bc'),17)
+ for(const y of [.37,1.531])for(let z=-116.6;z< -103.23;z+=.156)
+  if(z< -110.11||z> -108.77)bolt(8.054,y,z,1,iron,.007)
+ // Peaked post box, brass flap, tapered pocket and rolled newspaper holder.
+ const mz=-108.43,black=rgbHex('23232a'),gold=rgbHex('b8946b')
+ mailboxes.push([7.95,1.294,mz,.38,.32])
+ box(7.963,1.297,mz,.169,.38,.307,black,17)
+ face([[7.878,1.677,mz-.154],[7.878,1.677,mz+.154],[7.878,1.773,mz]],black,17)
+ for(const t of [-1,1]){
+  const R=(x,w)=>[x,1.784-w*.63,mz+t*w]
+  face([R(7.83,0),R(8.065,0),R(8.065,.194),R(7.83,.194)],iron,17)
+  face([R(7.83,0),R(7.83,.194),[7.83,1.635,mz+t*.194],[7.83,1.757,mz]],black,17)
+  bolt(7.869,1.64,mz+t*.136,1,zinc,.006)
+ }
+ box(7.865,1.667,mz,.013,.028,.091,zinc,17)
+ box(7.853,1.597,mz,.047,.046,.236,gold,17)
+ box(7.87,1.581,mz,.012,.014,.215,black)
+ face([[7.856,1.359,mz-.088],[7.856,1.359,mz+.088],[7.866,1.569,mz+.117],[7.866,1.569,mz-.117]],gold,17)
+ bolt(7.853,1.524,mz,1,iron,.011)
+ for(let j=-1;j<=1;j++)box(7.854,1.366,mz+j*.049,.009,.009,.034,iron)
+ const roll=(i,t)=>[7.931+.054*Math.sin(i*PI/6),1.27+.055*Math.cos(i*PI/6),mz+t*.189]
+ for(let i=0;i<12;i++)face([roll(i,-1),roll(i,1),roll(i+1,1),roll(i+1,-1)],black,17)
+ // Circular cover, five underlying boards and two horizontal battens.
+ roundPost(7.5,middle,-.076,.69,.131,metal)
+ for(let j=-2;j<=2;j++){
+  const z=middle+j*.263
+  for(let i=0;i<5;i++){
+   const P=(u,t)=>{
+    const v=z+(u/5-.5)*.25
+    const a=7.49+t*Math.sqrt(.684**2-(v-middle)**2)
+    return [a,.115+.035*(a-7.57),v]
+   }
+   const tone=[.463+.026*Math.cos(j),.384,.325]
+   face([P(i,-1),P(i,1),P(i+1,1),P(i+1,-1)],tone,9)
+   for(let t of [-1,1]){
+    const L=P(i,t),R=P(i+1,t)
+    face([L,R,[R[0],.053,R[2]],[L[0],.053,L[2]]],wood,9)
+   }
+  }
+ }
+ for(const x of [7.18,7.81]){
+  const y=.115+.035*(x-7.57)
+  box(x,y-.004,middle,.112,.029,1.167,rgbHex('80664d'),9)
+  for(let j=-2;j<=2;j++)roundPost(x,middle+.263*j,y+.025,.009,.003,iron)
  }
  for(let j=0;j<12;j++){
   const p=(n,t)=>[6.35+.75*t+.13*Math.cos(n*PI/6),.21+.13*Math.sin(n*PI/6),-113.68-1.42*t]
@@ -1636,8 +1745,8 @@ for(let [a,b,h] of [[-9.52,-86.73,7.65],[7,38.85,7.6],[7.36,95.82,4.72],[9.46,10
   face([p(j,0),p(j+1,0),[6.35,.21,-113.68]],[.52,.434,.33])
  }
  box(6.41,-.03,-109.44,.39,.051,.83,[.38,.33,.29])
- box(8.044,.015,-107.4,.092,.146,2.72,[.45,.29,.206])
- box(8.044,.015,-110.54,.092,.146,1.02,cement)
+ box(8.088,.015,-106.018,.137,.251,5.676,[.51,.299,.206],11)
+ box(8.088,.015,-113.322,.137,.216,6.556,cement,11)
 }
 function roundPost(a,b,y,r,h,c){
  const steps=r<.06?8:r<.115?12:24,pt=(i,Y)=>[a+r*Math.cos(i*2*PI/steps),Y,b+r*Math.sin(i*2*PI/steps)]
@@ -1684,6 +1793,14 @@ for(const site of [pump,pump5]){
  for(let i=0;i<9;i++)box(a+.55,.08,b+(i-4)*.058,.237,.005,.031,[.132,.119,.105])
 }
 for(let [a,b,h] of [[7.52,-178.76,1.71],[7.49,-176.26,2.21],[7.49,-174.36,2.19],[7.73,-171.79,2.08],[7.19,-155.64,1.84],[7.38,-154.49,1.65],[7.58,-153.57,1.25],[9.38,-10.65,1.55],[9.46,-8.85,1.78],[9.32,-7.2,1.36],[7.2,-85.86,1.58],[7.35,-79.61,1.19],[-9.55,94.08,2.09],[7.22,98.5,2.18],[7.1,101.4,1.35],[7.64,-115.3,.91],[7.38,238.7,1.92],[7.44,240.3,2.1],[7.48,242,1.86],[7.4,243.5,1.89],[7.36,245,2.13],[7.45,-174,1.76],[7.42,-171.3,1.99],[-9.65,176.8,2],[-9.58,178.5,1.81],[7.45,-106.98,1.42],[7.55,-106.46,1.23],[7.46,-105.96,1.59],[7.45,-105.23,.84],[7.15,-131,1.38],[7,-228,1.52],[7.1,-226,1.24],[7.25,-223.9,1.2],[7.15,-220,1.52],[7.29,189.16,1.04],[7.24,190.24,1.13],[-9.65,186,.81],[-9.3,190,.73],[7.14,234.94,1.15],[7.2,236,1.7],[7.2,237.8,1.63],[7,-172,1.61],[-9,-101,1.59],[-9,-97,1.32],[7,-155,1.4],[7,38,1.3],[7.45,127.6,1.96],[7,261,1.69]]){
+ // Branches break up the flat silhouette of the front shrubs.
+ for(let j=0;j<9;j++){
+  const phi=j*2.4+b
+  const top=h*(.51+.46*(.5+.5*Math.sin(j*12.3+b)))
+  const pt=(t,w)=>[a+.33*t*Math.cos(phi)+w, .03+top*t,b+.44*t*Math.sin(phi)+w*.67]
+  face([pt(0,-.013),pt(.56,-.009),pt(.56,.009),pt(0,.013)],rgbHex('514134'),9)
+  face([pt(.56,-.009),pt(1,0),pt(.56,.009)],rgbHex('695441'),9)
+ }
  for(let i=0;i<19;i++){
   const x=a+.37*Math.sin(i*1.7+b),z=b+.56*Math.cos(i*2.7+b),y=h*(.25+i*.024+.13*Math.sin(i*6.8+b)),r=h*(.4+.081*Math.sin(i+b)),dx=r*Math.sin(i),dz=r*Math.cos(i)
   face([[x-dx,y-r,z-dz],[x+dx,y-r,z+dz],[x+dx,y+r,z+dz],[x-dx,y+r,z-dz]],[0,.87+i*.018,0],6,tex(0,1,1,0))
@@ -2538,12 +2655,29 @@ function updateLighting(){
  G.clear(G.DEPTH_BUFFER_BIT);G.enable(G.DEPTH_TEST)
  G.useProgram(sunlight);G.uniform1f(uniform(sunlight,"weatherMode"),weatherMode);G.uniform1f(uniform(sunlight,'centerZ'),sunZ)
  G.bindVertexArray(vao)
- for(const [k,start,count] of bounds)if(Math.abs(k*32+16-sunZ)<72)G.drawArrays(G.TRIANGLES,start,count)
+ for(const [key,start,count] of bounds){
+  const b=batchExtents.get(key)
+  if(key!==999&&b[2]<sunZ+36&&b[3]>sunZ-36-2.1*Math.max(0,b[5])&&b[0]<35&&b[1]>-35-1.23*Math.max(0,b[5]))
+   G.drawArrays(G.TRIANGLES,start,count)
+ }
  G.bindFramebuffer(G.FRAMEBUFFER,null);G.viewport(0,0,canvas.width,canvas.height)
 }
 
 /*PLAYERS*/
 /*IMPACT*/
+// Exact clip inequalities for the vertex shader. Components ordered X,Z,Y.
+function viewPlanes(yaw,pitch,lx,ly){
+ const c=Math.cos(yaw),s=Math.sin(yaw),v=Math.cos(pitch),u=Math.sin(pitch)
+ return [[v*c,v*s,u],[v*c-lx*s,v*s+lx*c,u],[v*c+lx*s,v*s-lx*c,u],
+  [(v-ly*u)*c,(v-ly*u)*s,u+ly*v],[(v+ly*u)*c,(v+ly*u)*s,u-ly*v]]
+}
+function inView(b,planes,eye){
+ for(const [x,z,y] of planes){
+  // Include swaying branches near the image edge.
+  if(x*(b[x>0?1:0]-eye[0])+z*(b[z>0?3:2]-eye[2])+y*(b[y>0?5:4]-eye[1])<-.13*(Math.abs(x)+Math.abs(z)+Math.abs(y)))return false
+ }
+ return true
+}
 function streetDraw(){
  if(!atlas)return
  updateLighting()
@@ -2575,18 +2709,19 @@ function streetDraw(){
   G.uniform4f(sceneLoc('rot'),Math.cos(angle),Math.sin(angle),Math.cos(viewPitch),Math.sin(viewPitch))
   G.uniform2f(sceneLoc('lens'),sy/ratio,sy)
   G.bindVertexArray(vao)
-  for(const [k,start,count] of bounds){
-   if(k!==999){
-    const dz=k*32+16-a.z
-    if(Math.abs(dz)>(compact?145:split?173:223))continue
-    // A conservative half-space test with exact per-batch depth bounds.
-    const b=batchExtents.get(k)
-    if(!raised&&b&&((Math.cos(angle)>0?b[1]:b[0])-camera[0])*Math.cos(angle)+
-      ((Math.sin(angle)>0?b[3]:b[2])-camera[2])*Math.sin(angle)+
-      ((viewPitch>0?b[5]:b[4])-camera[1])*Math.tan(viewPitch)<-.2)continue
-   }
-   G.drawArrays(G.TRIANGLES,start,count)
+  const planes=viewPlanes(angle,viewPitch,sy/ratio,sy)
+  const reach=compact||renderMode===1?145:split?173:223
+  const queue=[]
+  for(const entry of bounds){
+   const key=entry[0],b=batchExtents.get(key)
+   if(key===999){entry[3]=Infinity;queue.push(entry);continue}
+   if(b[2]>camera[2]+reach||b[3]<camera[2]-reach||!inView(b,planes,camera))continue
+   const dx=Math.max(0,b[0]-camera[0],camera[0]-b[1]),dz=Math.max(0,b[2]-camera[2],camera[2]-b[3])
+   entry[3]=dx*dx+dz*dz
+   queue.push(entry)
   }
+  queue.sort((a,b)=>a[3]-b[3])
+  for(const entry of queue)G.drawArrays(G.TRIANGLES,entry[1],entry[2])
   drawImpacts()
   if(raised||index)person(hero,slot===0)
   if((split||remote)&&a!==mate&&Math.hypot(mate.x-camera[0],mate.z-camera[2])<180)person(mate,slot!==0)

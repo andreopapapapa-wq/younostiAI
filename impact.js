@@ -231,6 +231,7 @@ function drawImpacts(){
  for(const box of mailboxes){
   const [u,y,v,h,w]=box
   if(Math.abs(v-z)>150&&(!split||Math.abs(v-mate.z)>150))continue
+  if(v===-108.43&&!lids.has(box))continue
   const side=Math.sign(u),t=lids.get(box)||0,floor=level(u-side*.54,v)+.028
   const hit=(.81+Math.sqrt(.81*.81+19.62*Math.max(0,y+h+.014-floor)))/9.81
   const bounce=Math.max(0,t-hit)

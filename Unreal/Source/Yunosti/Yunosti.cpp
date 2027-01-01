@@ -37,7 +37,7 @@ void WinterLight(UWorld* World)
 {
     Place<USkyAtmosphereComponent>(World)->RegisterComponent();
     auto* Sun=Place<UDirectionalLightComponent>(World,FVector::ZeroVector,FRotator(-7,134,0));
-    Sun->SetIntensity(3.2f);
+    Sun->SetIntensity(2.55f);
     Sun->SetLightColor(FLinearColor(.57f,.69f,1.f));
     Sun->SetAtmosphereSunLight(true);
     Sun->SetDynamicShadowDistanceMovableLight(16000);
@@ -51,11 +51,11 @@ void WinterLight(UWorld* World)
     Fog->SetFogHeightFalloff(.18f);
     Fog->SetFogInscatteringColor(FLinearColor(.21f,.31f,.49f));
     Fog->RegisterComponent();
-    for(FVector Position : {FVector(870,-11000,275),FVector(2880,-11100,335),
+    for(FVector Position : {FVector(761,-10944,243),FVector(2880,-11100,335),
                              FVector(1200,33200,310),FVector(1510,33930,310)}){
         auto* Lamp=Place<UPointLightComponent>(World,Position);
         Lamp->SetLightColor(FLinearColor(1.f,.51f,.21f));
-        Lamp->SetIntensity(1900);
+        Lamp->SetIntensity(Position.X<800 ? 780.f : 1900.f);
         Lamp->SetAttenuationRadius(790);
         Lamp->SetCastShadows(false);
         Lamp->RegisterComponent();
@@ -68,19 +68,20 @@ void BuildStreet(UWorld* World)
     if(!FFileHelper::LoadFileToArray(Bytes,*(FPaths::ProjectContentDir()/TEXT("Street/Yunosti.bin"))))
         UE_LOG(LogTemp,Fatal,TEXT("Street data missing"));
     TMap<int32,UMaterialInterface*> Mats;
-    UProceduralMeshComponent* Mesh=nullptr;
-    int32 Cell=MIN_int32;
     const bool Ok=StreetData::Read(Bytes.GetData(),Bytes.Num(),[&](StreetData::Group G,const uint8* Data){
-        // Isolate breakable glass from road collision and all other sections.
-        const bool Glass=G.material==10 || G.material==28;
-        if(Cell!=G.cell || Glass){
-            Cell=G.cell;
-            Mesh=Place<UProceduralMeshComponent>(World,FVector(0,4000.*Cell,0));
-            Mesh->bUseComplexAsSimpleCollision=true;
-            Mesh->SetCollisionProfileName(TEXT("BlockAll"));
-            Mesh->RegisterComponent();
-        }
+        // A single section per component avoids cooking the same road mesh
+        // again every time another material is added to a block.
+        const int32 Cell=G.cell;
         const int32 M=G.material;
+        const bool Glass=M==10 || M==28;
+        const bool Solid=M!=6 && M!=19 && M!=21 && M!=22;
+        auto* Mesh=Place<UProceduralMeshComponent>(World,FVector(0,4000.*Cell,0));
+        Mesh->bUseComplexAsSimpleCollision=true;
+        if(Solid)Mesh->SetCollisionProfileName(TEXT("BlockAll"));
+        else Mesh->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+        if(M==19 || M==21 || M==22 || M==1)Mesh->SetCastShadow(false);
+        if(M==1 || M==17)Mesh->SetCullDistance(14000);
+        else if(M!=21 && M!=22 && M!=23 && M!=26 && M!=0)Mesh->SetCullDistance(28500);
         if(!Mats.Contains(M)){
             const FString Path=FString::Printf(TEXT("/Game/Generated/M%d.M%d"),M,M);
             Mats.Add(M,LoadObject<UMaterialInterface>(nullptr,*Path));
@@ -91,6 +92,8 @@ void BuildStreet(UWorld* World)
         TArray<FColor> Colors;
         TArray<FProcMeshTangent> T;
         TArray<int32> I;
+        P.Reserve(G.count); N.Reserve(G.count); UV.Reserve(G.count);
+        Colors.Reserve(G.count); I.Reserve(G.count); T.Reserve(G.count);
         for(uint32 J=0;J<G.count;J+=3){
             for(uint32 K=J;K<J+3;++K){
                 StreetData::Vertex V;
@@ -109,14 +112,10 @@ void BuildStreet(UWorld* World)
                 N.Add(Normal); T.Emplace(Tangent,Det>0);
             }
         }
-        const int32 Id=Mesh->GetNumSections();
-        const bool Solid=M!=6 && M!=19 && M!=21 && M!=22;
-        Mesh->CreateMeshSection(Id,P,I,N,UV,Colors,T,Solid);
-        Mesh->SetMaterial(Id,Mats[M]);
-        if(Glass){
-            Mesh->ComponentTags.Add(TEXT("Pane"));
-            Cell=MIN_int32;
-        }
+        Mesh->CreateMeshSection(0,P,I,N,UV,Colors,T,Solid);
+        Mesh->SetMaterial(0,Mats[M]);
+        if(Glass)Mesh->ComponentTags.Add(TEXT("Pane"));
+        Mesh->RegisterComponent();
     });
     if(!Ok) UE_LOG(LogTemp,Fatal,TEXT("Invalid Yunosti.bin"));
 }
