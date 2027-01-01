@@ -213,5 +213,18 @@ const printCount=prints.length
 for(const actor of [hero,mate])for(let i=1;i<=3;i++){actor.phase=PI*(400+i);actor.speed=1.5;footstep(actor,true)}
 if(prints.length!==printCount+6||!sounds.at(-1).some(v=>Math.abs(v)>.04))throw Error('snow steps')
 draw()
+reset();jump(0);active=true
+if(!gates.some(g=>g.g===-117.62&&g.w===2.04)||!survey[0].some(r=>r[2]==='square'))throw Error('west gate')
+if(!batchExtents.size||[...batchExtents.values()].some(b=>!b.every(Number.isFinite)))throw Error('culling bounds')
+const angleBefore=yaw
+document.pointerLockElement=canvas
+canvas.onpointermove({movementX:1400,movementY:-1000})
+if(mouseX||mouseY)throw Error('mouse spike')
+canvas.onpointermove({movementX:100,movementY:0})
+for(let i=0;i<16;i++)frame(last+1000/120)
+if(Math.abs(yaw-angleBefore-.205)>1e-5)throw Error('mouse response')
+const height=cameraFor(hero)[1];hero.phase+=1.3;hero.speed=4
+if(cameraFor(hero)[1]!==height)throw Error('camera bob')
+console.log('Gate layout, culling bounds, mouse filtering and stable eye OK')
 console.log('Marker, flow, throw, glass, mailbox, dents, sound synthesis and five lighting modes OK')
 `)()

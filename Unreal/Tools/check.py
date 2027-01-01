@@ -11,6 +11,11 @@ with open('Content/Street/Yunosti.bin','rb') as f:
         cell,m,n=struct.unpack('<iiI',f.read(12))
         a=np.fromfile(f,'<i4',n*6).reshape(-1,3,6)[:,:,:3]*.1
         counts[m]=counts.get(m,0)+len(a)
+        if m in (10,28):
+            assert n%6==0
+            for pane in a.reshape(-1,6,3):
+                assert len(set(map(tuple,pane)))==4
+                assert len(set(map(tuple,pane[:3]))&set(map(tuple,pane[3:])))==2
         if m in (6,19,21,22):continue
         lo=a.min(1)
         hi=a.max(1)
@@ -28,6 +33,7 @@ with open('Content/Street/Yunosti.bin','rb') as f:
                 z=(np.roll(w[idx],1,axis=1)*t[idx,:,2]).sum(1)/w[idx].sum(1)
                 floor[i]=max(floor[i],z[z<60].max(initial=-100))
     assert not f.read(1)
+assert (counts[10]+counts[28])//2==2107
 print('floor cm',floor[:5], 'road',floor[5:].min(),floor[5:].max())
 assert floor.min()>-50
 assert all((Path('Tools/Maps')/('T'+str(m)+'.png')).exists() for m in [0,2,4,6,7,8,9,10,11,19,22])

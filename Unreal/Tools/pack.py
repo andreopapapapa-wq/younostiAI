@@ -30,13 +30,32 @@ x,y,z=p.mean(1).T/1000
 road=np.minimum.reduce([abs(x),abs(y+325),abs(y-326),abs(y+74),np.where(x>0,abs(y-46),999)])
 k[(k==0)&(road<3.22)]=26
 k[(k==0)&(abs(x)>4.34)&(abs(x)<5.97)]=27
-# Keep paired window triangles on the same lighting circuit.
-panes=np.where(k==10)[0].reshape(-1,2)
+# Match glass by the shared diagonal, even across a source batch boundary.
+glass=np.where(k==10)[0]
+edges={}
+pairs=[]
+for i in glass:
+    corners=list(map(tuple,p[i]))
+    if np.ptp(p[i,:,2])<180:continue
+    for j in range(3):
+        v,w=corners[j],corners[j-1]
+        if v[2]==w[2] or v[:2]==w[:2]:continue
+        edge=tuple(sorted((v,w)))
+        edges.setdefault(edge,[]).append(i)
+seen=set()
+for ids in edges.values():
+    if len(ids)!=2 or seen.intersection(ids):continue
+    if len(set(map(tuple,p[ids].reshape(-1,3))))!=4:continue
+    pairs.append(ids)
+    seen.update(ids)
+panes=np.array(pairs)
+print('Breakable panes',len(panes))
+k[glass]=14
 centres=p[panes].mean((1,2))/1000
 px,py=centres[:,:2].T
 dark=(np.sin(np.floor(py/9)*3.1+np.sign(px))<-.42)&(abs(py+110)>8)
+k[panes]=10
 k[panes[dark]]=28
-# (np.floor(y/9)*3.1+np.sign(x))<-.42)&(abs(y+110)>8)]=28
 a=np.empty(p.shape[:2],dtype=[('xyz','<i4',3),('uv','<f4',2),('rgba','u1',4)])
 a['xyz']=p
 uv=a['uv']
@@ -66,7 +85,10 @@ a['rgba'][:,:,:3]=np.rint(np.clip(col,0,1)**2.2*255)
 a['rgba'][:,:,3]=255
 assert a.itemsize==24 and np.isfinite(uv).all()
 sec=np.floor(y/40).astype(int)
-order=np.lexsort((k,sec))
+sec[panes]=np.floor(py[:,None]/40).astype(int)
+rank=np.arange(len(k))
+rank[panes]=np.arange(panes.size).reshape(-1,2)
+order=np.lexsort((rank,k,sec))
 groups=np.split(order,np.where(np.diff((sec*100+k)[order]))[0]+1)
 with (out/'Yunosti.bin').open('wb') as f:
     f.write(struct.pack('<4sI',b'YUN1',len(groups)))

@@ -71,7 +71,9 @@ void BuildStreet(UWorld* World)
     UProceduralMeshComponent* Mesh=nullptr;
     int32 Cell=MIN_int32;
     const bool Ok=StreetData::Read(Bytes.GetData(),Bytes.Num(),[&](StreetData::Group G,const uint8* Data){
-        if(Cell!=G.cell){
+        // Isolate breakable glass from road collision and all other sections.
+        const bool Glass=G.material==10 || G.material==28;
+        if(Cell!=G.cell || Glass){
             Cell=G.cell;
             Mesh=Place<UProceduralMeshComponent>(World,FVector(0,4000.*Cell,0));
             Mesh->bUseComplexAsSimpleCollision=true;
@@ -111,6 +113,10 @@ void BuildStreet(UWorld* World)
         const bool Solid=M!=6 && M!=19 && M!=21 && M!=22;
         Mesh->CreateMeshSection(Id,P,I,N,UV,Colors,T,Solid);
         Mesh->SetMaterial(Id,Mats[M]);
+        if(Glass){
+            Mesh->ComponentTags.Add(TEXT("Pane"));
+            Cell=MIN_int32;
+        }
     });
     if(!Ok) UE_LOG(LogTemp,Fatal,TEXT("Invalid Yunosti.bin"));
 }
@@ -129,18 +135,29 @@ void AYunostiGameMode::InitGame(const FString& Map,const FString& Options,FStrin
 AYunostiWalker::AYunostiWalker()
 {
     GetCapsuleComponent()->InitCapsuleSize(32,88);
-    auto* Eye=CreateDefaultSubobject<UCameraComponent>(TEXT("Eye"));
+    PrimaryActorTick.bCanEverTick=true;
+    Effects=CreateDefaultSubobject<UProceduralMeshComponent>(TEXT("Tool"));
+    Marks=CreateDefaultSubobject<UProceduralMeshComponent>(TEXT("Drawing"));
+    for(auto* Component : {Effects.Get(),Marks.Get()}){
+        Component->SetupAttachment(GetCapsuleComponent());
+        Component->SetAbsolute(true,true,true);
+        Component->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+        Component->SetCastShadow(false);
+    }
+    Eye=CreateDefaultSubobject<UCameraComponent>(TEXT("Eye"));
     Eye->SetupAttachment(GetCapsuleComponent());
     Eye->SetRelativeLocation(FVector(0,0,81));
-    Eye->FieldOfView=86;
+    Eye->FieldOfView=88;
+    GetCharacterMovement()->MaxAcceleration=1050;
+    GetCharacterMovement()->BrakingDecelerationWalking=1500;
     Eye->bUsePawnControlRotation=true;
     GetCharacterMovement()->MaxWalkSpeed=185;
     GetCharacterMovement()->MaxStepHeight=32;
 }
 void AYunostiWalker::Forward(float V){AddMovementInput(GetActorForwardVector(),V);}
 void AYunostiWalker::Right(float V){AddMovementInput(GetActorRightVector(),V);}
-void AYunostiWalker::Turn(float V){AddControllerYawInput(V);}
-void AYunostiWalker::Look(float V){AddControllerPitchInput(V);}
+void AYunostiWalker::Turn(float V){if(FMath::Abs(V)<100) AddControllerYawInput(V*Sensitivity);}
+void AYunostiWalker::Look(float V){if(FMath::Abs(V)<100) AddControllerPitchInput(V*Sensitivity);}
 void AYunostiWalker::YawRate(float V){Turn(55*V*GetWorld()->GetDeltaSeconds());}
 void AYunostiWalker::PitchRate(float V){Look(45*V*GetWorld()->GetDeltaSeconds());}
 void AYunostiWalker::Sprint(){GetCharacterMovement()->MaxWalkSpeed=450;}
@@ -148,6 +165,7 @@ void AYunostiWalker::Walk(){GetCharacterMovement()->MaxWalkSpeed=185;}
 void AYunostiWalker::Visit(double X,double Y,double Yaw,double Pitch)
 {
     if(TeleportTo(FVector(X,Y,155),FRotator(0,Yaw,0))){
+        EyeReady=false;
         GetCharacterMovement()->StopMovementImmediately();
         GetController()->SetControlRotation(FRotator(Pitch,Yaw,0));
     }
@@ -177,5 +195,134 @@ void AYunostiWalker::SetupPlayerInputComponent(UInputComponent* Input)
     Input->BindKey(EKeys::Two,IE_Pressed,this,&AYunostiWalker::Garage);
     Input->BindKey(EKeys::Three,IE_Pressed,this,&AYunostiWalker::StopView);
     Input->BindKey(EKeys::Four,IE_Pressed,this,&AYunostiWalker::Tower);
+    Input->BindKey(EKeys::LeftMouseButton,IE_Pressed,this,&AYunostiWalker::Use);
+    Input->BindKey(EKeys::LeftMouseButton,IE_Released,this,&AYunostiWalker::Release);
+    Input->BindKey(EKeys::M,IE_Pressed,this,&AYunostiWalker::ChangeTool);
+    Input->BindKey(EKeys::U,IE_Pressed,this,&AYunostiWalker::StartFlow);
+    Input->BindKey(EKeys::U,IE_Released,this,&AYunostiWalker::StopFlow);
+    Input->BindKey(EKeys::LeftBracket,IE_Pressed,this,&AYunostiWalker::Slower);
+    Input->BindKey(EKeys::RightBracket,IE_Pressed,this,&AYunostiWalker::Faster);
+    Input->BindKey(EKeys::Gamepad_RightTrigger,IE_Pressed,this,&AYunostiWalker::Use);
+    Input->BindKey(EKeys::Gamepad_RightTrigger,IE_Released,this,&AYunostiWalker::Release);
     Input->BindKey(EKeys::P,IE_Pressed,this,&AYunostiWalker::Split);
+}
+
+namespace {
+void Shatter(const FHitResult& Hit)
+{
+    auto* Mesh=Cast<UProceduralMeshComponent>(Hit.GetComponent());
+    if(!Mesh || !Mesh->ComponentHasTag(TEXT("Pane")) || Hit.FaceIndex<0) return;
+    auto* Section=Mesh->GetProcMeshSection(0);
+    const int32 Base=(Hit.FaceIndex/2)*6;
+    if(!Section || !Section->ProcIndexBuffer.IsValidIndex(Base+5)) return;
+    FProcMeshSection Cut=*Section;
+    Cut.ProcIndexBuffer.RemoveAt(Base,6);
+    Mesh->SetProcMeshSection(0,Cut);
+}
+
+struct FToolGeometry
+{
+    TArray<FVector> P,N;
+    TArray<int32> I;
+    TArray<FColor> C;
+    void Triangle(FVector A,FVector B,FVector D,FColor Color){
+        const FVector Normal=((D-A)^(B-A)).GetSafeNormal();
+        for(const auto& Point:{A,B,D}){
+            I.Add(P.Num()); P.Add(Point); N.Add(Normal); C.Add(Color);
+        }
+    }
+    void Draw(UProceduralMeshComponent* Target,int32 Section){
+        if(!P.Num()){Target->ClearMeshSection(Section);return;}
+        Target->CreateMeshSection(Section,P,I,N,TArray<FVector2D>(),C,TArray<FProcMeshTangent>(),false);
+        if(!Target->GetMaterial(Section))
+            Target->SetMaterial(Section,LoadObject<UMaterialInterface>(nullptr,TEXT("/Game/Generated/M4.M4")));
+    }
+};
+}
+
+void AYunostiWalker::Slower(){Sensitivity=FMath::Max(.3f,Sensitivity-.1f);}
+void AYunostiWalker::Faster(){Sensitivity=FMath::Min(2.f,Sensitivity+.1f);}
+void AYunostiWalker::ChangeTool(){Marker=!Marker;Drawing=false;}
+void AYunostiWalker::StartFlow(){Flowing=true;}
+void AYunostiWalker::StopFlow(){Flowing=false;}
+void AYunostiWalker::Release(){Drawing=false;}
+void AYunostiWalker::Use()
+{
+    if(Marker){Drawing=true;return;}
+    if(Flying)return;
+    const auto Direction=Eye->GetForwardVector();
+    StonePosition=Eye->GetComponentLocation()+Direction*24;
+    VelocityStone=Direction*2100+FVector(0,0,120);
+    Flying=true;
+    FlightTime=0;
+}
+
+void AYunostiWalker::Tick(float Dt)
+{
+    Super::Tick(Dt);
+    const double Goal=GetActorLocation().Z+81;
+    if(!EyeReady || !GetCharacterMovement()->IsMovingOnGround() || FMath::Abs(Goal-EyeZ)>40)
+        EyeZ=Goal;
+    else EyeZ+=(Goal-EyeZ)*(1.-FMath::Exp(-14.*Dt));
+    EyeReady=true;
+    Eye->SetRelativeLocation(FVector(0,0,EyeZ-GetActorLocation().Z));
+    if(!Flying && !Drawing && !Flowing){
+        if(Effects->GetNumSections()) Effects->ClearAllMeshSections();
+        return;
+    }
+    FCollisionQueryParams Params(SCENE_QUERY_STAT(YunostiTools),true,this);
+    Params.bReturnFaceIndex=true;
+    FToolGeometry Visual;
+    const FVector Origin=Eye->GetComponentLocation(),Forward=Eye->GetForwardVector();
+    const FVector Side=Eye->GetRightVector();
+    FHitResult Hit;
+    if(Flying){
+        const FVector Next=StonePosition+VelocityStone*Dt-FVector(0,0,490.*Dt*Dt);
+        VelocityStone.Z-=980.*Dt;
+        FlightTime+=Dt;
+        if(GetWorld()->LineTraceSingleByChannel(Hit,StonePosition,Next,ECC_Visibility,Params)){
+            Shatter(Hit); Flying=false;
+        }else if(FlightTime>3) Flying=false;
+        else{
+            StonePosition=Next;
+            const FVector Corners[]={FVector(3,0,0),FVector(0,2.4,0),FVector(-3,0,0),FVector(0,-2.4,0)};
+            for(int32 J=0;J<4;++J)for(int32 S:{1,-1})
+                Visual.Triangle(Next+Corners[J],Next+Corners[(J+1)%4],Next+FVector(0,0,2*S),FColor(83,68,57));
+        }
+    }
+    if(Flowing || Drawing){
+        FVector A=Flowing?GetActorLocation()+GetActorForwardVector()*21:Origin;
+        const FVector Start=A;
+        const FVector Speed=Forward*435+FVector(0,0,93);
+        const FColor Ink=Flowing?FColor(245,174,11):FColor(12,6,9);
+        for(int32 J=1;J<=(Flowing?22:1);++J){
+            const double T=J*.04;
+            FVector B=Flowing?Start+Speed*T-FVector(0,0,490*T*T):Origin+Forward*205;
+            const bool Contact=GetWorld()->LineTraceSingleByChannel(Hit,A,B,ECC_Visibility,Params);
+            if(Contact) B=Hit.ImpactPoint;
+            if(Flowing){
+                Visual.Triangle(A-Side,A+Side,B+Side,Ink);
+                Visual.Triangle(A-Side,B+Side,B-Side,Ink);
+            }
+            if(Contact){
+                if(FVector::DistSquared(B,LastMark)>1.){
+                    const FVector Center=B+Hit.ImpactNormal*.34;
+                    FVector X,Y;
+                    Hit.ImpactNormal.FindBestAxisVectors(X,Y);
+                    FToolGeometry Spot;
+                    auto Edge=[&](double Angle){
+                        return Center+(X*FMath::Cos(Angle)+Y*FMath::Sin(Angle))*(Flowing?5.:2.);
+                    };
+                    for(int32 K=0;K<12;++K)
+                        Spot.Triangle(Center,Edge((K+1)*UE_PI/6.),Edge(K*UE_PI/6.),Ink);
+                    Spot.Draw(Marks.Get(),MarkIndex);
+                    MarkIndex=(MarkIndex+1)%192;
+                    LastMark=B;
+                }
+                break;
+            }
+            A=B;
+        }
+    }
+    Visual.Draw(Effects.Get(),0);
 }

@@ -128,7 +128,7 @@ function cameraFor(a){
  if(!a.down){
   const x=a.x,z=a.z
   const y=(4*level(x,z)+level(x+.16,z)+level(x-.16,z)+level(x,z+.16)+level(x,z-.16))/8
-  return [x,y+1.69+.012*Math.min(1,a.speed/1.7)*Math.sin(2*a.phase),z]
+  return [x,(a.eyeY??y)+1.69,z]
  }
  const [u,h,v]=a.joints[2]
  return [u,Math.max(h,level(u,v)+.17),v]
@@ -151,6 +151,13 @@ function updatePlayers(dt,now){
   if(streetFree(X,mate.z))mate.x=X
   if(streetFree(mate.x,Z))mate.z=Z
   mate.speed=Math.abs(mate.speed);simulate(mate,dt)
+ }
+ for(const actor of split?[hero,mate]:[hero]){
+  if(actor.down){actor.eyeY=undefined;continue}
+  const ground=level(actor.x,actor.z)
+  const old=actor.eyeY??ground
+  actor.eyeY=Math.abs(old-ground)>.48?ground:old+(ground-old)*(1-Math.exp(-dt*13))
+  if(Math.abs(old-actor.eyeY)>.0001)dirty=true
  }
  if(network)syncPeer(now,dt)
  if(hero.down||split||network)dirty=true
