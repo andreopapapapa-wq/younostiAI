@@ -1,0 +1,122 @@
+"""python Tools/pack.py ../web  (Node, numpy, Pillow)"""
+from pathlib import Path
+import numpy as np, struct, sys, subprocess, tempfile
+from PIL import Image,ImageDraw,ImageFont
+root=Path(__file__).resolve().parents[1]
+src=Path(sys.argv[1])
+out=root/'Content/Street'
+out.mkdir(parents=True,exist_ok=True)
+tex=root/'Tools/Maps'
+tex.mkdir(exist_ok=True)
+with tempfile.TemporaryDirectory() as d:
+    raw=Path(d)/'triangles'
+    subprocess.run(['node',root/'Tools/export.cjs',src,raw],check=True)
+    g=np.fromfile(raw,'<f4').reshape(-1,3,9)
+k=g[:,0,8].astype(int)
+g=g[~np.isin(k,[5,15,24,25])]
+p=np.rint(g[:,:,[0,2,1]]*1000).astype(np.int32)
+def face(a):
+    t=a.astype(float)
+    return np.cross(t[:,1]-t[:,0],t[:,2]-t[:,0])
+n=face(p)
+keep=(n!=0).any(1)
+g,p,n=g[keep],p[keep],n[keep]
+k=g[:,0,8].astype(int)
+# UE clockwise front faces. Walkable surfaces should be visible from above.
+flip=(n[:,2]>0)&np.isin(k,[0,12,20])
+p[flip]=p[flip,::-1]
+g[flip]=g[flip,::-1]
+x,y,z=p.mean(1).T/1000
+road=np.minimum.reduce([abs(x),abs(y+325),abs(y-326),abs(y+74),np.where(x>0,abs(y-46),999)])
+k[(k==0)&(road<3.22)]=26
+k[(k==0)&(abs(x)>4.34)&(abs(x)<5.97)]=27
+# Keep paired window triangles on the same lighting circuit.
+panes=np.where(k==10)[0].reshape(-1,2)
+centres=p[panes].mean((1,2))/1000
+px,py=centres[:,:2].T
+dark=(np.sin(np.floor(py/9)*3.1+np.sign(px))<-.42)&(abs(py+110)>8)
+k[panes[dark]]=28
+# (np.floor(y/9)*3.1+np.sign(x))<-.42)&(abs(y+110)>8)]=28
+a=np.empty(p.shape[:2],dtype=[('xyz','<i4',3),('uv','<f4',2),('rgba','u1',4)])
+a['xyz']=p
+uv=a['uv']
+axis=np.argmax(abs(n),axis=1)
+uv[:,:,0]=np.where((axis==0)[:,None],p[:,:,1],p[:,:,0])/2000
+uv[:,:,1]=np.where((axis==2)[:,None],p[:,:,1],-p[:,:,2])/2000
+for m in [1,6,10,19,21,22,28]:
+    uv[k==m]=g[k==m,:,3:5]
+uv[k==1]/=1024
+uv[k==22,:,0]/=24
+uv[k==22,:,1]=1-uv[k==22,:,1]
+uv[k==10,:,1]=1-uv[k==10,:,1]
+uv[k==26,:,0]=(g[k==26,:,3]+10.67)*48/1024
+uv[k==26,:,1]=p[k==26,:,1]*.048/4096
+col=g[:,:,5:8].copy()
+col[k==6]=g[k==6,:,6:7]
+col[k==10]=1
+col[k==28]=[.23,.32,.4]
+col[k==27]=[.72,.74,.77]
+col[k==26]=[.86,.89,.92]
+col[k==0]=[.86,.9,.98]
+col[k==3]=.55+col[k==3]*.43
+# Dirt at the base of walls and timber fences
+idx=np.isin(k,[2,7,8,9,11,18])
+col[idx]*=(.68+.32*np.clip(p[idx,:,2:3]/490,0,1))
+a['rgba'][:,:,:3]=np.rint(np.clip(col,0,1)**2.2*255)
+a['rgba'][:,:,3]=255
+assert a.itemsize==24 and np.isfinite(uv).all()
+sec=np.floor(y/40).astype(int)
+order=np.lexsort((k,sec))
+groups=np.split(order,np.where(np.diff((sec*100+k)[order]))[0]+1)
+with (out/'Yunosti.bin').open('wb') as f:
+    f.write(struct.pack('<4sI',b'YUN1',len(groups)))
+    for ix in groups:
+        f.write(struct.pack('<iiI',sec[ix[0]],k[ix[0]],3*len(ix)))
+        f.write(a[ix].tobytes())
+print(len(groups),len(a),np.unique(k))
+atlas=Image.open(src/'93.jpeg')
+atlas.save(tex/'T1.jpg',quality=95)
+rng=np.random.default_rng(18)
+roadmap=np.asarray(Image.open(src/'94.jpeg').convert('RGB').resize((512,2048)),float)
+v,u=np.mgrid[:2048,:512]
+lane=np.abs(u/24-10.67+.067*np.sin(v*.034)+.094*np.cos(v*.012))
+tracks=np.minimum(abs(lane-.67),abs(lane-2.27))
+frost=np.clip(.54+.24*np.sin(v*.022+np.sin(u*.63))-.59*np.exp(-(tracks/.215)**2)+rng.normal(0,.15,u.shape)+np.clip(lane-2.7,0,.4),0,.87)[:,:,None]
+Image.fromarray(((1-frost)*roadmap+frost*[184,191,202]).astype('uint8')).save(tex/'T26.jpg',quality=86)
+Y,X=np.mgrid[:256,:256]/256
+def save(i,c,h=None,alpha=None):
+    if c.ndim==2:c=np.repeat(c[:,:,None],3,axis=2)
+    if alpha is not None:c=np.dstack([c,alpha*255])
+    Image.fromarray(c.clip(0,255).astype('uint8')).save(tex/f'T{i}.png')
+    if h is not None:
+        dy,dx=np.gradient(h)
+        v=np.stack([-dx,-dy,np.ones_like(dx)],2)
+        Image.fromarray((128+126*v/np.linalg.norm(v,axis=2)[:,:,None]).astype('uint8')).save(tex/f'T{i}_N.png')
+d=rng.normal(size=X.shape)
+grain=np.sin(147*X+2*np.sin(12*Y)+5*np.sin(50*X)+d*.4)
+rib=np.clip(np.cos(14*X*6.283)*3,0,1)
+bolt=((X*7-.5)%1-.5)**2+(((Y-.145)*2+.5)%1-.5)**2*12<.002
+save(2,202+42*rib+d*6-65*bolt,2*rib+d*.03+bolt*.8)
+save(9,204+24*grain+d*13+13*np.sin(56*X),grain*.24+d*.09)
+save(7,199+44*(Y*12%1)+d*6,1.8*(Y*12%1)+d*.035)
+row=np.floor(Y*24)
+brick=((Y*24%1)>.105)&(((X*8+row*.5)%1)>.04)
+save(8,169+brick*(54+20*np.sin(row*6+np.floor(X*8+row*.5)*7))+d*10,brick*1.6+d*.105)
+save(11,217+d*15,d*.18)
+save(0,238+6*d+6*np.cos(23*X+3*np.sin(14*Y)),d*.07)
+save(4,231+8*d,d*.062)
+leaf=np.asarray(atlas.crop((1,322,124,432)).resize((256,256)),float)
+mask=((X-.5)**2+(Y-.5)**2<.194+d*.024)&(leaf[:,:,1]>.95*leaf[:,:,0])
+save(6,leaf*.48+np.maximum(0,.55-Y+d*.11)[:,:,None]*278,None,mask)
+glow=np.exp(-(((X*4%1-.5)/.106)**2+((Y-.2-.11*np.sin(X*np.pi))/.022)**2))
+fold=.53+.13*np.cos(41*X+np.sin(5*Y))+.06*np.sin(93*X)+.05*Y
+rim=np.minimum.reduce([X,1-X,Y,1-Y])
+ice=np.maximum(0,1-rim*12+.14*d+.17*np.cos(67*X+5*np.sin(Y*13)))
+save(10,fold[:,:,None]*[255,164,81]+glow[:,:,None]*[250,270,285]+ice[:,:,None]*[41,79,107])
+r=((X*3%1-.5)**2+(Y-.5)**2)
+save(19,246*np.exp(-12*r)+11,None,(r<.102)|(abs(Y-.5)<.027))
+im=Image.new('RGB',(1024,64))
+draw=ImageDraw.Draw(im)
+font=ImageFont.truetype(sys.argv[2] if len(sys.argv)>2 else 'DejaVuSans-Bold.ttf',52)
+draw.text((512,32),'С НОВЫМ ГОДОМ!   БРАТСК',anchor='mm',font=font,fill=(199,229,255))
+im.save(tex/'T22.png')
