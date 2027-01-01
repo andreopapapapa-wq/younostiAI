@@ -57,9 +57,9 @@ for i in [0,1,2,3,4,6,7,8,9,10,11,12,13,14,17,18,19,20,21,22,23,26,27,28]:
         bump=node(u.MaterialExpressionTextureSample,-640,510,texture=textures[key+'_N'],sampler_type=u.MaterialSamplerType.SAMPLERTYPE_NORMAL)
         output(bump,P.MP_NORMAL)
     rough={2:.46,3:.63,10:.18,13:.27,14:.15,17:.35,23:.47,28:.19}.get(i,.84)
-    if i in (9,17):
+    if key in ("T7","T9","T17"):
         # The imported roughness texture is sRGB decoded by the colour sampler.
-        roughmap=node(u.MaterialExpressionTextureSample,-900,780,texture=textures['T'+str(100+i)],sampler_type=u.MaterialSamplerType.SAMPLERTYPE_COLOR)
+        roughmap=node(u.MaterialExpressionTextureSample,-900,780,texture=textures['T'+str(100+int(key[1:]))],sampler_type=u.MaterialSamplerType.SAMPLERTYPE_COLOR)
         output(roughmap,P.MP_ROUGHNESS,'R')
     else:
         output(node(u.MaterialExpressionConstant,-320,260,r=rough),P.MP_ROUGHNESS)

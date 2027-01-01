@@ -21,6 +21,12 @@ for(const [k,q] of [...portals,...garageList,[0,-109.44]]){
  const a=frontageX(k,q)
  if(streetFree(a,q)||!streetFree(a-Math.sign(a)*.5,q))throw Error('entry '+q)
 }
+for(let cell=-17;cell<=16;cell++)for(let d of [32,52,89])for(let x=-325;x<=326;x+=3){
+ for(let band=0;band<8;band++)
+  if(chooseBatch(2000+8*cell+band,x,d,0)===chooseBatch(3000+cell,x,d,0))throw Error('road LOD')
+ if(chooseBatch(5000+cell,x,d,4))throw Error('winter grass')
+}
+if(!portals.some(p=>p[1]===-95.28))throw Error('wicket 16')
 atlas=asphalt=shadows=aerial3=true
 active=true
 for(let i=0;i<doors.length;i++){

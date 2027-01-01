@@ -13,7 +13,7 @@ with tempfile.TemporaryDirectory() as d:
     subprocess.run(['node',root/'Tools/export.cjs',src,raw],check=True)
     g=np.fromfile(raw,'<f4').reshape(-1,3,9)
 k=g[:,0,8].astype(int)
-g=g[~np.isin(k,[5,15,24,25])]
+g=g[~np.isin(k,[5,15,24,25]) & ~((k==0)&(g[:,0,4]<0))]
 p=np.rint(g[:,:,[0,2,1]]*1000).astype(np.int32)
 def face(a):
     t=a.astype(float)
@@ -62,6 +62,17 @@ uv=a['uv']
 axis=np.argmax(abs(n),axis=1)
 uv[:,:,0]=np.where((axis==0)[:,None],p[:,:,1],p[:,:,0])/2000
 uv[:,:,1]=np.where((axis==2)[:,None],p[:,:,1],-p[:,:,2])/2000
+# Align grain to the sawn face on both leaves and the adjacent wicket.
+timber=(k==9)&(axis==0)&(abs(x-8.1)<.12)&(z<1.6)
+door=timber&(abs(y+95.28)<.46)
+uv[door]=uv[door,:,::-1]
+gate=timber&(abs(y+97.23)<1.36)
+side=np.sign(y[gate,None]+97.23)
+across=p[gate,:,1]+97230
+height=p[gate,:,2]
+uv[gate,:,0]=(height+side*across)/2828.427
+uv[gate,:,1]=(across-side*height)/2828.427
+assert door.any() and gate.any()
 for m in [1,6,10,19,21,22,28]:
     uv[k==m]=g[k==m,:,3:5]
 uv[k==1]/=1024
@@ -88,8 +99,9 @@ sec=np.floor(y/40).astype(int)
 sec[panes]=np.floor(py[:,None]/40).astype(int)
 rank=np.arange(len(k))
 rank[panes]=np.arange(panes.size).reshape(-1,2)
-order=np.lexsort((rank,k,sec))
-groups=np.split(order,np.where(np.diff((sec*100+k)[order]))[0]+1)
+small=np.isin(k,[4,17]) & (np.ptp(p,axis=1).max(axis=1)<290)
+order=np.lexsort((rank,small,k,sec))
+groups=np.split(order,np.where(np.diff(((sec*100+k)*2+small)[order]))[0]+1)
 with (out/'Yunosti.bin').open('wb') as f:
     f.write(struct.pack('<4sI',b'YUN1',len(groups)))
     for ix in groups:
@@ -135,7 +147,13 @@ patina=np.clip(.45*np.cos(8*np.pi*X+np.sin(4*np.pi*Y))+.27*np.sin(22*np.pi*Y)+.2
 save(17,(227+d*8)[:,:,None]-patina[:,:,None]*[44,87,119],d*.05+patina*.47)
 save(117,152+patina*101+d*9)
 save(109,196+24*grain+23*knot+d*7)
-save(7,199+44*(Y*12%1)+d*6,1.8*(Y*12%1)+d*.035)
+# Weathered siding with long fibres, dark laps and chipped paint.
+lap=Y*12%1
+fibres=np.sin(2*np.pi*(Y*87+.16*np.sin(2*np.pi*X)+.21*curl)+.32*d)
+wear=np.clip(.42*np.sin(12*np.pi*X+5*Y)+.36*fibres+.18*d-.24,0,1)
+save(7,(198+42*lap+fibres*9+d*5-36*(lap<.05))[:,:,None]-wear[:,:,None]*[24,40,58],
+     1.8*lap+d*.035+fibres*.075-wear*.24)
+save(107,201+wear*43+fibres*8)
 row=np.floor(Y*24)
 brick=((Y*24%1)>.105)&(((X*8+row*.5)%1)>.04)
 save(8,169+brick*(54+20*np.sin(row*6+np.floor(X*8+row*.5)*7))+d*10,brick*1.6+d*.105)

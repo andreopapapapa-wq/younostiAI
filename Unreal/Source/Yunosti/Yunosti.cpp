@@ -94,6 +94,7 @@ void BuildStreet(UWorld* World)
         TArray<int32> I;
         P.Reserve(G.count); N.Reserve(G.count); UV.Reserve(G.count);
         Colors.Reserve(G.count); I.Reserve(G.count); T.Reserve(G.count);
+        bool Tiny=(M==4 || M==17);
         for(uint32 J=0;J<G.count;J+=3){
             for(uint32 K=J;K<J+3;++K){
                 StreetData::Vertex V;
@@ -104,6 +105,7 @@ void BuildStreet(UWorld* World)
                 I.Add(K);
             }
             const FVector A=P[J+1]-P[J],B=P[J+2]-P[J];
+            if(Tiny && FMath::Max3(A.GetAbsMax(),B.GetAbsMax(),(A-B).GetAbsMax())>=29.) Tiny=false;
             const FVector Normal=(B^A).GetSafeNormal();
             const FVector2D U=UV[J+1]-UV[J],V=UV[J+2]-UV[J];
             const double Det=U.X*V.Y-U.Y*V.X;
@@ -112,6 +114,7 @@ void BuildStreet(UWorld* World)
                 N.Add(Normal); T.Emplace(Tangent,Det>0);
             }
         }
+        if(Tiny){Mesh->SetCullDistance(7700.f); Mesh->SetCastShadow(false);}
         Mesh->CreateMeshSection(0,P,I,N,UV,Colors,T,Solid);
         Mesh->SetMaterial(0,Mats[M]);
         if(Glass)Mesh->ComponentTags.Add(TEXT("Pane"));
@@ -147,6 +150,17 @@ AYunostiWalker::AYunostiWalker()
     Eye->SetupAttachment(GetCapsuleComponent());
     Eye->SetRelativeLocation(FVector(0,0,81));
     Eye->FieldOfView=88;
+    auto& Look=Eye->PostProcessSettings;
+    Look.bOverride_BloomThreshold=true;
+    Look.BloomThreshold=1.15f;
+    Look.bOverride_BloomIntensity=true;
+    Look.BloomIntensity=.42f;
+    Look.bOverride_VignetteIntensity=true;
+    Look.VignetteIntensity=.24f;
+    Look.bOverride_AmbientOcclusionRadius=true;
+    Look.AmbientOcclusionRadius=58.f;
+    Look.bOverride_AmbientOcclusionIntensity=true;
+    Look.AmbientOcclusionIntensity=.78f;
     GetCharacterMovement()->MaxAcceleration=1050;
     GetCharacterMovement()->BrakingDecelerationWalking=1500;
     Eye->bUsePawnControlRotation=true;

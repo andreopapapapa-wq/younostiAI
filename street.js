@@ -211,7 +211,7 @@ void main(){
   float t=1.-st.y;
   float u=st.x*19.+t*t*(1.3*sin(13.*st.x+p.z*2.+clockTime*.92)+.78*cos(37.*st.x+p.z*13.));
   float blade=noise(vec2(floor(u),floor(p.z)));
-  if(abs(fract(u)-.5)>.49-.39*t||t>.46+.54*blade)discard;
+  if(abs(fract(u)-.5)>.38-.33*t||t>.28+.72*blade)discard;
   rgb*=.39+.65*t+.26*blade;
  }else if(k>12.5){
   vec3 refl=reflect(ray,normal);
@@ -262,6 +262,12 @@ void main(){
    // Avoid painting extra seams on the actual individual boards.
    bool boards=abs(p.x)<10.97&&p.y<2.22;
    if(abs(n.y)>.68)q=p.xz;
+   if(abs(p.x-8.1)<.12 && abs(n.x)>.95 && p.y<1.6){
+    if(abs(p.z+97.23)<1.36){
+     float side=sign(p.z+97.23);
+     q=vec2(p.y+side*(p.z+97.23),p.z+97.23-side*p.y)*.707107;
+    }else if(abs(p.z+95.28)<.46)q=q.yx;
+   }
    float j=q.x*6.;
    if(distanceEye<9.){
     float warp=grain(q*vec2(8.,2.));
@@ -571,7 +577,17 @@ const verts={push(x,y,z,u,v,r,g,b,m){
  // moving flakes and the skyline independent of their source positions.
  const cx=(triangle[0]+triangle[9]+triangle[18])/3
  const band=cx< -27?0:cx< -6?1:cx<6?2:cx<27?3:4
- const k=m===5||m>=21?999:Math.floor((triangle[2]+triangle[11]+triangle[20])/60)*8+band
+ const station=Math.floor((triangle[2]+triangle[11]+triangle[20])/60)
+ let k=station*8+band
+ if(m===5||m>=21)k=999
+ else if(m===0)k=v<0?3000+station:2000+station*8+band
+ else if(m===15)k=5000+station
+ else if(m===4||m===17){
+  const extent=Math.max(Math.abs(triangle[0]-triangle[9]),Math.abs(triangle[0]-triangle[18]),Math.abs(triangle[9]-triangle[18]),
+   Math.abs(triangle[1]-triangle[10]),Math.abs(triangle[1]-triangle[19]),Math.abs(triangle[10]-triangle[19]),
+   Math.abs(triangle[2]-triangle[11]),Math.abs(triangle[2]-triangle[20]),Math.abs(triangle[11]-triangle[20]))
+  if(extent<.29)k+=4000
+ }
  let parts=chunks.get(k)
  if(!parts)chunks.set(k,parts=[])
  let part=parts[parts.length-1]
@@ -717,9 +733,17 @@ function stripAt(z){
  return pts
 }
 {
- let A=stripAt(cuts[0])
+ // Identical cross-sections at every 20 m seam allow any pair of LODs.
+ function row(z,far){
+  const full=stripAt(z)
+  if(!far||z%20===0)return full
+  return full.filter(p=>Math.abs(p[3])>=3.18||p[3]===0)
+ }
+ for(const far of [false,true]){
+ let A=row(cuts[0],far)
  for(const z of cuts.slice(1)){
-  const B=stripAt(z)
+  if(far&&z%2!==0&&z!==cuts[cuts.length-1])continue
+  const B=row(z,far)
   // Stitch unequal sample counts at the ends of the high-detail patches.
   let i=0,j=0
   while(i<A.length-1||j<B.length-1){
@@ -729,9 +753,10 @@ function stripAt(z){
    if(v<=u)poly.push(B[j+1])
    poly.push(B[j])
    if(v<=u)j++
-   face(poly.map(p=>p.slice(0,3)),white,0,poly.map(p=>[p[3],0]))
+   face(poly.map(p=>p.slice(0,3)),white,0,poly.map(p=>[p[3],far?-1:0]))
   }
   A=B
+ }
  }
 }
 // Blender triangles are packed as centimetres and linear material identifiers.
@@ -917,7 +942,7 @@ function planks(a,l,r,h,c,mode){
 }
 // Approximate offsets, changes in height and lean along the two old timber runs.
 const profiles=[
- [1,[[-99,0,0,0],[-95.87,0,0,0],[-93,.09,-.07,-.04],[-91,.22,-.16,.11],[-89.19,0,0,0],[-88.27,0,0,0],[-85,.16,-.09,.08],[-82,.06,.02,-.05],[-80,.13,-.11,.07],[-78.3,0,0,0]]],
+ [1,[[-99,0,0,0],[-95.87,0,0,0],[-95.74,0,0,0],[-94.82,0,0,0],[-93,.09,-.07,-.04],[-91,.22,-.16,.11],[-85,.16,-.09,.08],[-82,.06,.02,-.05],[-80,.13,-.11,.07],[-78.3,0,0,0]]],
  [-1,[[58,0,0,0],[60,.18,-.13,.09],[62,.07,-.04,-.06],[65,0,0,0],[69,0,0,0],[73,.17,-.1,.07],[76,.26,-.04,-.09],[79,0,0,0]]]
 ]
 const shapedPanels=new Set(['aged','point','sheet','low'])
@@ -1045,7 +1070,7 @@ const portals=[
  [0,-168.87,.94,1.83,'aea699','sheet','plain'],
  [0,-157.09,1.1,1.87,'694c3b','sheet','hood'],
  [0,-119.09,.9,1.57,'392923','solid','plain'],
- [0,-88.73,.92,1.54,'523a29','plank','rail'],[0,-13.43,1,1.39,'282329','bar','bow'],
+ [0,-95.28,.92,1.54,'523a29','plank','rail'],[0,-13.43,1,1.39,'282329','bar','bow'],
  [0,-51.87,.94,1.91,'184441','sheet','plain'],
  [0,-29.65,.96,1.75,'603d29','plank','hood'],
  [0,15.34,1.05,1.88,'3a2a27','solid','plain'],[0,2.35,.96,1.8,'3a2a27','solid','rail'],
@@ -1091,6 +1116,25 @@ const mailboxes=[]
 function pedestrian([k,z,w,H,hex,mode,cap]){
  const s=k?-1:1,a=frontageX(k,z),l=z-w/2,r=z+w/2,c=rgbHex(hex),rim=mode==='arch'?rgbHex('74372b'):c.map(v=>v*.68)
  const f=a-s*.059
+ if(z===-95.28){
+  const rail=rgbHex('967250'),pipe=rgbHex('262322')
+  for(let i=0;i<12;i++){
+   const y=.054+i*.123,tone=c.map(v=>v*(1.15+.18*Math.cos(23*i)))
+   box(a,y,z,.043,.118,w-.078,tone,9)
+   for(const t of [-1,1])bolt(a-.025,y+.06,z+t*.345,1,iron,.006)
+  }
+  for(const b of [l,r])box(a,0,b,.084,1.83,.078,pipe,17)
+  box(f,.05,r-.085,.045,H-.05,.055,rail,9)
+  for(const y of [.23,1.29])roundPost(f,l+.041,y,.018,.12,iron)
+  box(f,.91,r-.087,.058,.036,.14,iron,17)
+  // Shared overhead pipe across the chevron leaves and pedestrian door.
+  for(const b of [-98.59,-95.87])roundPost(a,b,1.6,.035,.23,pipe)
+  for(let j=0;j<10;j++){
+   const pt=(i,b)=>[a+.04*Math.cos(i*PI/5),1.83+.04*Math.sin(i*PI/5),b]
+   face([pt(j,-98.66),pt(j,r+.06),pt(j+1,r+.06),pt(j+1,-98.66)],pipe,17)
+  }
+  return
+ }
  if(z===-119.09){
   box(a,.032,z,.064,H-.032,w-.048,c)
   box(f,.94,z,.032,.285,.283,rim,17)
@@ -1223,7 +1267,7 @@ function gateLeaf({a,g,k,h,c,style,w}){
   }else if(g===-101.86){
    for(const t of [-1,1])box(a-.026,.078,g+t*w*.25,.029,.035,w*.5-.09,iron)
   }
-  latch(tip,.87,g,s)
+  if(g!==-97.23)latch(tip,.87,g,s)
   return
  }
  if([-32,7,-259,174,113,283].includes(g)){
@@ -1643,8 +1687,9 @@ for(let [a,b,h] of [[-9.52,-86.73,7.65],[7,38.85,7.6],[7.36,95.82,4.72],[9.46,10
  const wood=[.157,.092,.078],siding=[.69,.58,.41],roof=[.285,.204,.188]
  barriers.push([8.1,-116.6,8.1,-103.18])
  const a=11.3,l=-117.4,r=-108.3,end=-102.1,b=25.55
- for(let z=-116.6;z< -103.23;z+=.156){
-  if(z> -110.074&&z< -108.805)continue
+ for(const [lo,hi,n] of [[-116.6,-110.09,42],[-108.79,-103.18,36]])for(let j=0;j<n;j++){
+  const z=lo+(j+.5)*(hi-lo)/n+.004*Math.sin(7*j)
+  for(const y of [.37,1.531])bolt(8.054,y,z,1,iron,.007)
   const tone=wood.map(t=>t*(1.38+.17*Math.sin(z*26))),h=1.79+.012*Math.sin(z*21)+.095*smooth((z+109)/5)
   blade(8.0575,z-.066,z+.066,.025,h,tone,9)
   blade(8.1225,z-.066,z+.066,.025,h,wood)
@@ -1673,7 +1718,6 @@ for(let [a,b,h] of [[-9.52,-86.73,7.65],[7,38.85,7.6],[7.36,95.82,4.72],[9.46,10
  }
  tube(8.028,middle,1.926,.61,.09,.033,paint)
  tube(8.048,middle,1.902,.548,.046,.017,frame)
- for(const [l,r] of [[-110.152,-110.076],[-108.815,-108.728]])blade(8.066,l,r,.16,1.802,wood,9)
  for(let j=0;j<8;j++){
   const z=middle+(j-3.5)*.136
   const shade=wood.map(v=>v*(1.21+.068*Math.sin(j*39)))
@@ -1695,8 +1739,6 @@ for(let [a,b,h] of [[-9.52,-86.73,7.65],[7,38.85,7.6],[7.36,95.82,4.72],[9.46,10
  }
  for(let i=0;i<12;i++)for(let j=0;j<6;j++)
   face([sphere(i,j),sphere(i+1,j),sphere(i+1,j+1),sphere(i,j+1)],rgbHex('ddd8bc'),17)
- for(const y of [.37,1.531])for(let z=-116.6;z< -103.23;z+=.156)
-  if(z< -110.11||z> -108.77)bolt(8.054,y,z,1,iron,.007)
  // Peaked post box, brass flap, tapered pocket and rolled newspaper holder.
  const mz=-108.43,black=rgbHex('23232a'),gold=rgbHex('b8946b')
  mailboxes.push([7.95,1.294,mz,.38,.32])
@@ -2657,7 +2699,7 @@ function updateLighting(){
  G.bindVertexArray(vao)
  for(const [key,start,count] of bounds){
   const b=batchExtents.get(key)
-  if(key!==999&&b[2]<sunZ+36&&b[3]>sunZ-36-2.1*Math.max(0,b[5])&&b[0]<35&&b[1]>-35-1.23*Math.max(0,b[5]))
+  if(key!==999&&(key<1700||key>=3700&&key<4900)&&b[2]<sunZ+36&&b[3]>sunZ-36-2.1*Math.max(0,b[5])&&b[0]<35&&b[1]>-35-1.23*Math.max(0,b[5]))
    G.drawArrays(G.TRIANGLES,start,count)
  }
  G.bindFramebuffer(G.FRAMEBUFFER,null);G.viewport(0,0,canvas.width,canvas.height)
@@ -2678,11 +2720,102 @@ function inView(b,planes,eye){
  }
  return true
 }
+function chooseBatch(key,station,detail,season){
+ if(key<1700)return true
+ if(key<3500){
+  const far=key>=2500
+  const centre=(far?key-3000:Math.floor((key-2000)/8))*20+10
+  return far===(Math.abs(station-centre)>detail+10)
+ }
+ if(key>=4900)return season!==4&&Math.abs((key-5000)*20+10-station)<detail+15
+ return Math.abs(Math.floor((key-4000)/8)*20+10-station)<detail+23
+}
+// Optional full-resolution pass for single view. Lens and depth match scene.
+const finish=program(`
+out vec2 uv;
+void main(){
+ uv=vec2(float((gl_VertexID<<1)&2),float(gl_VertexID&2));
+ gl_Position=vec4(uv*2.-1.,0.,1.);
+}`,`
+in vec2 uv;
+uniform highp sampler2D imageTex,depthTex;
+uniform vec2 pixel;
+uniform float lensY,night;
+out vec4 result;
+float rangeAt(vec2 st){
+ return .04/max(.00005,1.0000325-texture(depthTex,st).r);
+}
+void main(){
+ vec3 col=texture(imageTex,uv).rgb;
+ float eyeZ=rangeAt(uv);
+ float ao=0.;
+ if(eyeZ<48.){
+  // Opposite tap pairs cancel the linear slope of a flat surface.
+  float radius=clamp(.17*lensY/(eyeZ*pixel.y),2.,39.);
+  for(int j=0;j<8;j++){
+   float t=float(j)+.5;
+   vec2 offset=vec2(cos(t*2.4),sin(t*2.4))*pixel*(radius*t*.125);
+   vec2 dz=eyeZ-vec2(rangeAt(uv+offset),rangeAt(uv-offset));
+   float r=.012+t*.042;
+   vec2 w=1.-smoothstep(vec2(r),vec2(r*3.),abs(dz));
+   ao+=dot(w,clamp(dz/r,vec2(-1.),vec2(1.)));
+  }
+ }
+ col*=1.-min(.36,.07*max(0.,ao))*(1.-smoothstep(24.,48.,eyeZ));
+ // Threshold before filtering so only luminous filaments bloom.
+ vec3 bloom=vec3(0.);
+ for(int j=0;j<12;j++){
+  float t=float(j)+.5;
+  vec2 p=uv+vec2(cos(t*2.4),sin(t*2.4))*pixel*t*(1.+.14*t);
+  vec3 c=texture(imageTex,p).rgb;
+  bloom+=c*smoothstep(.64,.99,max(c.r,max(c.b,c.g)))*(.115-.006*t);
+ }
+ col+=bloom*(.065+.36*night);
+ vec2 d=uv-.5;
+ col=mix(col,col*col*(3.-2.*col),.14);
+ col*=1.-.295*dot(d,d);
+ result=vec4(col,1.);
+}`)
+let filmTarget=null
+function filmBuffer(){
+ if(renderMode!==2||split||raised||compact||touch)return null
+ const w=canvas.width,h=canvas.height
+ if(filmTarget&&filmTarget.w===w&&filmTarget.h===h)return filmTarget
+ if(filmTarget){
+  G.deleteFramebuffer(filmTarget.fb);G.deleteTexture(filmTarget.image);G.deleteTexture(filmTarget.depth)
+ }
+ const fb=G.createFramebuffer(),image=texture(null),depth=G.createTexture()
+ G.bindTexture(G.TEXTURE_2D,depth)
+ G.texStorage2D(G.TEXTURE_2D,1,G.DEPTH_COMPONENT24,w,h)
+ for(const p of [G.TEXTURE_MIN_FILTER,G.TEXTURE_MAG_FILTER])G.texParameteri(G.TEXTURE_2D,p,G.NEAREST)
+ for(const p of [G.TEXTURE_WRAP_S,G.TEXTURE_WRAP_T])G.texParameteri(G.TEXTURE_2D,p,G.CLAMP_TO_EDGE)
+ G.bindFramebuffer(G.FRAMEBUFFER,fb)
+ G.framebufferTexture2D(G.FRAMEBUFFER,G.COLOR_ATTACHMENT0,G.TEXTURE_2D,image,0)
+ G.framebufferTexture2D(G.FRAMEBUFFER,G.DEPTH_ATTACHMENT,G.TEXTURE_2D,depth,0)
+ if(G.checkFramebufferStatus(G.FRAMEBUFFER)!==G.FRAMEBUFFER_COMPLETE){
+  G.bindFramebuffer(G.FRAMEBUFFER,null);G.deleteFramebuffer(fb);G.deleteTexture(image);G.deleteTexture(depth)
+  filmTarget=null;renderMode=0;return null
+ }
+ return filmTarget={fb,image,depth,w,h}
+}
+function presentFilm(target,sy){
+ G.bindFramebuffer(G.FRAMEBUFFER,null)
+ G.disable(G.DEPTH_TEST);G.useProgram(finish)
+ bind(6,target.image);bind(7,target.depth)
+ G.uniform1i(uniform(finish,'imageTex'),6);G.uniform1i(uniform(finish,'depthTex'),7)
+ G.uniform2f(uniform(finish,'pixel'),1/target.w,1/target.h)
+ G.uniform1f(uniform(finish,'lensY'),sy)
+ G.uniform1f(uniform(finish,'night'),weatherMode===4?1:0)
+ G.drawArrays(G.TRIANGLES,0,3)
+ bind(6,null);bind(7,null)
+}
+
 function streetDraw(){
  if(!atlas)return
  updateLighting()
  pitch=clamp(pitch,-1.25,1.25)
- G.bindFramebuffer(G.FRAMEBUFFER,null);G.clearColor(.71,.79,.85,1);G.clear(G.COLOR_BUFFER_BIT|G.DEPTH_BUFFER_BIT)
+ const target=filmBuffer()
+ G.bindFramebuffer(G.FRAMEBUFFER,target?.fb||null);G.clearColor(.71,.79,.85,1);G.clear(G.COLOR_BUFFER_BIT|G.DEPTH_BUFFER_BIT)
  G.enable(G.DEPTH_TEST);G.depthFunc(G.LEQUAL);G.useProgram(scene)
  bind(0,atlas);bind(1,aerial3);bind(2,asphalt);bind(3,shadows);bind(4,sunDepth)
  G.uniform1i(sceneLoc("sun"),4);G.uniform1f(sceneLoc("centerZ"),sunZ)
@@ -2711,10 +2844,12 @@ function streetDraw(){
   G.bindVertexArray(vao)
   const planes=viewPlanes(angle,viewPitch,sy/ratio,sy)
   const reach=compact||renderMode===1?145:split?173:223
+  const detail=raised?102:zoom*(renderMode===2?89:compact||renderMode===1?32:52)
   const queue=[]
   for(const entry of bounds){
    const key=entry[0],b=batchExtents.get(key)
    if(key===999){entry[3]=Infinity;queue.push(entry);continue}
+   if(!chooseBatch(key,camera[2],detail,weatherMode))continue
    if(b[2]>camera[2]+reach||b[3]<camera[2]-reach||!inView(b,planes,camera))continue
    const dx=Math.max(0,b[0]-camera[0],camera[0]-b[1]),dz=Math.max(0,b[2]-camera[2],camera[2]-b[3])
    entry[3]=dx*dx+dz*dz
@@ -2727,6 +2862,7 @@ function streetDraw(){
   if((split||remote)&&a!==mate&&Math.hypot(mate.x-camera[0],mate.z-camera[2])<180)person(mate,slot!==0)
  }
  G.viewport(0,0,canvas.width,canvas.height);G.bindVertexArray(null)
+ if(target)presentFilm(target,zoom*Math.max(1.58,ratio*1.056))
  const score=([,a,b])=>Math.abs((b-z)*Math.cos(yaw)-(a-x)*Math.sin(yaw))+.2*Math.hypot(a-x,b-z)+(((a-x)*Math.cos(yaw)+(b-z)*Math.sin(yaw))<0?75:0)
  const home=[...doors,...sites].reduce((a,b)=>score(a)<score(b)?a:b)
  $('title').textContent='Юности, '+home[0]
