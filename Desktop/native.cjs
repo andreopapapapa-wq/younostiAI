@@ -177,6 +177,10 @@ function run(){
   key('F2');key('KeyP');key('KeyW');game.motion(6,5);game.fire(true)
   game.step(100);present(true,false);validate()
   key('KeyP');key('F2');game.step(133);present(false,false);validate()
+  key('KeyW',false)
+  for(const code of ['KeyV','KeyV','KeyJ','Digit1','KeyN','KeyZ']){
+   key(code);game.step(performance.now());validate(code)
+  }
   console.log('Native rendering OK');return
  }
  relative(1)

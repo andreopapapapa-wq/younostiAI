@@ -4,6 +4,7 @@ from PIL import Image
 if 'shots' in sys.argv:
     for name in ['Winter','Wood','Rain','Home']:
         pic=Image.frombytes("RGBA",(960,540),Path(name+'.raw').read_bytes())
+        assert max(hi-lo for lo,hi in pic.getextrema()[:3])>48, name+' is blank'
         pic.transpose(Image.Transpose.FLIP_TOP_BOTTOM).convert('RGB').save(name+'.jpg',quality=95)
     exit()
 with zipfile.ZipFile('../PC/Yunosti-Windows.zip') as archive:
@@ -27,4 +28,10 @@ shadows=texture(loadTex(95),'rgb')
 atlas=texture(loadTex(93),'rgb')
 aerial3=texture(loadTex(92),'rgb')
 """+body[body.index('// Orthographic light view'):]
-Path('world.js').write_text(body)
+# The desktop build has no panorama or 2D plan. V goes directly back to walking.
+body=body.replace("if(e.code==='KeyV'){garageView=false;toggleMode()}",
+                  "if(e.code==='KeyV'){if(yard)switchView();else{switchView();toggleMode()}}")
+body=body.replace("frameBudget>=2.4","frameBudget>=1.2").replace("avgFrame>25?-.1:avgFrame<17.5?.05:0","avgFrame>36?-.16:avgFrame>23?-.07:avgFrame<16.95?.035:0")
+body=body.replace("resolution=renderMode===1?.71:1","resolution=renderMode===1?.65:renderMode===2?1:.88")
+body=body.replace('Юности XXII','Юности XXIII')
+Path('world.js').write_text(body,encoding='utf-8')
