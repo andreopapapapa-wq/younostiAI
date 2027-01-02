@@ -493,6 +493,22 @@ void main(){
   float rough=k==17.?.32:road?.7:.53;
   spec=fade*pow(max(0.,dot(normal,normalize(light-ray))),mix(95.,9.,rough))*(1.-rough)*.24;
  }
+ // Join the side lanes to the main carriageway with worn, flared mouths.
+ if(k<.5&&!winter&&p.z<316.){
+  float axis=min(abs(p.z+325.),min(abs(p.z+74.),p.x>0.?abs(p.z-46.):500.));
+  float across=abs(p.x);
+  float mouth=1.-smoothstep(2.95,6.65,across);
+  float width=(p.z< -318.?3.12:p.z<0.?2.79:2.55)+mouth*mouth*1.72;
+  float shoulder=axis-width+.29*(grain(p.xz*2.7)-.5);
+  float influence=smoothstep(2.5,3.18,across)*(1.-smoothstep(5.85,7.,axis));
+  vec3 lane=texture(asphalt,vec2(.5+axis*.045,p.x*.012)).rgb;
+  float gravel=grain(p.xz*55.)*.4+grain(p.xz*6.)*.6;
+  vec3 lip=vec3(.39,.347,.281)*(.58+.84*gravel);
+  vec3 edge=mix(lip,vec3(.28,.335,.164)*(.6+gravel),smoothstep(.45,2.,shoulder));
+  float wheel=abs(axis-1.11-.18*mouth);
+  lane*=.97+.1*gravel-.105*(1.-smoothstep(.04,.31,wheel));
+  rgb=mix(rgb,mix(lane,edge,smoothstep(-.16,.22,shoulder)),influence);
+ }
  float lit=transmission(p,flatN);
  if(k<.5||k>10.5)lit*=bodyShadow(p.xz);
  vec3 indirect=mix(vec3(.68,.725,.816),vec3(.845,.885,.944),max(normal.y,0.));
@@ -528,6 +544,12 @@ void main(){
   if(k<.5||k>19.5){
    float track=1.-smoothstep(.091,.184,abs(abs(p.x)-1.44+.046*sin(p.z*.64)+.056*(grit-.5)));
    float compacted=(1.-smoothstep(2.77,3.32,abs(p.x)+.31*grit))*(.21+.18*track+.092*grain(p.xz*vec2(8.,1.4)));
+   float crossDist=min(abs(p.z+325.),min(abs(p.z+74.),p.x>0.?abs(p.z-46.):500.));
+   float turn=1.-smoothstep(3.,6.5,abs(p.x));
+   float width=(p.z< -318.?3.12:p.z<0.?2.79:2.55)+turn*turn*1.72;
+   float strip=1.-smoothstep(width-.28,width+.22,crossDist+.14*(grit-.5));
+   float sideTrack=1.-smoothstep(.093,.218,abs(crossDist-1.14-.2*turn+.037*sin(p.x*1.1)));
+   compacted=max(compacted,strip*(.2+.22*sideTrack+.085*grain(p.zx*vec2(8.,1.4))));
    float pools=.105*pow(.5+.5*cos(p.z*.206),5.)*(1.-smoothstep(1.,6.,abs(p.x-3.)));
    if(economical==0&&distanceEye<23.){
     float wind=grain(p.xz*vec2(6.7,1.3)+grit*.15);
@@ -705,6 +727,11 @@ function surface(x,z,S=walkSection(z)){
   const k=smooth((x-l+.068)/.136)*smooth((r+.068-x)/.136)
   const slab=h+.013*(x-l)+.0035*Math.sin(z*1.72)+.002*Math.cos(z*4.5)
   y+=(slab-y)*k
+ }
+ const offset=Math.min(Math.abs(z+325),Math.abs(z+74),x>0?Math.abs(z-46):500)
+ if(offset<4.2&&ax>2.65){
+  const crown=.025*Math.exp(-offset*offset*.24)+.006*Math.sin(x*1.19)
+  y+=(crown-y)*smooth((ax-2.65)/1.31)*smooth((4.2-offset)/1.26)
  }
  return y
 }
@@ -2503,6 +2530,23 @@ for(let i=0;i<5400;i++){
  latch(7.911,1.08,-142.71,1)
  barriers.push([8.01,-155.64,8.01,-140.3])
  approach(0,-142.87,3.15,'brick')
+}
+// Individual return kerbs, stopping short of the through lanes.
+for(const [axis,opening] of [[-74,4.35],[46,4.14]])for(const t of [-1,1]){
+ for(let j=0;j<10;j++){
+  const arc=k=>{
+   const a=k*Math.PI/20
+   const x=6.01+1.09*(1-Math.cos(a)),z=axis+t*(opening+.08-1.09*Math.sin(a))
+   return [x,z,.075-.035*k/10]
+  }
+  const corner=(k,w,h)=>{
+   const [x,z,b]=arc(k),a=k*Math.PI/20
+   return [x+w*Math.cos(a),surface(x,z)+(h?b:-.024),z+t*w*Math.sin(a)]
+  }
+  const a=j+.025,b=j+.975,c=rgbHex(j%3?'928c80':'837c70')
+  face([corner(a,0,1),corner(b,0,1),corner(b,.13,1),corner(a,.13,1)],c,11)
+  for(const w of [0,.13])face([corner(a,w,0),corner(b,w,0),corner(b,w,1),corner(a,w,1)],c,11)
+ }
 }
 for(const gate of gates)gateLeaf(gate)
 // Winter surfaces share a sampled profile with walking and ragdolls.
