@@ -39,11 +39,15 @@ out vec4 color;
 uniform highp sampler2DShadow sun;
 uniform float centerZ;
 vec2 sunSlope();
+uniform int economical;
+uniform vec3 windowsNear[6];
+uniform int lightCount;
 float transmission(vec3 pos,vec3 normal){
  vec3 v=pos+normal*.037;
  vec2 uv=(v.xz+v.y*sunSlope()-vec2(0.,centerZ))/64.+.5;
  float d=1.-(v.y+.016)*.0625;
  if(max(abs(uv.x-.5),abs(uv.y-.5))>=.489)return 1.;
+ if(economical==1)return mix(texture(sun,vec3(uv,d)),1.,smoothstep(.38,.489,max(abs(uv.x-.5),abs(uv.y-.5))));
  vec2 r=vec2(.54/2048.,0.);
  float s=texture(sun,vec3(uv+r.xy,d))+texture(sun,vec3(uv+r.yx,d))+
          texture(sun,vec3(uv-r.xy,d))+texture(sun,vec3(uv-r.yx,d));
@@ -269,7 +273,7 @@ void main(){
     }else if(abs(p.z+95.28)<.46)q=q.yx;
    }
    float j=q.x*6.;
-   if(distanceEye<9.){
+   if(distanceEye<9. && economical==0){
     float warp=grain(q*vec2(8.,2.));
     if(boards){
      vec2 knots=fract(q*vec2(4.,1.24))-.5;
@@ -470,7 +474,26 @@ void main(){
    }
   }
  }
- float lit=transmission(p,normal);
+ // Fine relief is view-dependent and fades before its frequency aliases.
+ vec3 flatN=normal;
+ float spec=0.;
+ if(economical==0 && distanceEye<22. && (k<.5||k==2.||k==3.||k==9.||k==17.||k==18.||k==20.)){
+  float fade=1.-smoothstep(6.,22.,distanceEye);
+  bool road=k<.5||k==20.;
+  vec3 T=abs(normal.x)>.67?vec3(0,0,1):vec3(1,0,0);
+  T=normalize(T-normal*dot(normal,T));
+  vec3 B=cross(normal,T);
+  vec2 uv=road?p.xz:vec2(dot(p,T),p.y);
+  float ribs=k==2.||k==3.?sin(uv.x*43.35)*.27:0.;
+  float lap=k==18.?smoothstep(.68,.99,fract(p.y*8.33))*.35:0.;
+  vec2 micro=vec2(grain(uv*vec2(71.,30.)),grain(uv*vec2(21.,58.)))-.5;
+  micro*=road?.32:.16;
+  normal=normalize(normal+fade*(T*(ribs+micro.x)+B*(lap+micro.y)));
+  sunDot=max(0.,dot(normal,light));
+  float rough=k==17.?.32:road?.7:.53;
+  spec=fade*pow(max(0.,dot(normal,normalize(light-ray))),mix(95.,9.,rough))*(1.-rough)*.24;
+ }
+ float lit=transmission(p,flatN);
  if(k<.5||k>10.5)lit*=bodyShadow(p.xz);
  vec3 indirect=mix(vec3(.68,.725,.816),vec3(.845,.885,.944),max(normal.y,0.));
  vec3 direct=vec3(.675,.603,.482)*lit*sunDot;
@@ -487,6 +510,7 @@ void main(){
  if(k<.5)indirect-=.078;
  if(k<9.5||k>10.5)rgb*=indirect+direct;
  else rgb*=.78+.22*lit;
+ rgb+=lit*spec*vec3(1.,.945,.84);
  rgb*=.64+.36*smoothstep(-.1,.54,p.y+float(k<.5));
  rgb=mix(vec3(dot(rgb,vec3(.299,.587,.114))),rgb,.932);
  if(weatherMode==2.&&k<.5&&abs(p.x)<4.25){
@@ -504,7 +528,13 @@ void main(){
   if(k<.5||k>19.5){
    float track=1.-smoothstep(.091,.184,abs(abs(p.x)-1.44+.046*sin(p.z*.64)+.056*(grit-.5)));
    float compacted=(1.-smoothstep(2.77,3.32,abs(p.x)+.31*grit))*(.21+.18*track+.092*grain(p.xz*vec2(8.,1.4)));
-   float pools=.24*pow(.5+.5*cos(p.z*.206),5.)*(1.-smoothstep(1.,6.,abs(p.x-3.)));
+   float pools=.105*pow(.5+.5*cos(p.z*.206),5.)*(1.-smoothstep(1.,6.,abs(p.x-3.)));
+   if(economical==0&&distanceEye<23.){
+    float wind=grain(p.xz*vec2(6.7,1.3)+grit*.15);
+    float tyre=smoothstep(.35,.68,fract((p.z+abs(p.x-1.42)*.54)*11.));
+    snow*=.89+.19*wind-.10*tyre*track*(1.-smoothstep(4.,12.,distanceEye));
+    snow*=1.-.19*smoothstep(2.42,3.38,abs(p.x))*(1.-smoothstep(3.49,4.14,abs(p.x)))*grit;
+   }
    float porch=1.-smoothstep(.1,4.2,length((p.xz-vec2(7.85,-109.44))*vec2(.72,1.31)));
    float kiosk=1.-smoothstep(.2,8.,length(p.xz-vec2(12.,336.)));
    rgb=snow*(1.-compacted)*vec3(.83,.88,.97)+vec3(1.,.51,.124)*(pools+(.3*porch+.39*kiosk)*(.73+.34*grit));
@@ -548,6 +578,18 @@ void main(){
   if(k>1.5&&k<10.&&p.y<4.4){
    float halo=1.-smoothstep(.08,2.1,length((p-vec3(8.05,1.92,-109.44))*vec3(1.35,.86,1.15)));
    rgb+=vec3(.23,.105,.036)*halo;
+  }
+  // Local spill from actual panes, strongest just below the sill.
+  if(lightCount>0&&k!=10.&&distanceEye<24.){
+   float radiance=0.;
+   for(int i=0;i<6;i++){
+    if(i>=lightCount)break;
+    vec3 d=windowsNear[i]-p;
+    float r2=dot(d,d);
+    float a=clamp(1.-r2/15.,0.,1.);
+    radiance+=a*a*(.12+max(0.,dot(normal,d))*inversesqrt(.05+r2))/(1.+.62*r2);
+   }
+   rgb+=vec3(.69,.31,.088)*min(.88,radiance)*(1.-smoothstep(14.,24.,distanceEye));
   }
   rgb=mix(rgb,haze,1.-exp(-distanceEye*.0043));
   rgb+=.026*(noise(gl_FragCoord.xy+floor(clockTime*15.))-.5);
@@ -2580,6 +2622,7 @@ function indexScene(part,base){
    L=Math.min(L,x);R=Math.max(R,x);A=Math.min(A,z);B=Math.max(B,z)
   }
   if(kind===10){
+   registerPane((L+R)/2,(part.arr[off+1]+part.arr[off+10]+part.arr[off+19])/3,(A+B)/2)
    panes.set(i,[i])
    for(let j=0;j<3;j++){
     const a=vertexAt(i+j).join(','),b=vertexAt(i+(j+1)%3).join(',')
@@ -2599,6 +2642,26 @@ function indexScene(part,base){
    collisionCells.get(key).push(i)
   }
  }
+}
+const paneLights=new Map()
+function registerPane(cx,cy,cz){
+ if(cy<.85||cy>6.8)return
+ const group=Math.floor(cz/8)
+ if(!paneLights.has(group))paneLights.set(group,new Map())
+ const row=paneLights.get(group)
+ const key=Math.round(cx)+','+Math.round(cy)+','+Math.round(cz/1.5)
+ if(!row.has(key))row.set(key,[cx,cy,cz])
+}
+function nearbyWindows(camera){
+ const group=Math.floor(camera[2]/8),list=[]
+ for(let j=group-2;j<=group+2;j++){
+  const row=paneLights.get(j)
+  if(row)for(const p of row.values()){
+   const d=(p[0]-camera[0])**2+(p[2]-camera[2])**2+(p[1]-camera[1])**2
+   if(d<256)list.push([d,p])
+  }
+ }
+ return list.sort((a,b)=>a[0]-b[0]).slice(0,6).flatMap(e=>e[1])
 }
 const batchExtents=new Map()
 let cursor=0
@@ -2837,14 +2900,19 @@ function streetDraw(){
   const angle=a.yaw,viewPitch=raised?elevation:index===1?secondPitch:pitch
   const sy=zoom*Math.max(1.58,ratio*1.056)
   G.viewport(index*width,0,width,canvas.height)
+  const cheap=compact||renderMode===1||split||(!renderMode&&resolution<.78)
+  G.uniform1i(sceneLoc('economical'),cheap?1:0)
+  const lights=weatherMode===4&&!cheap?nearbyWindows(camera):[]
+  G.uniform1i(sceneLoc('lightCount'),lights.length/3)
+  if(lights.length)G.uniform3fv(sceneLoc('windowsNear[0]'),new Float32Array(lights))
   if(weatherMode===4)uploadStains(index,camera[0],camera[2])
   G.uniform3f(sceneLoc('eye'),...camera)
   G.uniform4f(sceneLoc('rot'),Math.cos(angle),Math.sin(angle),Math.cos(viewPitch),Math.sin(viewPitch))
   G.uniform2f(sceneLoc('lens'),sy/ratio,sy)
   G.bindVertexArray(vao)
   const planes=viewPlanes(angle,viewPitch,sy/ratio,sy)
-  const reach=compact||renderMode===1?145:split?173:223
-  const detail=raised?102:zoom*(renderMode===2?89:compact||renderMode===1?32:52)
+  const reach=cheap?135:223
+  const detail=raised?102:zoom*(cheap?30:renderMode===2?89:52)
   const queue=[]
   for(const entry of bounds){
    const key=entry[0],b=batchExtents.get(key)

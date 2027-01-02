@@ -42,6 +42,9 @@ for(const type of ['Shader','Program']){
  G['get'+type+'Parameter']=(id,key)=>{let a=new Int32Array(1);get(id,key,a);return a[0]}
  G['get'+type+'InfoLog']=id=>{let b=Buffer.alloc(8192);log(id,b.length,null,b);return b.toString().split('\0')[0]}
 }
+// Unlike WebGL, the desktop core profile requires a VAO for gl_VertexID draws.
+const emptyVAO=G.createVertexArray(),bindVAO=G.bindVertexArray
+G.bindVertexArray=id=>bindVAO(id??emptyVAO)
 const source=gl('ShaderSource',v,i,i,'const char **',p)
 G.shaderSource=(id,s)=>source(id,1,[s.replace('#version 300 es','#version 330 core').replace(/precision highp float;|\bhighp\b/g,'')],null)
 G.clearColor=gl('ClearColor',v,f,f,f,f)
@@ -155,7 +158,10 @@ function capture(name){
  read(0,0,W,H,6408,5121,pixels)
  fs.writeFileSync(name+'.raw',pixels)
 }
-function validate(){const e=error();if(e)throw Error('OpenGL '+e)}
+function validate(label='frame'){const e=error();if(e)throw Error(label+' OpenGL '+e)}
+if(test)for(const [name,fn] of Object.entries(G)){
+ if(typeof fn==='function')G[name]=(...a)=>{const r=fn(...a);validate(name);return r}
+}
 const keys={30:'Digit1',31:'Digit2',32:'Digit3',47:'BracketLeft',48:'BracketRight',59:'F2',60:'F3',75:'PageUp',78:'PageDown',79:'ArrowRight',80:'ArrowLeft',81:'ArrowDown',82:'ArrowUp',225:'ShiftLeft',229:'ShiftRight'}
 for(let k=4;k<=29;k++)keys[k]='Key'+String.fromCharCode(k+61)
 const key=(code,down=true,shift=false)=>(down?onkeydown:onkeyup)({code,shiftKey:shift,target:{},preventDefault(){}})
@@ -166,7 +172,7 @@ function run(){
  validate()
  if(test){
   for(const [name,...args] of [['Winter',1.65,-111.37,.252,.18,1,4],['Wood',4,-96.8,0,-.14,1.25,0],['Rain',4.2,-116,1.23,.015,1,2],['Home',4.66,-109.09,0,-.185,1.12,3]]){
-   game.shot(...args);present(false,false);capture(name);validate()
+   game.shot(...args);validate(name);present(false,false);validate("blit");capture(name);validate("read")
   }
   key('F2');key('KeyP');key('KeyW');game.motion(6,5);game.fire(true)
   game.step(100);present(true,false);validate()
@@ -188,7 +194,6 @@ function run(){
    if(type===768&&!event[13]){
     if(code===41)return
     if(code===9){fullscreen=!fullscreen;full(wnd,fullscreen?4097:0)}
-    else if(code===69)capture('Shot')
     else if(keys[code]&&!['KeyE','KeyQ'].includes(keys[code]))key(keys[code],true,!!(event.readUInt16LE(24)&3))
    }
    if(type===769&&keys[code])key(keys[code],false)
