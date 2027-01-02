@@ -37,7 +37,7 @@ for j,s in enumerate(['День','Закат','После дождя','Вече�
 for j,s in enumerate(['Авто','Быстро','Качество']):
     y=1165+j*84;panel('quality'+str(j),850,y,416,76);line(874,y+38,'F2    '+s,28,ink,True)
 for j,s in enumerate(['ЛКМ    Камень','ЛКМ    Чёрный маркер','ЛКМ    Красный маркер','ЛКМ    Синий маркер','ЛКМ    Белый маркер','U    Струя']):
-    y=1430+j*94;panel('tool'+str(j),0,y,640,86);line(28,y+43,s,30,mint,True)
+    y=1460+j*94;panel('tool'+str(j),0,y,640,86);line(28,y+43,s,30,mint,True)
 panel('keys',660,1430,1050,86);line(689,1473,'M  Маркер      G  Падение      P  Вдвоём      Esc  Меню',30,ink,True)
 panel('duo',660,1528,1340,86);line(687,1571,'Игрок 2     Стрелки   •   Shift  Бег   •   O  Камень   •   L  Падение   •   P  Выход',28,ink,True)
 for j,c in enumerate('0123456789'):
