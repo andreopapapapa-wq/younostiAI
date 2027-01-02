@@ -1,3 +1,19 @@
+# Юности XXIII · приложение для Windows x64
+
+[Скачать Yunosti-Desktop.zip](https://raw.githubusercontent.com/andreopapapapa-wq/younostiAI/win-53302816553/Yunosti-Desktop.zip) · [Контрольная сумма](https://raw.githubusercontent.com/andreopapapapa-wq/younostiAI/win-53302816553/SHA256.txt) · [Управление](https://github.com/andreopapapapa-wq/younostiAI/blob/desktop-xxiii/Desktop/Readme.txt) · [Исходники](https://github.com/andreopapapapa-wq/younostiAI/tree/desktop-xxiii/Desktop)
+
+Распакуйте архив целиком и откройте Yunosti.exe. Нужен драйвер с поддержкой OpenGL 3.3. Собственное окно SDL2, браузер и установку движка игра не требует. EXE без цифровой подписи. Новый клиент рассчитан на прогулку одному или вдвоём за одним компьютером. Сетевая игра осталась в версии XXII.
+
+F2 переключает режимы «Авто», «Быстро» и «Качество». F3 показывает FPS в заголовке окна. Клавиша P делит экран между игроками, F включает полный экран, Esc закрывает игру.
+
+Сборка и проверка архива выполнены на Windows. Рендер, взаимодействия и переходы проверялись отдельно, в том числе через Mesa на Linux. На игровом ПК под Windows производительность пока не измерялась.
+
+![Вечер у дома №18](https://raw.githubusercontent.com/andreopapapapa-wq/younostiAI/win-53302816553/Winter.jpg)
+
+[Калитка №18](https://raw.githubusercontent.com/andreopapapapa-wq/younostiAI/win-53302816553/Home.jpg) · [Ворота №16](https://raw.githubusercontent.com/andreopapapapa-wq/younostiAI/win-53302816553/Wood.jpg) · [После дождя](https://raw.githubusercontent.com/andreopapapapa-wq/younostiAI/win-53302816553/Rain.jpg)
+
+---
+
 # Улица Юности · Братск · XXII
 
 [Скачать для Windows x64](https://raw.githubusercontent.com/andreopapapapa-wq/younostiAI/yunosti-ix/PC/Yunosti-Windows.zip) · [Управление и запуск](Windows/README.md) · [Скриншоты WebGL](Screenshots)
