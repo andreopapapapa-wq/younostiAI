@@ -1,7 +1,7 @@
 name: Yunosti Desktop
 on:
   push:
-    branches: [desktop-xxiii]
+    branches: [desktop-xxiv]
 permissions:
   contents: read
 jobs:
@@ -19,7 +19,7 @@ jobs:
         working-directory: Desktop
         run: |
           sudo apt-get update -qq
-          sudo apt-get install -y -qq libsdl2-2.0-0 xvfb xauth
+          sudo apt-get install -y -qq fonts-dejavu-core libsdl2-2.0-0 xvfb xauth
           pip install Pillow
           npm install --ignore-scripts --no-save koffi@2.14.1
           python export.py
@@ -49,7 +49,7 @@ jobs:
           python export.py
           if ($LASTEXITCODE) {throw 'Export failed'}
           New-Item -ItemType Directory -Path Run/Runtime -Force | Out-Null
-          Copy-Item *.rgba,native.cjs,world.js Run/Runtime/
+          Copy-Item *.rgba,hud.json,native.cjs,world.js Run/Runtime/
           Copy-Item Readme.txt Run/
           Copy-Item (Get-Command node.exe).Source Run/Runtime/
           python -c "import importlib.metadata as m,shutil; d=m.distribution('pysdl2-dll'); f=next(x for x in d.files if x.name.lower()=='sdl2.dll'); shutil.copyfile(d.locate_file(f),'Run/Runtime/SDL2.dll')"
