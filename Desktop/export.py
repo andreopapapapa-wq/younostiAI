@@ -51,5 +51,6 @@ end=body.index('\n  }\n }\n for(let i=shards',start)
 body=body[:start]+Path('physics.inc').read_text(encoding="utf-8")+body[end:]
 body=body.replace("s.age+=dt;s.v[1]-=9.81*dt;s.p=add3(s.p,s.v,dt)","s.age+=dt;if(!s.rest){s.v[1]-=9.81*dt;s.p=add3(s.p,s.v,dt)}")
 body=body.replace('Юности XXII','Юности XXIV')
+body=body.replace('if(!touch)scale*=resolution','if(!touch)scale*=resolution*(renderMode===2?Math.max(1,Math.min(1.33,2560/innerWidth,1440/innerHeight)):1)')
 Path('world.js').write_text(body,encoding='utf-8')
 import hud
