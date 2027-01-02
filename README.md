@@ -1,3 +1,19 @@
+# Юности XXIV · Братск для Windows x64
+
+[Скачать Yunosti-Desktop.zip](https://raw.githubusercontent.com/andreopapapapa-wq/younostiAI/win-53306032445/Yunosti-Desktop.zip) · [SHA256](https://raw.githubusercontent.com/andreopapapapa-wq/younostiAI/win-53306032445/SHA256.txt) · [Управление](https://github.com/andreopapapapa-wq/younostiAI/blob/desktop-xxiv/Desktop/Readme.txt) · [Сборка](https://github.com/andreopapapapa-wq/younostiAI/tree/desktop-xxiv/Desktop)
+
+Распакуйте архив целиком. Запустите Yunosti.exe и нажмите Enter. Это версия на SDL2 и OpenGL 3.3 без цифровой подписи. Отдельный проект Unreal Engine пока не упакован. Два игрока могут гулять за одним компьютером с разделённым экраном.
+
+Esc открывает меню, H скрывает подсказки, F разворачивает окно, F3 показывает частоту кадров. Режим «Авто» начинает с разрешения окна. Дважды нажмите F2 после запуска, чтобы включить «Качество» с повышенным разрешением на небольших экранах. Одно нажатие включает режим «Быстро».
+
+В этой версии добавлены меню, пауза, экранные подсказки и сглаживание. Изменены съезды, повороты бордюров и зимние колеи. Ширина проездов оценочная. Изменены торможение и отскок камня, стекло после пробития замедляет камень.
+
+![Меню](https://raw.githubusercontent.com/andreopapapapa-wq/younostiAI/win-53306032445/Menu.jpg)
+
+[У № 16](https://raw.githubusercontent.com/andreopapapapa-wq/younostiAI/win-53306032445/Turn.jpg) · [Зима](https://raw.githubusercontent.com/andreopapapapa-wq/younostiAI/win-53306032445/Winter.jpg) · [Ворота](https://raw.githubusercontent.com/andreopapapapa-wq/younostiAI/win-53306032445/Wood.jpg)
+
+---
+
 # Юности XXIII · приложение для Windows x64
 
 [Скачать Yunosti-Desktop.zip](https://raw.githubusercontent.com/andreopapapapa-wq/younostiAI/win-53302816553/Yunosti-Desktop.zip) · [Контрольная сумма](https://raw.githubusercontent.com/andreopapapapa-wq/younostiAI/win-53302816553/SHA256.txt) · [Управление](https://github.com/andreopapapapa-wq/younostiAI/blob/desktop-xxiii/Desktop/Readme.txt) · [Исходники](https://github.com/andreopapapapa-wq/younostiAI/tree/desktop-xxiii/Desktop)
