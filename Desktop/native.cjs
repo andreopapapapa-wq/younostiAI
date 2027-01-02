@@ -77,24 +77,109 @@ G.bindFramebuffer=(t,id)=>{
    G.bindTexture(3553,tex)
    if(tex===depth)G.texStorage2D(3553,1,33190,w,h)
    else img(3553,0,32856,w,h,0,6408,5121,null)
-   G.texParameteri(3553,10241,9728);G.texParameteri(3553,10240,9728)
+   G.texParameteri(3553,10241,9729);G.texParameteri(3553,10240,9729)
+   G.texParameteri(3553,10242,33071);G.texParameteri(3553,10243,33071)
    G.framebufferTexture2D(t,point,3553,tex,0)
   }
   if(G.checkFramebufferStatus(t)!==36053)throw Error('Frame buffer incomplete')
  }
  bindFrame(t,screen)
 }
-function present(split,pen){
- bindFrame(36008,screen);bindFrame(36009,0)
- blit(0,0,sw,sh,0,0,W,H,16384,9729)
- if(!test){
+const atlasLayout=require('./hud.json')
+const hudPixels=fs.readFileSync('hud.rgba'),hudTexture=G.createTexture()
+G.bindTexture(3553,hudTexture)
+img(3553,0,32856,2048,2048,0,6408,5121,hudPixels.subarray(8))
+G.generateMipmap(3553)
+G.texParameteri(3553,10241,9987)
+G.texParameteri(3553,10240,9729)
+function displayProgram(fragment){
+ const handle=G.createProgram()
+ for(const [type,txt] of [[35633,`out vec2 uv;
+ void main(){uv=vec2(float((gl_VertexID<<1)&2),float(gl_VertexID&2));gl_Position=vec4(uv*2.-1.,0.,1.);}`],[35632,fragment]]){
+  const shader=G.createShader(type)
+  G.shaderSource(shader,'#version 330 core\n'+txt);G.compileShader(shader)
+  if(!G.getShaderParameter(shader,35713))throw Error(G.getShaderInfoLog(shader))
+  G.attachShader(handle,shader)
+ }
+ G.linkProgram(handle)
+ if(!G.getProgramParameter(handle,35714))throw Error(G.getProgramInfoLog(handle))
+ return handle
+}
+const hudProgram=displayProgram(`in vec2 uv;out vec4 outColor;
+ uniform sampler2D sheet;uniform vec4 rect;
+ void main(){outColor=texture(sheet,rect.xy+rect.zw*vec2(uv.x,1.-uv.y));}`)
+const smoothProgram=displayProgram(`in vec2 uv;out vec4 outColor;uniform sampler2D frameTex;
+ float lum(vec3 c){return dot(c,vec3(.299,.587,.114));}
+ void main(){
+  vec2 stepUV=1./vec2(textureSize(frameTex,0));
+  vec3 c=texture(frameTex,uv).rgb;
+  vec3 n=texture(frameTex,uv+vec2(0.,stepUV.y)).rgb,s=texture(frameTex,uv-vec2(0.,stepUV.y)).rgb;
+  vec3 e=texture(frameTex,uv+vec2(stepUV.x,0.)).rgb,w=texture(frameTex,uv-vec2(stepUV.x,0.)).rgb;
+  vec2 slope=vec2(lum(n)-lum(s),lum(w)-lum(e));
+  float edge=length(slope);
+  vec2 dir=stepUV*.64*slope/max(.001,edge);
+  vec3 filtered=.5*(texture(frameTex,uv+dir).rgb+texture(frameTex,uv-dir).rgb);
+  vec3 sharpened=c+.18*(c-.25*(n+s+e+w));
+  outColor=vec4(mix(sharpened,filtered,.75*smoothstep(.07,.34,edge)),1.);
+ }`)
+const rectLoc=G.getUniformLocation(hudProgram,'rect'),blend=gl('BlendFunc',v,i,i)
+let menu=true,started=false,visible=true,hover=false,fps=0
+function menuBox(){
+ const scale=Math.min(H/1270,W/970,.82)
+ return [Math.round(Math.min(W*.055,(W-840*scale)/2)),Math.round((H-1152*scale)/2),scale]
+}
+function hitMenu(mx,my){
+ const [x,y,a]=menuBox(),u=(mx-x)/a,b=(my-y)/a
+ if(u>=58&&u<=782&&b>=306&&b<=400)return 1
+ if(u>=590&&u<=782&&b>=1040&&b<=1118)return 2
+ return 0
+}
+function overlay(split,pen){
+ const {mode,season,tool,place,stats}=game.info()
+ G.disable(2929);G.bindVertexArray(null);G.activeTexture(33984)
+ G.viewport(0,0,W,H)
+ if(mode!==1){
+  G.useProgram(smoothProgram);G.bindTexture(3553,colour);G.drawArrays(4,0,3)
+ }else{
+  bindFrame(36008,screen);blit(0,0,sw,sh,0,0,W,H,16384,9729)
+ }
+ if(!menu){
   G.enable(3089)
   for(const cx of split?[.25,.75]:[.5])for(let r of [3,2]){
    G.scissor(Math.floor(cx*W)-r,(H>>1)-r,2*r,2*r)
    G.clearColor(...(r===3?[.08,.08,.08,1]:pen?[1,.5,.1,1]:[1,1,1,1]));G.clear(16384)
   }
   G.disable(3089)
+  if(!visible)return
  }
+ G.useProgram(hudProgram);G.bindTexture(3553,hudTexture);G.enable(3042);blend(770,771)
+ const scale=Math.min(W/1800,H/1180,.84)
+ function draw(id,x,y,a=scale){
+  const [u,b,w,h]=atlasLayout[id]
+  G.viewport(Math.round(x),H-Math.round(y+h*a),Math.round(w*a),Math.round(h*a))
+  G.uniform4f(rectLoc,u/2048,b/2048,w/2048,h/2048);G.drawArrays(4,0,3)
+ }
+ if(menu){
+  const [x,y,a]=menuBox()
+  draw('menu',x,y,a);draw((hover?'hot':'go')+Number(started),x+58*a,y+306*a,a);draw('exit',x+590*a,y+1040*a,a)
+ }else{
+  draw('place'+place,28*scale,26*scale)
+  draw('season'+season,28*scale,122*scale)
+  draw('tool'+tool,28*scale,H-116*scale)
+  draw('keys',W-1078*scale,H-116*scale)
+  if(split)draw('duo',(W-1340*scale)/2,H-214*scale)
+ }
+ draw('quality'+mode,W-444*scale,26*scale)
+ if(stats){
+  let x=W-128*scale
+  draw('fps',x,112*scale)
+  for(const digit of String(fps).split('').reverse()){x-=52*scale;draw('num'+digit,x,112*scale)}
+ }
+ G.disable(3042);G.viewport(0,0,W,H)
+}
+function present(split,pen){
+ bindFrame(36160,0)
+ overlay(split,pen)
  if(!test)swap(wnd)
 }
 const voices=[]
@@ -144,8 +229,10 @@ function el(){return {getContext:()=>G,style:{},classList:{add(){},remove(){},to
 Object.assign(globalThis,{AudioContext,document:{body:el(),getElementById:id=>elements[id]??=el(),createElement:el},Image:class{},Option:class{},matchMedia:()=>({}),requestAnimationFrame(){},innerWidth:W,innerHeight:H,devicePixelRatio:1,onresize:null,onblur:null,onkeydown:null,onkeyup:null})
 const loadTex=name=>{const b=fs.readFileSync(name+'.rgba');return {width:b.readUInt32LE(0),height:b.readUInt32LE(4),data:b.subarray(8)}}
 const game=new Function('loadTex',fs.readFileSync('world.js','utf8')+`
-active=true;enableEffects();resolution=.88;resize()
+active=true;enableEffects();resolution=1;resize()
 return {
+ info(){return {mode:renderMode,stats:showStats,season:weatherMode,tool:keys.KeyU?5:penMode?inkIndex+1:0,place:Math.abs(z+110)<11?1:Math.abs(z+74)<15?2:Math.abs(z-46)<15?3:z< -310?4:z>333?6:z>309?5:0}},
+ still(){last=performance.now();streetDraw();return [split,penMode,renderMode,showStats]},
  step(t){dirty=true;frame(t);return [split,penMode,renderMode,showStats]},
  motion(dx,dy){mouseX+=dx;mouseY+=dy},
  fire(d){if(!d)penDown=false;else if(penMode)penDown=true;else launch(hero)},
@@ -171,7 +258,9 @@ let focused=true,fullscreen=false
 function run(){
  validate()
  if(test){
-  for(const [name,...args] of [['Winter',1.65,-111.37,.252,.18,1,4],['Wood',4,-96.8,0,-.14,1.25,0],['Rain',4.2,-116,1.23,.015,1,2],['Home',4.66,-109.09,0,-.185,1.12,3]]){
+  game.still();present(false,false);capture('Menu');validate()
+  menu=false;started=true
+  for(const [name,...args] of [['Turn',-.1,-86,1.12,-.08,1,0],['Winter',1.65,-111.37,.252,.18,1,4],['Wood',4,-96.8,0,-.14,1.25,0],['Rain',4.2,-116,1.23,.015,1,2],['Home',4.66,-109.09,0,-.185,1.12,3]]){
    game.shot(...args);validate(name);present(false,false);validate("blit");capture(name);validate("read")
   }
   key('F2');key('KeyP');key('KeyW');game.motion(6,5);game.fire(true)
@@ -183,7 +272,11 @@ function run(){
   }
   console.log('Native rendering OK');return
  }
- relative(1)
+ function pause(value){
+  menu=value;hover=false;game.reset();relative(+!menu)
+  if(!menu)started=true
+ }
+ pause(true)
  let last=performance.now(),frames=0
  for(;;){
   const t=performance.now()
@@ -192,27 +285,40 @@ function run(){
    if(type===256||type===512&&event[12]===14)return
    if(type===512){
     if(event[12]===6){W=innerWidth=Math.max(1,code);H=innerHeight=Math.max(1,event.readInt32LE(20));onresize()}
-    if([12,13].includes(event[12])){focused=event[12]===12;relative(+focused);game.reset()}
+    if([12,13].includes(event[12])){focused=event[12]===12;if(!focused)pause(true);else relative(+!menu)}
    }
    if(!focused)continue
    if(type===768&&!event[13]){
-    if(code===41)return
+    if(code===41||code===58){pause(!menu);continue}
+    if(menu&&[40,44].includes(code)){pause(false);continue}
+    if(code===11){visible=!visible;continue}
+    if(menu&&![9,59,60,5].includes(code))continue
     if(code===9){fullscreen=!fullscreen;full(wnd,fullscreen?4097:0)}
     else if(keys[code]&&!['KeyE','KeyQ'].includes(keys[code]))key(keys[code],true,!!(event.readUInt16LE(24)&3))
    }
    if(type===769&&keys[code])key(keys[code],false)
+   if(menu){
+    if(type===1024)hover=hitMenu(event.readInt32LE(20),event.readInt32LE(24))===1
+    if(type===1025&&event[16]===1){
+     const choice=hitMenu(event.readInt32LE(20),event.readInt32LE(24))
+     if(choice===1)pause(false)
+     if(choice===2)return
+    }
+    continue
+   }
    if(type===1024)game.motion(event.readInt32LE(28),event.readInt32LE(32))
    if((type===1025||type===1026)&&event[16]===1)game.fire(type===1025)
    if(type===1027)game.wheel(event.readInt32LE(20))
   }
   if(!focused){sleep(40);continue}
-  const [split,pen,mode,stats]=game.step(t)
+  const [split,pen,mode,stats]=menu?game.still():game.step(t)
   mix();present(split,pen);frames++
   if(t-last>750){
+   fps=Math.round(frames*1000/(t-last))
    title(wnd,'Юности • Братск   |   '+elements.title.textContent+'   |   '+['Авто','Быстро','Качество'][mode]+(stats?'   '+Math.round(frames*1000/(t-last))+' FPS   '+sw+'×'+sh:'')+'   |   F2 / F3 / Esc')
    frames=0;last=t
   }
-  const delay=1000/120-(performance.now()-t)
+  const delay=1000/(menu?24:120)-(performance.now()-t)
   if(delay>=1)sleep(Math.floor(delay))
  }
 }
