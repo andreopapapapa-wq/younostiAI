@@ -1,0 +1,66 @@
+name: Yunosti Unreal 5.6 Win64
+on:
+  push:
+    branches: [yunosti-ix]
+    paths:
+      - '.github/workflows/yunosti-win64.yml'
+      - 'Unreal/**'
+      - 'PC/Yunosti-UE5.zip'
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: windows-2022
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Check packaged street and current project
+        shell: pwsh
+        run: |
+          Expand-Archive PC/Yunosti-UE5.zip checkUE
+          foreach ($item in 'Content/Street/Yunosti.bin','Tools/Maps/T1.jpg','Tools/Maps/T107.png') {
+            if (!(Test-Path "checkUE/$item")) { throw "Missing $item" }
+          }
+          if ((Get-Content Unreal/Yunosti.uproject -Raw | ConvertFrom-Json).EngineAssociation -ne '5.6') { throw 'Expected UE 5.6' }
+          if ((Get-Item checkUE/Content/Street/Yunosti.bin).Length -lt 40000000) { throw 'Street mesh incomplete' }
+  package:
+    needs: verify
+    runs-on: [self-hosted, Windows, X64]
+    timeout-minutes: 180
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Prepare project and stage current source with baked assets
+        shell: powershell
+        run: |
+          if (!$env:UE_ROOT) { $env:UE_ROOT = 'C:\Program Files\Epic Games\UE_5.6' }
+          if (!(Test-Path "$env:UE_ROOT\Engine\Binaries\Win64\UnrealEditor-Cmd.exe")) { throw 'Set UE_ROOT to the installed UE 5.6 directory on this runner' }
+          Expand-Archive PC/Yunosti-UE5.zip AssetsUE
+          New-Item -ItemType Directory -Force Unreal\Content | Out-Null
+          Copy-Item AssetsUE\Content\Street Unreal\Content\Street -Recurse -Force
+          Copy-Item AssetsUE\Tools\Maps Unreal\Tools\Maps -Recurse -Force
+          $cmd = Get-Content Unreal\Build.cmd
+          $cmd -replace '^pause$', 'rem CI' -replace '^start "" "%CD%\\Output\\Windows"$','rem CI' | Set-Content Unreal\CI.cmd -Encoding ASCII
+      - name: Compile editor, generate materials, cook and package Win64
+        working-directory: Unreal
+        shell: cmd
+        run: call CI.cmd
+      - name: Verify native executables and cooked data
+        shell: powershell
+        run: |
+          $root = 'Unreal\Output\Windows'
+          foreach ($file in 'Yunosti.exe','Yunosti\Binaries\Win64\Yunosti.exe') {
+            $exe = Get-Item "$root\$file"
+            if ($exe.Length -lt 1024) { throw "Invalid $file" }
+          }
+          if (!(Get-ChildItem "$root\Yunosti\Content\Paks" -Filter '*.pak')) { throw 'Missing game pak' }
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Yunosti-UE56-Windows
+          path: |
+            Unreal/Output/Windows/
+            !Unreal/Output/Windows/**/*.pdb
+          if-no-files-found: error
