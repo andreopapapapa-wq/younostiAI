@@ -1,0 +1,97 @@
+name: Yunosti Desktop
+on:
+  push:
+    branches: [desktop-xxiii]
+permissions:
+  contents: read
+jobs:
+  render:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Native smoke test on Mesa
+        working-directory: Desktop
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq libsdl2-2.0-0 xvfb xauth
+          pip install Pillow
+          npm install --ignore-scripts --no-save koffi@2.14.1
+          python export.py
+          LIBGL_ALWAYS_SOFTWARE=1 xvfb-run -a node native.cjs --test
+          python export.py shots
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Views
+          path: Desktop/*.jpg
+          if-no-files-found: error
+  windows:
+    runs-on: windows-2022
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Package native desktop
+        working-directory: Desktop
+        shell: pwsh
+        run: |
+          $env:PYTHONUTF8='1'
+          pip install Pillow pysdl2-dll
+          python export.py
+          if ($LASTEXITCODE) {throw 'Export failed'}
+          New-Item -ItemType Directory -Path Run/Runtime -Force | Out-Null
+          Copy-Item *.rgba,native.cjs,world.js Run/Runtime/
+          Copy-Item Readme.txt Run/
+          Copy-Item (Get-Command node.exe).Source Run/Runtime/
+          python -c "import importlib.metadata as m,shutil; d=m.distribution('pysdl2-dll'); f=next(x for x in d.files if x.name.lower()=='sdl2.dll'); shutil.copyfile(d.locate_file(f),'Run/Runtime/SDL2.dll')"
+          if ($LASTEXITCODE) {throw 'SDL missing'}
+          Invoke-WebRequest "https://raw.githubusercontent.com/libsdl-org/SDL/SDL2/LICENSE.txt" -OutFile Run/Runtime/SDL-LICENSE.txt
+          $version=node -v
+          Invoke-WebRequest "https://raw.githubusercontent.com/nodejs/node/$version/LICENSE" -OutFile Run/Runtime/Node-LICENSE.txt
+          & "$env:WINDIR/Microsoft.NET/Framework64/v4.0.30319/csc.exe" /target:winexe /platform:x64 /out:Run/Yunosti.exe /reference:System.Windows.Forms.dll Launcher.cs
+          if ($LASTEXITCODE) {throw 'Launcher compile failed'}
+          cd Run/Runtime
+          npm init -y
+          npm install --ignore-scripts --save-exact koffi@2.14.1
+          .\node.exe -e "require('koffi').load('./SDL2.dll').func('const char *SDL_GetError()')()"
+          if ($LASTEXITCODE) {throw 'Native dependency check failed'}
+          cd ..
+          7z a -tzip -mx=7 ../../Yunosti-Desktop.zip *
+          7z t ../../Yunosti-Desktop.zip
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Windows64
+          path: Yunosti-Desktop.zip
+          if-no-files-found: error
+  publish:
+    needs: [render, windows]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          merge-multiple: true
+          path: release
+      - name: Publish tested archive and captures
+        run: |
+          cd release
+          unzip -tq Yunosti-Desktop.zip
+          unzip -Z1 Yunosti-Desktop.zip | grep -Fx Yunosti.exe
+          sha256sum Yunosti-Desktop.zip > SHA256.txt
+          git add -f *.zip *.jpg SHA256.txt
+          tree=$(git write-tree --prefix=release/)
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          commit=$(git commit-tree "$tree" -m "Desktop Win64 from $GITHUB_SHA")
+          git push origin "$commit:refs/heads/win-$GITHUB_RUN_ID"
